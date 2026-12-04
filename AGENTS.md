@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file gives Claude Code the facts about this repository.
+This file gives coding agents the facts about this repository.
 
 ## Project overview
 
