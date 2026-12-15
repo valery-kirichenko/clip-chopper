@@ -500,12 +500,12 @@ namespace ClipChopper.WinUIApp
 
         private void StartFragmentButton_Click(object sender, RoutedEventArgs e)
         {
-            _fragment.Start = Player.CurTime;
+            _fragment?.Start = Player.CurTime;
         }
 
         private void EndFragmentButton_Click(object sender, RoutedEventArgs e)
         {
-            _fragment.Stop = Player.CurTime;
+            _fragment?.Stop = Player.CurTime;
         }
 
         private void FragmentRangeBackground_SizeChanged(object sender, SizeChangedEventArgs e)
