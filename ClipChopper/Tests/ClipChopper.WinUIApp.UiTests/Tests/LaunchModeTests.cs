@@ -75,6 +75,11 @@ public sealed class LaunchModeTests
         app.Capture("muted").Dispose();
 
         Assert.True(app.Page.IsMuted(), "The player must stay muted after the video opens.");
-        Assert.False(app.Page.VolumeSlider.IsEnabled, "The volume slider must stay disabled in test mode.");
+        var volume = app.Page.VolumeSlider.Patterns.RangeValue.Pattern;
+        var maximum = volume.Maximum.Value;
+        Assert.True(maximum > 0);
+        volume.SetValue(maximum);
+        Assert.Equal(maximum, volume.Value.Value);
+        Assert.True(app.Page.IsMuted(), "Changing the slider must not change the player volume in test mode.");
     }
 }

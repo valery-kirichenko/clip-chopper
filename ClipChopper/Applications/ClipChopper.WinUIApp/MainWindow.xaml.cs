@@ -212,7 +212,10 @@ namespace ClipChopper.WinUIApp
             this.InitializeComponent();
             if (_launchOptions.UiTest)
             {
-                VolumeSlider.IsEnabled = false;
+                // Keep the normal track colors, but disconnect the slider from the player.
+                VolumeSlider.ClearValue(Slider.ValueProperty);
+                VolumeSlider.PointerWheelChanged -= VolumeSlider_PointerWheelChanged;
+                VolumeSlider.IsHitTestVisible = false;
                 ExposeMuteState();
                 Player.Audio.PropertyChanged += Audio_PropertyChanged;
             }
