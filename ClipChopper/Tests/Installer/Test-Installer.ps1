@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $installer = Join-Path $PSScriptRoot '..\..\Applications\ClipChopper.WinUIApp\Installer'
 $publish = Join-Path $installer 'publish'
 
-foreach ($name in 'ClipChopper.exe', 'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'libmediainfo.dll', 'Assets\icon.ico') {
+foreach ($name in 'ClipChopper.exe', 'ClipChopper.deps.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'libmediainfo.dll', 'Assets\icon.ico') {
     if (-not (Test-Path -LiteralPath (Join-Path $publish $name) -PathType Leaf)) {
         throw "Missing $name in the Windows x64 publish folder."
     }
@@ -28,10 +28,25 @@ if ($ExpectedVersion -and $version -cne $ExpectedVersion) {
     throw "Expected $ExpectedVersion but the app reports $version."
 }
 
-$file = Join-Path $installer "bin\ClipChopper-$version.exe"
+$output = Join-Path $installer "bin\ClipChopper-$version"
+$file = "$output.exe"
+if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+    throw "Compile Setup.iss for version $version first."
+}
 $setup = (Get-Item -LiteralPath $file).VersionInfo
 if ($setup.ProductVersion.TrimEnd() -cne $version -or $setup.FileVersion.TrimEnd() -ne $app.FileVersion) {
     throw "Version mismatch between the app and $file."
 }
 
-Write-Output "Installer and app match at $version. The Windows x64 files are present."
+$packed = @{}
+foreach ($entry in (Import-Csv -LiteralPath "$output.manifest.txt" -Delimiter "`t")) {
+    $packed[$entry.SourceFilename] = $entry.SHA256Sum
+}
+foreach ($item in (Get-ChildItem -LiteralPath $publish -File -Recurse)) {
+    $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
+    if ($packed[$item.FullName] -ne $hash) {
+        throw "The installer is missing the current copy of $($item.FullName)."
+    }
+}
+
+Write-Output "Installer and app match at $version. All published files match the installer manifest."
