@@ -30,7 +30,31 @@ public sealed class AdvancedSavePage
         return !heading.IsOffscreen && Window.FindFirstDescendant(factory => factory.ByName(previous)) == null;
     }
 
-    public void ChooseFileType(string name)
+    public void ToggleAllTracks()
+    {
+        Find("Select all", ControlType.CheckBox).Patterns.Toggle.Pattern.Toggle();
+    }
+
+    public bool IsFirstTrackSelected()
+    {
+        var tracks = Window.FindFirstDescendant(factory => factory.ByAutomationId("Tracks"))
+            ?? throw new InvalidOperationException("The audio track list is missing.");
+        var track = tracks.FindFirstDescendant(factory => factory.ByControlType(ControlType.ListItem))
+            ?? throw new InvalidOperationException("The audio track list is empty.");
+        return track.Patterns.SelectionItem.Pattern.IsSelected.Value;
+    }
+
+    public bool HasControl(string automationId)
+    {
+        return Retry.WhileNull(
+            () => Window.FindFirstDescendant(factory => factory.ByAutomationId(automationId)),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false
+        ).Result?.IsEnabled == true;
+    }
+
+    public void SelectOption(string name)
     {
         Find(name, ControlType.RadioButton).Patterns.SelectionItem.Pattern.Select();
     }

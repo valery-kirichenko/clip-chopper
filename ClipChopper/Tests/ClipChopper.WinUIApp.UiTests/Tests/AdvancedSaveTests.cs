@@ -42,13 +42,45 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
+    public void ReencodeShowsTheEncoderPresetAndSizeControls()
+    {
+        using var app = _clip.OpenInApp();
+        var advanced = app.OpenAdvancedSave();
+
+        advanced.SelectOption("Re-encode (slower)...");
+
+        Assert.True(advanced.HasControl("Encoder"));
+        Assert.True(advanced.HasControl("Preset"));
+        Assert.True(advanced.HasControl("Bitrate"));
+        Assert.True(advanced.HasControl("FileSize"));
+    }
+
+    [UiFact]
+    public void AudioOffersMixingAndTrackSelection()
+    {
+        using var app = _clip.OpenInApp();
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Audio");
+
+        advanced.SelectOption("Mix all tracks together");
+        advanced.SelectOption("Keep only selected tracks...");
+
+        Assert.True(advanced.HasControl("SelectAllTracks"));
+        Assert.True(advanced.HasControl("Tracks"));
+        advanced.ToggleAllTracks();
+        Assert.True(advanced.IsFirstTrackSelected());
+        advanced.ToggleAllTracks();
+        Assert.False(advanced.IsFirstTrackSelected());
+    }
+
+    [UiFact]
     public void SaveUsesTheCurrentFileTypeWhileAdvancedSaveIsOpenAndAfterItCloses()
     {
         const string fileType = "MKV";
         using var app = _clip.OpenInApp();
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.ChooseFileType(fileType);
+        advanced.SelectOption(fileType);
 
         var current = app.OpenPicker(PickerButton.SaveClip);
         var currentType = current.ReadFileType();

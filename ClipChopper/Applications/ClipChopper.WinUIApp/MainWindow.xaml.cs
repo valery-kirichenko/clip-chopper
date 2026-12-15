@@ -754,7 +754,7 @@ namespace ClipChopper.WinUIApp
                 _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
                 var scale = RootGrid.XamlRoot.RasterizationScale;
-                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32((int) (520 * scale), (int) (440 * scale)));
+                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32((int) (520 * scale), (int) (600 * scale)));
             }
 
             if (_launchOptions.UiTest)

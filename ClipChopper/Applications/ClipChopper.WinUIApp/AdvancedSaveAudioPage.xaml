@@ -2,15 +2,26 @@
 <Page
     x:Class="ClipChopper.WinUIApp.AdvancedSaveAudioPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:CommunityToolkit.WinUI.Converters">
+
+    <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="ShowWhenChecked"/>
+    </Page.Resources>
 
     <StackPanel Spacing="16">
         <TextBlock Text="Audio tracks" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
-            <TextBlock Text="Keep all tracks" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
-            <TextBlock Text="Your choice of track in the player only affects playback."
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding}" DisplayMemberPath="Item2"/>
+            <RadioButton GroupName="Audio" Content="Keep as is" IsChecked="True"/>
+            <RadioButton GroupName="Audio" Content="Mix all tracks together"/>
+            <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..."/>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=ChooseTracks, Converter={StaticResource ShowWhenChecked}}">
+                <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
+                <ListView x:Name="Tracks" ItemsSource="{Binding}" DisplayMemberPath="Item2"
+                          SelectionMode="Multiple" SelectionChanged="Tracks_SelectionChanged"/>
+            </StackPanel>
         </StackPanel>
+        <TextBlock Text="Save still copies all audio tracks. These choices do not affect playback."
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>
