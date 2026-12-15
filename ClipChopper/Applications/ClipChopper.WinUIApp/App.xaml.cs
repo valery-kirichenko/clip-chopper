@@ -1,5 +1,7 @@
 ﻿using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.Interop;
+using FFMpegCore;
+using FlyleafLib;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -48,7 +50,67 @@ namespace ClipChopper.WinUIApp
         /// <param name="args">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
+            StartPlayer();
+        }
+
+        private void StartPlayer()
+        {
+            var installation = FFmpegInstallation.ForCurrentProcess(_launchOptions.UiTest);
+            if (installation == null || installation.Find() is not { } folder)
+            {
+                ShowSetup(installation?.Settings, installation?.InstallFolder, canRetry: true);
+                return;
+            }
+
+            try
+            {
+                Engine.Start(new EngineConfig
+                {
+#if DEBUG
+                    LogOutput = @"C:\Flyleaf\log.txt",
+                    LogLevel = LogLevel.Debug,
+                    FFmpegLogLevel = Flyleaf.FFmpeg.LogLevel.Debug,
+#endif
+                    UIRefresh = true,
+                    UIRefreshInterval = 8,
+                    FFmpegPath = folder,
+                    FFmpegLoadProfile = Flyleaf.FFmpeg.LoadProfile.Filters,
+                });
+            }
+            catch (Exception)
+            {
+                // Flyleaf wraps native load failures in Exception and cannot start twice.
+                ShowSetup(installation.Settings, folder, canRetry: false);
+                return;
+            }
+
+            GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
             var window = new MainWindow(_launchOptions);
+            var setup = m_window;
+            Show(window);
+            setup?.Close();
+
+            if (_launchOptions.OpenFile is { } path && File.Exists(path))
+            {
+                window.OpenFile(path);
+            }
+        }
+
+        private void ShowSetup(FFmpegSettings? settings, string? folder, bool canRetry)
+        {
+            if (m_window is FFmpegSetupWindow setup)
+            {
+                setup.UpdateInstructions(settings, folder, canRetry, retryAttempt: true);
+                return;
+            }
+
+            setup = new FFmpegSetupWindow(StartPlayer);
+            setup.UpdateInstructions(settings, folder, canRetry, retryAttempt: false);
+            Show(setup);
+        }
+
+        private void Show(Window window)
+        {
             m_window = window;
             if (_launchOptions.UiTest)
             {
@@ -57,11 +119,6 @@ namespace ClipChopper.WinUIApp
             else
             {
                 window.Activate();
-            }
-
-            if (_launchOptions.OpenFile is { } path && File.Exists(path))
-            {
-                window.OpenFile(path);
             }
         }
 

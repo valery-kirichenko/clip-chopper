@@ -48,7 +48,7 @@ To set up the files offline, download the zip on another computer. Copy `ffmpeg.
 
 ### Installer
 
-To build the installer, publish the app first. Then compile `ClipChopper\Applications\ClipChopper.WinUIApp\Installer\Setup.iss` with Inno Setup. The installer takes the FFmpeg files from the `publish\FFmpeg` folder.
+Publish the app for `win-x64` to `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish`. Compile [Setup.iss](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) with Inno Setup. The installer goes to `Installer/bin`.
 
 ### FFmpeg license
 
@@ -59,3 +59,15 @@ This FFmpeg build is licensed under the GPL version 3. The source code and the l
 - **Which download do I need?** Choose the numbered WinUI installer. See [Installation](https://github.com/valery-kirichenko/clip-chopper/wiki/Installation-and-requirements).
 - **How do I trim a video?** Mark the start and end, then press `Ctrl+S`. See [Using the app](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app).
 - **Why does drag and drop fail?** Start the editor without administrator rights. See [Known limitations](https://github.com/valery-kirichenko/clip-chopper/wiki/Known-limitations-and-FAQ).
+
+## Set up FFmpeg for v2.1
+
+The v2.0 installer includes FFmpeg. For v2.1, install it separately before you play or save a clip.
+
+1. In **Set up FFmpeg**, select **Get the latest FFmpeg release**. Choose the Windows x64 shared ZIP. On Gyan's page, look for `full_build-shared`.
+2. Extract the ZIP. Copy the contents of `bin` to the folder shown in the app.
+3. Select **Retry**. If the build is incompatible, try the tested version shown in the window. Leave PATH unchanged.
+
+To change the link, tested version or folders, edit [ffmpeg.json](ClipChopper/Applications/ClipChopper.WinUIApp/ffmpeg.json) next to the executable and restart or select **Retry**.
+Folders are relative to `%LOCALAPPDATA%` and `%ProgramFiles%`. An administrator launch skips the user folder.
+Changing the version label does not change the DLLs that the player supports.

@@ -30,9 +30,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2/ultra64
 
 [Files]
-; Publish the app to "publish" first. The build downloads FFmpeg into the project folder, and the publish step copies it to "publish\FFmpeg".
-Source: "publish\*"; DestDir: "{app}"; Flags: ignoreversion
-Source: "publish\FFmpeg\*"; DestDir: "{app}\FFmpeg"; Flags: ignoreversion
+; Ignore FFmpeg files left by an earlier publish.
+Source: "publish\*"; DestDir: "{app}"; Excludes: "ffmpeg.exe,ffprobe.exe,ffplay.exe,avcodec-*.dll,avdevice-*.dll,avformat-*.dll,avfilter-*.dll,avutil-*.dll,swresample-*.dll,swscale-*.dll,postproc-*.dll"; Flags: ignoreversion
 Source: "publish\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion
 Source: "UninsIS.dll"; Flags: dontcopy
 

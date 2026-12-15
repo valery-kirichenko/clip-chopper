@@ -1,0 +1,89 @@
+using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using Xunit;
+
+namespace ClipChopper.WinUIApp.UiTests.Tests;
+
+public sealed class FFmpegInstallationTests
+{
+    public FFmpegInstallationTests()
+    {
+    }
+
+    [Fact]
+    public void ReadsTheConfiguredLinkWithoutFixingTheRelease()
+    {
+        const string url = "https://example.org/tools/releases/latest";
+        using var folder = new FFmpegTestFolder();
+        folder.Configure("Media", "9.1", url);
+
+        Assert.Equal(url, folder.Settings.DownloadUrl.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData(@"..\other", "9.1", "https://example.org/")]
+    [InlineData(@"C:\tools", "9.1", "https://example.org/")]
+    [InlineData("Media", "unknown", "https://example.org/")]
+    [InlineData("Media", "9.1", "file:///C:/tools")]
+    public void RejectsInvalidConfiguration(string path, string version, string url)
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Configure(path, version, url);
+
+        Assert.Null(FFmpegSettings.Load(Path.GetDirectoryName(folder.ConfigPath)!));
+    }
+
+    [Fact]
+    public void ElevatedProcessIgnoresBothUserAndTestFolders()
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Configure("User", "9.0.2");
+        var installation = FFmpegInstallation.ForProcess(folder.Settings, elevated: true, testRoot: Path.GetTempPath());
+
+        Assert.Null(installation.UserFolder);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        Assert.Equal(Path.Combine(programFiles, @"Shared tools\bin"), installation.InstallFolder);
+        Assert.Equal(installation.MachineFolder, installation.InstallFolder);
+    }
+
+    [Fact]
+    public void SkipsIncompleteAndIncompatibleBuilds()
+    {
+        using var folder = new FFmpegTestFolder();
+        var installation = new FFmpegInstallation(folder.Settings, null, folder.Bin, null);
+        Assert.Null(installation.Find());
+
+        folder.Install();
+        Assert.Equal(folder.Bin, installation.Find());
+
+        var library = Assert.Single(Directory.GetFiles(folder.Bin, "avcodec-*.dll"));
+        File.Move(library, Path.ChangeExtension(library, "backup"));
+        Assert.Null(installation.Find());
+
+        var wrongLibrary = Assert.Single(Directory.GetFiles(folder.Bin, "avformat-*.dll"));
+        File.Copy(wrongLibrary, library);
+        Assert.Null(installation.Find());
+
+        File.WriteAllText(library, "Not a PE file");
+        Assert.Null(installation.Find());
+
+        var fallback = Path.Combine(Path.GetDirectoryName(TestPaths.AppExePath)!, "FFmpeg");
+        var withMachineBuild = installation with { MachineFolder = fallback };
+        Assert.Equal(fallback, withMachineBuild.Find());
+    }
+
+    [Fact]
+    public void RejectsUnrelatedToolsAndOverridesInTheArchitectureFolder()
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Install();
+        var installation = new FFmpegInstallation(folder.Settings, null, folder.Bin, null);
+        var overrideFolder = Directory.CreateDirectory(Path.Combine(folder.Bin, "x64"));
+        var tool = Path.Combine(overrideFolder.FullName, "ffprobe.exe");
+        File.Copy(TestPaths.AppExePath, tool);
+        Assert.Null(installation.Find());
+
+        File.Move(tool, Path.Combine(folder.Bin, "ffprobe.exe"), overwrite: true);
+        Assert.Null(installation.Find());
+    }
+}

@@ -78,6 +78,12 @@ public sealed class ClipChopperApp : IDisposable
         }
     }
 
+    public MainWindowPage WaitForEditorAfterSetup()
+    {
+        var editor = MainWindowFinder.WaitForHandle(_process, _desktop?.Handle, UiTiming.Timeout, UiTiming.PollInterval, _windowHandle);
+        return new MainWindowPage(_automation.FromHandle(editor).AsWindow(), _automation);
+    }
+
     /// <summary>
     /// Invokes a picker button and waits until the app shows the file dialog, owned by the main window.
     /// </summary>

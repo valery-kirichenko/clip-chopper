@@ -180,22 +180,6 @@ namespace ClipChopper.WinUIApp
         public MainWindow(LaunchOptions launchOptions)
         {
             _launchOptions = launchOptions;
-            GlobalFFOptions.Configure(new FFOptions
-                { BinaryFolder = Path.Combine(AppContext.BaseDirectory, "FFmpeg") });
-            // Initializes Engine (Specifies FFmpeg libraries path which is required)
-            Engine.Start(new EngineConfig
-            {
-#if DEBUG
-                LogOutput = @"C:\Flyleaf\log.txt",
-                LogLevel = LogLevel.Debug,
-                FFmpegLogLevel = Flyleaf.FFmpeg.LogLevel.Debug,
-#endif
-
-                UIRefresh = true, // For Activity Mode usage
-                UIRefreshInterval = 8,
-                FFmpegPath = Path.Combine(AppContext.BaseDirectory, "FFmpeg"),
-                FFmpegLoadProfile = Flyleaf.FFmpeg.LoadProfile.Filters,
-            });
             Config config = new Config();
             Color color = ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
             config.Video.BackColor = (System.Windows.Media.Color)ColorConverter.ConvertFromString(color.ToHex());

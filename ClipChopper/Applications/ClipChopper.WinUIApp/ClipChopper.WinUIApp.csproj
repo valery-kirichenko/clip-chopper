@@ -47,8 +47,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Content Include="FFmpeg\*.dll;FFmpeg\*.exe">
+		<Content Include="ffmpeg.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>Never</CopyToPublishDirectory>
 		</Content>
 	</ItemGroup>
 
@@ -58,6 +60,14 @@
 		<FFmpegMarker>$(FFmpegDir)ffmpeg-version.txt</FFmpegMarker>
 		<GetFFmpegScript>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\Scripts\Get-FFmpeg.ps1'))</GetFFmpegScript>
 	</PropertyGroup>
+
+	<Target Name="CheckForBundledFFmpeg" AfterTargets="Publish">
+		<ItemGroup>
+			<_BundledFFmpeg Include="$(PublishDir)FFmpeg\**\*;$(PublishDir)ff*.exe;$(PublishDir)av*-*.dll;$(PublishDir)swresample-*.dll;$(PublishDir)swscale-*.dll;$(PublishDir)postproc-*.dll" />
+		</ItemGroup>
+		<Error Condition="'@(_BundledFFmpeg)' != ''"
+			   Text="The publish folder contains FFmpeg files. Publish to a clean folder." />
+	</Target>
 
 	<!-- Downloads FFmpeg when the marker file for the pinned version is missing. See ClipChopper/Scripts/Get-FFmpeg.ps1. -->
 	<Target Name="DownloadFFmpeg" BeforeTargets="BeforeBuild">
@@ -71,9 +81,10 @@
 			  Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(GetFFmpegScript)&quot; -Destination &quot;$(FFmpegDir.TrimEnd('\'))&quot;" />
 		<!-- The glob above ran before the download, so add the files again. -->
 		<ItemGroup>
-			<Content Remove="FFmpeg\*.dll;FFmpeg\*.exe" />
-			<Content Include="FFmpeg\*.dll;FFmpeg\*.exe">
+			<Content Remove="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt" />
+			<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt">
 				<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+				<CopyToPublishDirectory>Never</CopyToPublishDirectory>
 			</Content>
 		</ItemGroup>
 	</Target>

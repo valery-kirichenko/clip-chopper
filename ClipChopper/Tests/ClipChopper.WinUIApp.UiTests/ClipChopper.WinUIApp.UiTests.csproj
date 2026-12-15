@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="FlaUI.Core" />
     <PackageReference Include="FlaUI.UIA3" />
+    <PackageReference Include="FlyleafLib" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
     <PackageReference Include="xunit" />
@@ -29,6 +30,9 @@
 
   <ItemGroup>
     <!-- Compile the same logic in the app and the plain tests. -->
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegBinaries.cs" Link="FFmpegBinaries.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegSettings.cs" Link="FFmpegSettings.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegInstallation.cs" Link="FFmpegInstallation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\AudioTrackLabel.cs" Link="AudioTrackLabel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipOpenState.cs" Link="ClipOpenState.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FragmentSelection.cs" Link="FragmentSelection.cs" />
