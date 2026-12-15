@@ -8,7 +8,8 @@
 		<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
 		<!-- Keep the other solution platforms out of the default x64 output folder. -->
 		<ArtifactsPivots Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'ARM64' or '$(Platform)' == 'x86')">$(Configuration.ToLowerInvariant())_$(Platform.ToLowerInvariant())</ArtifactsPivots>
-		<PublishProfile>win10-$(Platform).pubxml</PublishProfile>
+		<PublishDir Condition="'$(RuntimeIdentifier)' == 'win-x64'">$(MSBuildProjectDirectory)\Installer\publish\</PublishDir>
+		<MinVerMinimumMajorMinor>2.1</MinVerMinimumMajorMinor>
 		<UseWinUI>true</UseWinUI>
 		<EnableMsixTooling>true</EnableMsixTooling>
 		<GenerateAppInstallerFile>False</GenerateAppInstallerFile>
@@ -48,6 +49,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Content Include="..\..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
 		<Content Include="ffmpeg.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 		<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -104,6 +106,7 @@
 		<PackageReference Include="MediaInfo.Wrapper.Core" />
 		<PackageReference Include="Microsoft.WindowsAppSDK" />
 		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+		<PackageReference Include="MinVer" PrivateAssets="all" />
 		<Manifest Include="$(ApplicationManifest)" />
 	</ItemGroup>
 

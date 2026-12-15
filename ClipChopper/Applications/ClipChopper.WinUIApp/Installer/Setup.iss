@@ -3,20 +3,31 @@
 
 [Setup]
 #define MyAppSetupName 'ClipChopper'
-#define MyAppVersion '2.0.0'
+#define PublishPath AddBackslash(SourcePath) + "publish\"
+#if DirExists(PublishPath + "runtimes") || !FileExists(PublishPath + "Microsoft.WindowsAppRuntime.Bootstrap.dll") || !FileExists(PublishPath + "libmediainfo.dll")
+  #error Publish the app for win-x64 to an empty Installer\publish folder first.
+#endif
+#if !FileExists(PublishPath + "ffmpeg.json") || !FileExists(PublishPath + "LICENSE")
+  #error The publish folder must include ffmpeg.json and LICENSE.
+#endif
+#define AppExe PublishPath + "ClipChopper.exe"
+#define ProductVersion GetFileProductVersion(AppExe)
+#define MyAppVersion Copy(ProductVersion, 1, Pos("+", ProductVersion + "+") - 1)
 #define MyAppPublisher 'Valery Kirichenko'
 #define MyAppURL 'https://github.com/valery-kirichenko/clip-chopper'
 
 AppName={#MyAppSetupName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppSetupName} {#MyAppVersion}
-VersionInfoVersion={#MyAppVersion}
+VersionInfoVersion={#GetVersionNumbersString(AppExe)}
+VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 OutputBaseFilename={#MyAppSetupName}-{#MyAppVersion}
+OutputManifestFile={#MyAppSetupName}-{#MyAppVersion}.manifest.txt
 DefaultGroupName={#MyAppSetupName}
 DefaultDirName={autopf}\{#MyAppSetupName}
 UninstallDisplayIcon={app}\ClipChopper.exe
@@ -31,8 +42,7 @@ Compression=lzma2/ultra64
 
 [Files]
 ; Ignore FFmpeg files left by an earlier publish.
-Source: "publish\*"; DestDir: "{app}"; Excludes: "ffmpeg.exe,ffprobe.exe,ffplay.exe,avcodec-*.dll,avdevice-*.dll,avformat-*.dll,avfilter-*.dll,avutil-*.dll,swresample-*.dll,swscale-*.dll,postproc-*.dll"; Flags: ignoreversion
-Source: "publish\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion
+Source: "publish\*"; DestDir: "{app}"; Excludes: "FFmpeg\*,ffmpeg.exe,ffprobe.exe,ffplay.exe,avcodec-*.dll,avdevice-*.dll,avformat-*.dll,avfilter-*.dll,avutil-*.dll,swresample-*.dll,swscale-*.dll,postproc-*.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "UninsIS.dll"; Flags: dontcopy
 
 [Icons]
@@ -105,6 +115,27 @@ begin
 end;
 
 
+#define WindowsAppRuntimeVersion '2.7.2'
+
+function IsWindowsAppRuntimeInstalled(): Boolean;
+var
+  Params: String;
+  ResultCode: Integer;
+begin
+  // The runtime is registered for the user who starts the app.
+  Params := '-NoLogo -NoProfile -NonInteractive -Command "' +
+    '$ErrorActionPreference = ''Stop''; $PSModuleAutoLoadingPreference = ''None''; ' +
+    '$manager = [Windows.Management.Deployment.PackageManager,Windows.Management.Deployment,ContentType=WindowsRuntime]::new(); ' +
+    'foreach ($p in $manager.FindPackagesForUser('''', ''Microsoft.WindowsAppRuntime.2_8wekyb3d8bbwe'')) { ' +
+    '$v = $p.Id.Version; ' +
+    'if ($p.IsFramework -and $p.Id.Architecture -eq ''X64'' -and ' +
+    '[version]::new($v.Major, $v.Minor, $v.Build, $v.Revision) -ge [version]''{#WindowsAppRuntimeVersion}.0'' ' +
+    '-and $p.Status.VerifyIsOK()) { exit 42 } }; exit 0"';
+  // Only an explicit match can skip the installer.
+  Result := ExecAsOriginalUser(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    Params, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 42);
+end;
+
 function InitializeSetup: Boolean;
 var
   uninstall: Integer;
@@ -119,10 +150,11 @@ begin
 
   Dependency_AddDotNet100Desktop;
   Dependency_AddVC2015To2022;
-  Dependency_Add('windowsappruntimeinstall-x64.exe',
-    '-q',
-    'Windows App SDK Runtime 2.7.2',
-    'https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe',
-    '', False, False, True);
+  if not IsWindowsAppRuntimeInstalled() then
+    Dependency_Add('windowsappruntimeinstall-x64.exe',
+      '-q',
+      'Windows App SDK Runtime {#WindowsAppRuntimeVersion}',
+      'https://aka.ms/windowsappsdk/2.7/{#WindowsAppRuntimeVersion}/windowsappruntimeinstall-x64.exe',
+      '', False, False, True);
   Result := True;
 end;
