@@ -57,12 +57,9 @@ Third-party components retain their own licenses.
 
 ### FFmpeg license
 
-The player loads the shared libraries from the [Gyan FFmpeg build](https://www.gyan.dev/ffmpeg/builds/) into the app process.
-We distribute the app with these libraries under the [GNU General Public License version 3](https://www.gnu.org/licenses/gpl-3.0.html).
-
-If you redistribute this build, include the license texts and notices and provide access to the corresponding source.
-This includes the required library sources, patches and build scripts.
-The [upstream FFmpeg source](https://github.com/FFmpeg/FFmpeg/tree/n9.0.2) is only part of that source.
+The [Gyan shared build](https://www.gyan.dev/ffmpeg/builds/) used for development is under
+the [GNU General Public License version 3](https://www.gnu.org/licenses/gpl-3.0.html).
+If you redistribute FFmpeg, follow the [license terms for your build](https://ffmpeg.org/legal.html).
 
 ## FAQ
 
