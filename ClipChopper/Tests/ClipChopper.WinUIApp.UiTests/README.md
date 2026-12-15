@@ -25,7 +25,7 @@ The command builds the app with the runtime identifier `win-x64` first. The test
 
 ## Administrator test
 
-`AdminPickerTests` checks that the three file pickers open when the app runs as administrator (#60). It runs only when the test host runs as administrator. In a normal session, it skips. To run it, use two PowerShell windows. A PowerShell window that runs as administrator starts in `C:\Windows\System32`, so in both windows go to the repository root first:
+`PickerTests` opens and cancels all three dialogs in a normal session. `AdminPickerTests` checks that the three file pickers open when the app runs as administrator (#60). It runs only when the test host runs as administrator. In a normal session, it skips. To run it, use two PowerShell windows. A PowerShell window that runs as administrator starts in `C:\Windows\System32`, so in both windows go to the repository root first:
 
 ```powershell
 cd <path to the repository root>
@@ -100,16 +100,18 @@ using var shot = app.Capture("my-screenshot");
 
 Use `app.Page` to find controls, to seek, to mark, and to read the state. Mark a test with `[UiFact]` or `[UiTheory]` and put it in the collection `UI`. Mark a test that must run as administrator with `[AdminUiTheory]`.
 
+The test project uses Microsoft.Windows.CsWin32 to generate Win32 declarations at build time. List the required APIs in `NativeMethods.txt`. Keep calls to Windows in `Platform/`. The driver rule also scans `NativeMethods.txt` for forbidden calls.
+
 Drive the app with UI Automation patterns and property reads only. Do not use `Click()`, `Mouse`, `Keyboard`, `Focus()`, `FocusNative()`, `SetFocus`, `SetActiveWindow`, `SetForeground()`, or the FlaUI `Capture` methods. They move the cursor, send keys, or take the focus of the user. The test `DriverRulesTests.UsesNoSimulatedInput` fails if a `.cs` file of the test project holds one of these texts: `.Click(`, `.DoubleClick(`, `.RightClick(`, `.Focus()`, `.FocusNative(`, `SetFocus`, `SetActiveWindow`, `Mouse.`, `Keyboard.`, `SetForeground`, `SendInput`, `SetCursorPos`, `keybd_event`, `mouse_event`, `FlaUI.Core.Input`, or `FlaUI.Core.Capturing`. It also fails if the `.csproj` file holds `FlaUI.Core.Input` or `FlaUI.Core.Capturing`. The test is a text scan, so it cannot see a call through reflection or through another assembly.
 
 ## Skips
 
 If the test host runs as administrator, the normal tests skip. If it does not, the administrator test skips. If no interactive desktop exists, the UI tests and the administrator tests skip, but the plain tests still run. A skip is not a pass. A locked screen also skips the tests, because the input desktop is not available then. The tests do not check a remote desktop session. CI does not run these tests.
 
-The tests of the launch option parser, the command line builder, the command line text, the range format, the size conversion, and the driver rules are plain `[Fact]` and `[Theory]` tests. They run without a desktop. To run only them, use this command:
+The tests of the launch option parser, the command line builder, the command line text, the range format, the size conversion, the luminance measurement, and the driver rules are plain `[Fact]` and `[Theory]` tests. They run without a desktop. To run only them, use this command:
 
 ```powershell
-dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~LaunchOptionsParserTests|FullyQualifiedName~LaunchArgumentsTests|FullyQualifiedName~RangeStatusFormatTests|FullyQualifiedName~CommandLineTextTests|FullyQualifiedName~DriverRulesTests|FullyQualifiedName~CaptureRegionsTests"
+dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~LaunchOptionsParserTests|FullyQualifiedName~LaunchArgumentsTests|FullyQualifiedName~RangeStatusFormatTests|FullyQualifiedName~CommandLineTextTests|FullyQualifiedName~DriverRulesTests|FullyQualifiedName~CaptureRegionsTests|FullyQualifiedName~CaptureLuminanceTests"
 ```
 
 ## Notes

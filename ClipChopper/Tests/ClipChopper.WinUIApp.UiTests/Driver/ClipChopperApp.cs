@@ -42,6 +42,8 @@ public sealed class ClipChopperApp : IDisposable
 
     public bool IsElevated => ProcessElevation.IsElevated(_process);
 
+    public bool HasNoActivateStyle => WindowStyleReader.HasNoActivateStyle(_windowHandle);
+
     public int ProcessId => _process.Id;
 
     public string? DesktopName => _desktop?.Name;
@@ -60,7 +62,7 @@ public sealed class ClipChopperApp : IDisposable
             process = started.Process;
             job = started.Job;
             automation = new UIA3Automation();
-            var windowHandle = MainWindowFinder.WaitForHandle(process, desktop?.Handle ?? IntPtr.Zero, options.StartTimeout, UiTiming.PollInterval);
+            var windowHandle = MainWindowFinder.WaitForHandle(process, desktop?.Handle, options.StartTimeout, UiTiming.PollInterval);
             var window = automation.FromHandle(windowHandle).AsWindow();
             var transform = window.Patterns.Transform.Pattern;
             transform.Move(options.WindowPosition.X, options.WindowPosition.Y);
@@ -83,7 +85,7 @@ public sealed class ClipChopperApp : IDisposable
     {
         var button = Page.FindPickerButton(picker);
         var invoke = Task.Run(() => button.Patterns.Invoke.Pattern.Invoke());
-        var desktop = _desktop?.Handle ?? IntPtr.Zero;
+        var desktop = _desktop?.Handle;
         var found = Retry.WhileNull(
             () => OwnedDialogFinder.FindVisible(desktop, _windowHandle) ?? (_process.HasExited ? IntPtr.Zero : null),
             UiTiming.Timeout,
@@ -103,8 +105,16 @@ public sealed class ClipChopperApp : IDisposable
     public Bitmap Capture(string name)
     {
         var bitmap = WindowCapture.Print(_windowHandle, Window.BoundingRectangle.Size);
-        Save(bitmap, name);
-        return bitmap;
+        try
+        {
+            Save(bitmap, name);
+            return bitmap;
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -174,15 +184,16 @@ public sealed class ClipChopperApp : IDisposable
 
     private static void Cleanup(Process? process, UIA3Automation? automation, KillOnCloseJob? job, HiddenDesktop? desktop)
     {
-        if (process is { HasExited: false })
+        using (desktop)
+        using (process)
+        using (job)
+        using (automation)
         {
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit(TimeSpan.FromSeconds(10));
+            if (process is { HasExited: false })
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(TimeSpan.FromSeconds(10));
+            }
         }
-
-        automation?.Dispose();
-        job?.Dispose();
-        process?.Dispose();
-        desktop?.Dispose();
     }
 }

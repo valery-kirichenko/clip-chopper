@@ -5,10 +5,11 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 public sealed class DriverRulesTests
 {
+    private static readonly string[] ForbiddenNamespaces = ["FlaUI.Core.Input", "FlaUI.Core.Capturing"];
+
     private static readonly string[] ForbiddenTexts =
-    {
-        "FlaUI.Core.Input",
-        "FlaUI.Core.Capturing",
+    [
+        .. ForbiddenNamespaces,
         ".Click(",
         ".DoubleClick(",
         ".RightClick(",
@@ -23,15 +24,13 @@ public sealed class DriverRulesTests
         "SetCursorPos",
         "keybd_event",
         "mouse_event",
-    };
-
-    private static readonly string[] ProjectFileForbiddenTexts =
-    {
-        "FlaUI.Core.Input",
-        "FlaUI.Core.Capturing",
-    };
+    ];
 
     private static readonly string[] ExcludedFolders = { "bin", "obj" };
+
+    public DriverRulesTests()
+    {
+    }
 
     [Fact]
     public void UsesNoSimulatedInput()
@@ -39,7 +38,8 @@ public sealed class DriverRulesTests
         var projectDir = Path.GetFullPath(TestPaths.TestProjectDir);
         var violations = new List<string>();
         violations.AddRange(FindViolations(projectDir, "*.cs", ForbiddenTexts));
-        violations.AddRange(FindViolations(projectDir, "*.csproj", ProjectFileForbiddenTexts));
+        violations.AddRange(FindViolations(projectDir, "*.csproj", ForbiddenNamespaces));
+        violations.AddRange(FindViolations(projectDir, "NativeMethods.txt", ForbiddenTexts));
 
         Assert.True(violations.Count == 0, "The test code must not move the cursor, send keys, or take the focus." + Environment.NewLine + string.Join(Environment.NewLine, violations));
     }

@@ -11,7 +11,7 @@
     <LibraryTargetFramework>$(DotNetTargetFramework)</LibraryTargetFramework>
     <TestTargetFramework>$(DotNetTargetFramework)</TestTargetFramework>
     <CSharpLangVersion>10.0</CSharpLangVersion>
-    <UiTestTargetFramework>$(DotNetTargetFramework)-windows</UiTestTargetFramework>
+    <UiTestTargetFramework>$(WinUIAppTargetFramework)</UiTestTargetFramework>
   </PropertyGroup>
 
   <!-- NuGet packages -->
@@ -28,6 +28,7 @@
     <NLogPackageVersion>4.7.15</NLogPackageVersion>
     <NLogConfigPackageVersion>4.7.15</NLogConfigPackageVersion>
     <NLogSchemaPackageVersion>4.7.15</NLogSchemaPackageVersion>
+    <CsWin32PackageVersion>0.3.371</CsWin32PackageVersion>
     <XunitPackageVersion>2.9.3</XunitPackageVersion>
     <XunitRunnerVisualStudioPackageVersion>3.1.5</XunitRunnerVisualStudioPackageVersion>
   </PropertyGroup>

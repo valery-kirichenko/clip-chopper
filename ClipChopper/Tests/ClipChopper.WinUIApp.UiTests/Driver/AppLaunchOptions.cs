@@ -5,6 +5,8 @@ namespace ClipChopper.WinUIApp.UiTests.Driver;
 
 public sealed record AppLaunchOptions
 {
+    internal static readonly Size DefaultWindowSize = new(1280, 720);
+
     public LaunchTheme? Theme { get; init; }
 
     public string? OpenFile { get; init; }
@@ -22,7 +24,7 @@ public sealed record AppLaunchOptions
     /// <summary>
     /// The window size in physical pixels. Without LogicalWindowSize, screenshots have this size.
     /// </summary>
-    public Size WindowSize { get; init; } = new(1280, 720);
+    public Size WindowSize { get; init; } = DefaultWindowSize;
 
     /// <summary>
     /// The window size in logical pixels. When set, the window size is this size times the window DPI divided by 96, and WindowSize is ignored.
@@ -30,4 +32,15 @@ public sealed record AppLaunchOptions
     public Size? LogicalWindowSize { get; init; }
 
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    // Keep the entire button row visible at the current display scale.
+    internal static AppLaunchOptions ForTrackComparison(LaunchTheme theme)
+    {
+        return new AppLaunchOptions
+        {
+            Theme = theme,
+            LogicalWindowSize = DefaultWindowSize,
+            WindowPosition = Point.Empty,
+        };
+    }
 }

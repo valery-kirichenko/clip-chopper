@@ -1,11 +1,16 @@
 using ClipChopper.WinUIApp.CommandLine;
+using ClipChopper.WinUIApp.UiTests.Tests.Cases;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 public sealed class LaunchOptionsParserTests
 {
-    private const string ClipPath = @"C:\some folder\клип.mp4";
+    private const string SamplePath = "x";
+
+    public LaunchOptionsParserTests()
+    {
+    }
 
     [Fact]
     public void ReturnsNormalStartForNoArguments()
@@ -14,8 +19,7 @@ public sealed class LaunchOptionsParserTests
     }
 
     [Theory]
-    [InlineData(LaunchTheme.Light)]
-    [InlineData(LaunchTheme.Dark)]
+    [ClassData(typeof(ThemeCases))]
     public void ReadsTheme(LaunchTheme theme)
     {
         var options = LaunchOptionsParser.Parse([LaunchOptionNames.Theme, theme.ToString()]);
@@ -46,7 +50,7 @@ public sealed class LaunchOptionsParserTests
 
     [Theory]
     [InlineData(@"C:\a.mp4")]
-    [InlineData(ClipPath)]
+    [InlineData(LaunchArgumentCases.ClipPath)]
     public void ReadsOpenPathAsOneToken(string path)
     {
         var options = LaunchOptionsParser.Parse([LaunchOptionNames.Open, path]);
@@ -76,7 +80,7 @@ public sealed class LaunchOptionsParserTests
         AssertAllOptionsRead(
             LaunchOptionNames.ExposeRange,
             LaunchOptionNames.Open,
-            "x",
+            SamplePath,
             LaunchOptionNames.Theme,
             nameof(LaunchTheme.Dark)
         );
@@ -89,16 +93,9 @@ public sealed class LaunchOptionsParserTests
             LaunchOptionNames.Theme,
             nameof(LaunchTheme.Dark),
             LaunchOptionNames.Open,
-            "x",
+            SamplePath,
             LaunchOptionNames.ExposeRange
         );
-    }
-
-    private static void AssertAllOptionsRead(params string[] arguments)
-    {
-        var options = LaunchOptionsParser.Parse(arguments);
-
-        Assert.Equal(new LaunchOptions { Theme = LaunchTheme.Dark, OpenFile = "x", ExposeRange = true }, options);
     }
 
     [Theory]
@@ -112,9 +109,9 @@ public sealed class LaunchOptionsParserTests
     [Fact]
     public void ReadsNextOptionWhenThemeValueIsMissing()
     {
-        var options = LaunchOptionsParser.Parse([LaunchOptionNames.Theme, LaunchOptionNames.Open, "x"]);
+        var options = LaunchOptionsParser.Parse([LaunchOptionNames.Theme, LaunchOptionNames.Open, SamplePath]);
 
-        Assert.Equal(new LaunchOptions { OpenFile = "x" }, options);
+        Assert.Equal(new LaunchOptions { OpenFile = SamplePath }, options);
     }
 
     [Fact]
@@ -144,9 +141,10 @@ public sealed class LaunchOptionsParserTests
     [Fact]
     public void UsesLastOpenPathOfRepeatedOption()
     {
-        var options = LaunchOptionsParser.Parse([LaunchOptionNames.Open, "a", LaunchOptionNames.Open, "b"]);
+        const string lastPath = "b";
+        var options = LaunchOptionsParser.Parse([LaunchOptionNames.Open, "a", LaunchOptionNames.Open, lastPath]);
 
-        Assert.Equal("b", options.OpenFile);
+        Assert.Equal(lastPath, options.OpenFile);
     }
 
     [Fact]
@@ -185,8 +183,15 @@ public sealed class LaunchOptionsParserTests
     [Fact]
     public void ComparesOptionNamesWithCase()
     {
-        var options = LaunchOptionsParser.Parse([LaunchOptionNames.Open.ToUpperInvariant(), "x"]);
+        var options = LaunchOptionsParser.Parse([LaunchOptionNames.Open.ToUpperInvariant(), SamplePath]);
 
         Assert.Equal(new LaunchOptions(), options);
+    }
+
+    private static void AssertAllOptionsRead(params string[] arguments)
+    {
+        var options = LaunchOptionsParser.Parse(arguments);
+
+        Assert.Equal(new LaunchOptions { Theme = LaunchTheme.Dark, OpenFile = SamplePath, ExposeRange = true }, options);
     }
 }

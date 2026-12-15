@@ -59,7 +59,7 @@ dotnet build ClipChopper/Applications/ClipChopper.WinUIApp/ClipChopper.WinUIApp.
 
 ## Stack and versions
 
-- The test project targets `net10.0-windows`. It compiles a few WinUI app files (`CommandLine/`, `Automation/RangeStatusFormat.cs`, and `Automation/MuteStatusFormat.cs`) with `<Compile Link>`, and it builds the app before it runs.
+- The test project uses the same Windows target and minimum version as the app. Microsoft.Windows.CsWin32 generates the test bindings from `NativeMethods.txt`. It compiles a few WinUI app files (`CommandLine/`, `Automation/RangeStatusFormat.cs`, and `Automation/MuteStatusFormat.cs`) with `<Compile Link>`, and it builds the app before it runs.
 - The libraries target `net10.0`. The WinUI app targets `net10.0-windows10.0.22621.0` and supports Windows 10 version 10.0.17763.0 and later.
 - The libraries set `LangVersion` to 10.0. The WinUI app sets none, so it uses the default of the SDK.
 - `Nullable` is on in all projects. `TreatWarningsAsErrors` is on in the libraries and off in the WinUI app. Fix each warning that your change adds. Do not suppress it.

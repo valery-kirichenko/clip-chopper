@@ -3,17 +3,16 @@ using System.Globalization;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using ClipChopper.WinUIApp.UiTests.Tests.Cases;
 using Xunit;
 using Xunit.Abstractions;
+using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 [Collection("UI")]
 public sealed class ThemeRangeTests
 {
-    private const int StartMs = 2000;
-    private const int EndMs = 7000;
-
     // Without the fix the highest estimated range contrast is 2.1, with the fix the lowest estimate is 2.7.
     // #36 accepted less than 3.0 for the red, purple and violet accents.
     private const double MinDarkRangeContrast = 2.5;
@@ -21,19 +20,6 @@ public sealed class ThemeRangeTests
     private const double RangeStartTolerance = 0.01;
 
     private const int TrackColorTolerance = 6;
-
-    // These sizes are in logical pixels. The test scales them to the DPI of the window.
-    private const int VolumeTrackEndInset = 8;
-    private const int VolumeThumbHalfWidth = 10;
-    private const int MinDistanceFromVolumeThumb = 14;
-    private const int BackgroundProbeOffset = 5;
-
-    // The track test needs a window that is wide enough for the whole button row, at any display scale.
-    private const int TrackTestWindowWidth = 1280;
-    private const int TrackTestWindowHeight = 720;
-
-    // The Width of VolumeSlider in MainWindow.xaml.
-    private const int VolumeSliderWidth = 150;
 
     private readonly TestClipFixture _clip;
     private readonly ITestOutputHelper _output;
@@ -45,12 +31,10 @@ public sealed class ThemeRangeTests
     }
 
     [UiTheory]
-    [InlineData(LaunchTheme.Light)]
-    [InlineData(LaunchTheme.Dark)]
+    [ClassData(typeof(ThemeCases))]
     public void CapturesMarkedRangeInTheme(LaunchTheme theme)
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { Theme = theme, OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
+        using var app = _clip.OpenInApp(new AppLaunchOptions { Theme = theme });
         app.Page.MarkRange(StartMs, EndMs);
         var state = app.Page.ReadState();
         var sliderBounds = app.Page.SeekSlider.BoundingRectangle;
@@ -63,7 +47,7 @@ public sealed class ThemeRangeTests
         Assert.InRange(state.Fragment.StartMs, StartMs - MainWindowPage.FrameToleranceMs, StartMs + MainWindowPage.FrameToleranceMs);
         Assert.InRange(state.Fragment.StopMs, EndMs - MainWindowPage.FrameToleranceMs, EndMs + MainWindowPage.FrameToleranceMs);
 
-        var videoDeviation = LuminanceDeviation(capture, CaptureRegions.Video(windowBounds, sliderBounds));
+        var videoDeviation = CaptureLuminance.Measure(capture, CaptureRegions.Video(windowBounds, sliderBounds)).Deviation;
         Assert.True(videoDeviation > 10, $"VideoRendered: luminance deviation of the video area is {videoDeviation:F1}, expected over 10.");
 
         var measurement = RangeProbe.Measure(
@@ -88,8 +72,7 @@ public sealed class ThemeRangeTests
     [UiFact]
     public void MarkedRangeIsVisibleInDarkTheme()
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { Theme = LaunchTheme.Dark, OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
+        using var app = _clip.OpenInApp(new AppLaunchOptions { Theme = LaunchTheme.Dark });
         app.Page.MarkRange(StartMs, EndMs);
         var state = app.Page.ReadState();
         var sliderBounds = app.Page.SeekSlider.BoundingRectangle;
@@ -113,51 +96,43 @@ public sealed class ThemeRangeTests
     /// Regression test for #36: the inactive track of the volume slider must have the color of the seek slider track.
     /// </summary>
     [UiTheory]
-    [InlineData(LaunchTheme.Light)]
-    [InlineData(LaunchTheme.Dark)]
+    [ClassData(typeof(ThemeCases))]
     public void InactiveTrackColorMatchesVolumeSlider(LaunchTheme theme)
     {
-        using var app = ClipChopperApp.Launch(
-            new AppLaunchOptions
-            {
-                Theme = theme,
-                OpenFile = _clip.ClipPath,
-                LogicalWindowSize = new Size(TrackTestWindowWidth, TrackTestWindowHeight),
-                WindowPosition = new Point(0, 0),
-            }
-        );
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
+        using var app = _clip.OpenInApp(AppLaunchOptions.ForTrackComparison(theme));
         app.Page.MarkRange(StartMs, EndMs);
         var state = app.Page.ReadState();
+        var dpi = app.WindowDpi;
         var seekBounds = app.Page.SeekSlider.BoundingRectangle;
         var volumeBounds = app.Page.VolumeSlider.BoundingRectangle;
         var volume = app.Page.VolumeSlider.Patterns.RangeValue.Pattern;
         var volumeRatio = volume.Value.Value / volume.Maximum.Value;
         var windowBounds = app.Window.BoundingRectangle;
         using var capture = app.Capture($"track-{theme}");
-        ClipChopperApp.SaveRegion(capture, $"track-area-{theme}", CaptureRegions.ControlArea(windowBounds, seekBounds, app.WindowDpi));
+        ClipChopperApp.SaveRegion(capture, $"track-area-{theme}", CaptureRegions.ControlArea(windowBounds, seekBounds, dpi));
 
-        AssertThemeApplied(capture, windowBounds, app.WindowDpi, theme);
+        AssertThemeApplied(capture, windowBounds, dpi, theme);
 
         // At 100% scale UI Automation reported 152 pixels for the 150-pixel slider.
-        var expectedVolumeWidth = CaptureRegions.Scale(VolumeSliderWidth, app.WindowDpi);
+        var expectedVolumeWidth = CaptureRegions.Scale(CaptureRegions.VolumeSliderWidth, dpi);
         Assert.True(
             windowBounds.Contains(volumeBounds) && volumeBounds.Width >= expectedVolumeWidth - 1 && volumeBounds.Width <= expectedVolumeWidth + 2,
             $"VolumeSliderVisible: the volume slider bounds {volumeBounds} are not fully inside the window {windowBounds}, or the width differs from the expected {expectedVolumeWidth} pixels."
         );
 
-        var seekPoint = new Point(
-            seekBounds.Left + (int) ((double) StartMs / state.SeekMaximum / 2 * seekBounds.Width),
-            seekBounds.Top + (seekBounds.Height / 2)
+        var seekPoint = CaptureRegions.SeekTrack(seekBounds, StartMs / state.SeekMaximum);
+        var volumePoint = CaptureRegions.VolumeTrack(volumeBounds, dpi);
+        var thumbCenter = CaptureRegions.VolumeThumbCenter(volumeBounds, volumeRatio, dpi);
+        const int minDistanceFromThumb = 14;
+        Assert.True(
+            volumePoint.X - thumbCenter >= CaptureRegions.Scale(minDistanceFromThumb, dpi),
+            $"VolumeSampleOnTrack: the volume ratio {volumeRatio:F2} puts the thumb too close to the sample point."
         );
-        var thumbHalfWidth = CaptureRegions.Scale(VolumeThumbHalfWidth, app.WindowDpi);
-        var volumePoint = new Point(volumeBounds.Right - CaptureRegions.Scale(VolumeTrackEndInset, app.WindowDpi), volumeBounds.Top + (volumeBounds.Height / 2));
-        var volumeThumbCenter = volumeBounds.Left + thumbHalfWidth + (volumeRatio * (volumeBounds.Width - (2 * thumbHalfWidth)));
-        Assert.True(volumePoint.X - volumeThumbCenter >= CaptureRegions.Scale(MinDistanceFromVolumeThumb, app.WindowDpi), $"VolumeSampleOnTrack: the volume ratio {volumeRatio:F2} puts the thumb too close to the sample point.");
 
         var seekTrack = RangeProbe.ColorAt(capture, windowBounds, seekPoint);
         var volumeTrack = RangeProbe.ColorAt(capture, windowBounds, volumePoint);
-        var backgroundOffset = CaptureRegions.Scale(BackgroundProbeOffset, app.WindowDpi);
+        const int backgroundProbeOffset = 5;
+        var backgroundOffset = CaptureRegions.Scale(backgroundProbeOffset, dpi);
         AssertSampleIsTrack("seek slider", capture, windowBounds, seekPoint, seekTrack, backgroundOffset);
         AssertSampleIsTrack("volume slider", capture, windowBounds, volumePoint, volumeTrack, backgroundOffset);
 
@@ -175,7 +150,7 @@ public sealed class ThemeRangeTests
 
     private static void AssertThemeApplied(Bitmap capture, Rectangle windowBounds, uint windowDpi, LaunchTheme theme)
     {
-        var titleLuminance = MeanLuminance(capture, CaptureRegions.TitleBar(windowBounds, windowDpi));
+        var titleLuminance = CaptureLuminance.Measure(capture, CaptureRegions.TitleBar(windowBounds, windowDpi)).Mean;
         if (theme == LaunchTheme.Light)
         {
             Assert.True(titleLuminance > 200, $"ThemeApplied: title bar luminance is {titleLuminance:F0}, expected over 200.");
@@ -190,29 +165,5 @@ public sealed class ThemeRangeTests
     {
         var expected = fragment.StartMs / seekMaximum;
         Assert.True(Math.Abs(measurement.RunStartRatio - expected) <= RangeStartTolerance, $"RangePosition: the range pixels start at {measurement.RunStartRatio:F3}, expected {expected:F3} plus or minus {RangeStartTolerance}.");
-    }
-
-    private static double MeanLuminance(Bitmap bitmap, Rectangle area)
-    {
-        return Luminances(bitmap, area).Average();
-    }
-
-    private static double LuminanceDeviation(Bitmap bitmap, Rectangle area)
-    {
-        var values = Luminances(bitmap, area).ToList();
-        var mean = values.Average();
-        return Math.Sqrt(values.Average(value => (value - mean) * (value - mean)));
-    }
-
-    private static IEnumerable<double> Luminances(Bitmap bitmap, Rectangle area)
-    {
-        for (var row = area.Top; row < area.Bottom; row++)
-        {
-            for (var column = area.Left; column < area.Right; column++)
-            {
-                var color = bitmap.GetPixel(column, row);
-                yield return (0.2126 * color.R) + (0.7152 * color.G) + (0.0722 * color.B);
-            }
-        }
     }
 }

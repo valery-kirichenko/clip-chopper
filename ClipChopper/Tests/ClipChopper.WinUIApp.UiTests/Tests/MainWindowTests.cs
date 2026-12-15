@@ -2,6 +2,7 @@ using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Microsoft.Win32;
 using Xunit;
+using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
@@ -24,9 +25,8 @@ public sealed class MainWindowTests
     {
         var previousPathBefore = ReadPreviousPath();
         MainWindowState state;
-        using (var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = _clip.ClipPath }))
+        using (var app = _clip.OpenInApp())
         {
-            app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
             state = app.Page.ReadState();
             app.Capture("opened").Dispose();
         }
@@ -36,7 +36,7 @@ public sealed class MainWindowTests
         Assert.Equal("00:00:10", state.Duration);
         Assert.InRange(state.SeekMaximum, 9900, 10100);
         Assert.Equal("00:00:00", state.CurrentTime);
-        Assert.Equal("test-clip.mp4", state.SelectedFileName);
+        Assert.Equal(_clip.FileName, state.SelectedFileName);
         Assert.True(state.IsAudioSelectorEnabled, "AudioTrackFound: the audio selector is enabled.");
         Assert.False(state.IsCropOn, "CropOff: the crop button is off.");
         Assert.NotNull(state.Fragment);
@@ -48,25 +48,24 @@ public sealed class MainWindowTests
     [UiFact]
     public void MarksStartAndEnd()
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
+        using var app = _clip.OpenInApp();
 
-        app.Page.SeekTo(2000);
+        app.Page.SeekTo(StartMs);
         Assert.Equal("00:00:02", app.Page.ReadState().CurrentTime);
 
-        app.Page.MarkStart(2000);
+        app.Page.MarkStart(StartMs);
         var afterStart = app.Page.ReadState();
         Assert.NotNull(afterStart.Fragment);
-        Assert.InRange(afterStart.Fragment.StartMs, 2000 - MainWindowPage.FrameToleranceMs, 2000 + MainWindowPage.FrameToleranceMs);
+        Assert.InRange(afterStart.Fragment.StartMs, StartMs - MainWindowPage.FrameToleranceMs, StartMs + MainWindowPage.FrameToleranceMs);
         Assert.InRange(afterStart.Fragment.StopMs, afterStart.SeekMaximum - 1, afterStart.SeekMaximum + 1);
 
-        app.Page.SeekTo(7000);
-        app.Page.MarkEnd(7000);
+        app.Page.SeekTo(EndMs);
+        app.Page.MarkEnd(EndMs);
         var afterEnd = app.Page.ReadState();
         Assert.NotNull(afterEnd.Fragment);
-        Assert.InRange(afterEnd.Fragment.StopMs, 7000 - MainWindowPage.FrameToleranceMs, 7000 + MainWindowPage.FrameToleranceMs);
-        Assert.InRange(afterEnd.Fragment.StartMs, 2000 - MainWindowPage.FrameToleranceMs, 2000 + MainWindowPage.FrameToleranceMs);
-        Assert.InRange(afterEnd.SeekValue, 7000 - MainWindowPage.FrameToleranceMs, 7000 + MainWindowPage.FrameToleranceMs);
+        Assert.InRange(afterEnd.Fragment.StopMs, EndMs - MainWindowPage.FrameToleranceMs, EndMs + MainWindowPage.FrameToleranceMs);
+        Assert.InRange(afterEnd.Fragment.StartMs, StartMs - MainWindowPage.FrameToleranceMs, StartMs + MainWindowPage.FrameToleranceMs);
+        Assert.InRange(afterEnd.SeekValue, EndMs - MainWindowPage.FrameToleranceMs, EndMs + MainWindowPage.FrameToleranceMs);
 
         app.Capture("marked").Dispose();
     }
@@ -94,10 +93,9 @@ public sealed class MainWindowTests
     public void KeepsRangeStatusOffWithoutExposeRangeOption()
     {
         MarkedRange? range;
-        using (var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = _clip.ClipPath, ExposeRange = false }))
+        using (var app = _clip.OpenInApp(new AppLaunchOptions { ExposeRange = false }))
         {
-            app.Page.WaitUntilAudioTracksLoaded(TimeSpan.FromSeconds(20));
-            app.Page.SeekTo(2000);
+            app.Page.SeekTo(StartMs);
             app.Page.StartFragmentButton.Patterns.Invoke.Pattern.Invoke();
             Thread.Sleep(SettleTime);
             range = app.Page.ReadRange();

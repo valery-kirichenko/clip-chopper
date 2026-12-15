@@ -5,6 +5,11 @@ namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 
 public sealed class TestClipFixture : IDisposable
 {
+    internal const int StartMs = 2000;
+    internal const int EndMs = 7000;
+
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(20);
+
     private readonly string? _folder;
 
     public TestClipFixture()
@@ -35,6 +40,32 @@ public sealed class TestClipFixture : IDisposable
     }
 
     public string ClipPath { get; }
+
+    public string FileName => Path.GetFileName(ClipPath);
+
+    public ClipChopperApp OpenInApp(AppLaunchOptions? options = null)
+    {
+        options ??= new AppLaunchOptions();
+        var app = ClipChopperApp.Launch(options with { OpenFile = ClipPath });
+        try
+        {
+            if (options.ExposeRange)
+            {
+                app.Page.WaitUntilOpened(OpenTimeout);
+            }
+            else
+            {
+                app.Page.WaitUntilAudioTracksLoaded(OpenTimeout);
+            }
+
+            return app;
+        }
+        catch
+        {
+            app.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>
     /// Copies the test clip to the same folder under another file name and returns the new path.

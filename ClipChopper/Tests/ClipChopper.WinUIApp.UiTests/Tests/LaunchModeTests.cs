@@ -1,8 +1,8 @@
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
-using ClipChopper.WinUIApp.UiTests.Native;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using Xunit;
+using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
@@ -19,10 +19,9 @@ public sealed class LaunchModeTests
     [UiFact]
     public void ShowsWindowOnlyOnExpectedDesktop()
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
-        app.Page.SeekTo(2000);
-        app.Page.MarkStart(2000);
+        using var app = _clip.OpenInApp();
+        app.Page.SeekTo(StartMs);
+        app.Page.MarkStart(StartMs);
 
         var windowsOnInputDesktop = InputDesktop.FindVisibleWindows(app.ProcessId);
 
@@ -45,20 +44,15 @@ public sealed class LaunchModeTests
     public void NeverTakesForeground()
     {
         using var watcher = ForegroundWatcher.Start();
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
-        app.Page.SeekTo(2000);
-        app.Page.MarkStart(2000);
-        app.Page.SeekTo(7000);
-        app.Page.MarkEnd(7000);
+        using var app = _clip.OpenInApp();
+        app.Page.MarkRange(StartMs, EndMs);
         app.Capture("foreground").Dispose();
 
         var foregroundProcessIds = watcher.Stop();
-        var windowStyle = WindowStyleReader.ReadExtended(app.Window.Properties.NativeWindowHandle.Value);
 
         Assert.True(foregroundProcessIds.Count > 0, "The watcher saw no foreground window, so the focus check proves nothing.");
         Assert.DoesNotContain(app.ProcessId, foregroundProcessIds);
-        Assert.True(windowStyle.HasFlag(ExtendedWindowStyles.NoActivate), $"The app window does not have WS_EX_NOACTIVATE. Style: {windowStyle}.");
+        Assert.True(app.HasNoActivateStyle, "The app window does not have WS_EX_NOACTIVATE.");
         if (!UiTestMode.IsVisible)
         {
             Assert.NotEqual(app.DesktopName, InputDesktop.ReadName());
@@ -68,10 +62,9 @@ public sealed class LaunchModeTests
     [UiFact]
     public void KeepsPlayerMutedInTestMode()
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
-        app.Page.SeekTo(2000);
-        app.Page.MarkStart(2000);
+        using var app = _clip.OpenInApp();
+        app.Page.SeekTo(StartMs);
+        app.Page.MarkStart(StartMs);
         app.Capture("muted").Dispose();
 
         Assert.True(app.Page.IsMuted(), "The player must stay muted after the video opens.");

@@ -1,58 +1,54 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using ClipChopper.WinUIApp.UiTests.Native;
+using Microsoft.Win32.SafeHandles;
+using Windows.Win32;
+using Windows.Win32.System.JobObjects;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal sealed class KillOnCloseJob : IDisposable
 {
-    private IntPtr _handle;
+    private readonly SafeFileHandle _handle;
 
-    private KillOnCloseJob(IntPtr handle)
+    private KillOnCloseJob(SafeFileHandle handle)
     {
         _handle = handle;
     }
 
     public static KillOnCloseJob Assign(Process process)
     {
-        var handle = NativeMethods.CreateJobObject(IntPtr.Zero, null);
-        if (handle == IntPtr.Zero)
+        var handle = PInvoke.CreateJobObject(null, null);
+        if (handle.IsInvalid)
         {
-            throw Win32Errors.CreateFromLastCall("CreateJobObject");
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.CreateJobObject));
         }
 
-        var info = new JobObjectExtendedLimitInformation();
-        info.BasicLimitInformation.LimitFlags = JobObjectLimitFlags.KillOnJobClose;
-        var length = (uint) Marshal.SizeOf<JobObjectExtendedLimitInformation>();
         try
         {
-            if (!NativeMethods.SetInformationJobObject(handle, JobObjectInfoClass.ExtendedLimitInformation, ref info, length))
+            var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref info, 1));
+            if (!PInvoke.SetInformationJobObject(handle, JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, bytes))
             {
-                throw Win32Errors.CreateFromLastCall("SetInformationJobObject");
+                throw Win32Errors.CreateFromLastCall(nameof(PInvoke.SetInformationJobObject));
             }
 
-            if (!NativeMethods.AssignProcessToJobObject(handle, process.Handle))
+            if (!PInvoke.AssignProcessToJobObject(handle, process.SafeHandle))
             {
-                throw Win32Errors.CreateFromLastCall("AssignProcessToJobObject");
+                throw Win32Errors.CreateFromLastCall(nameof(PInvoke.AssignProcessToJobObject));
             }
+
+            return new KillOnCloseJob(handle);
         }
         catch
         {
-            NativeMethods.CloseHandle(handle);
+            handle.Dispose();
             throw;
         }
-
-        return new KillOnCloseJob(handle);
     }
 
     public void Dispose()
     {
-        if (_handle == IntPtr.Zero)
-        {
-            return;
-        }
-
-        NativeMethods.CloseHandle(_handle);
-        _handle = IntPtr.Zero;
+        _handle.Dispose();
     }
 }

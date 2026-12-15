@@ -6,6 +6,10 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 [Collection("UI")]
 public sealed class TestClipFixtureTests
 {
+    public TestClipFixtureTests()
+    {
+    }
+
     [UiFact]
     public void RemovesItsFolderWhenFfmpegFails()
     {
