@@ -56,10 +56,9 @@ namespace ClipChopper.WinUIApp
         private void StartPlayer()
         {
             var installation = FFmpegInstallation.ForCurrentProcess(_launchOptions.UiTest);
-            var folder = installation.Find();
-            if (folder == null)
+            if (installation == null || installation.Find() is not { } folder)
             {
-                ShowSetup(installation, canRetry: true);
+                ShowSetup(installation?.Settings, installation?.InstallFolder, canRetry: true);
                 return;
             }
 
@@ -81,7 +80,7 @@ namespace ClipChopper.WinUIApp
             catch (Exception)
             {
                 // Flyleaf wraps native load failures in Exception and cannot start twice.
-                ShowSetup(installation, canRetry: false);
+                ShowSetup(installation.Settings, folder, canRetry: false);
                 return;
             }
 
@@ -97,20 +96,16 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        private void ShowSetup(FFmpegInstallation installation, bool canRetry)
+        private void ShowSetup(FFmpegSettings? settings, string? folder, bool canRetry)
         {
             if (m_window is FFmpegSetupWindow setup)
             {
-                setup.ShowFailure(canRetry);
+                setup.UpdateInstructions(settings, folder, canRetry, retryAttempt: true);
                 return;
             }
 
-            setup = new FFmpegSetupWindow(installation, StartPlayer);
-            if (!canRetry)
-            {
-                setup.ShowFailure(canRetry);
-            }
-
+            setup = new FFmpegSetupWindow(StartPlayer);
+            setup.UpdateInstructions(settings, folder, canRetry, retryAttempt: false);
             Show(setup);
         }
 

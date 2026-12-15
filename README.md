@@ -64,8 +64,10 @@ This FFmpeg build is licensed under the GPL version 3. The source code and the l
 
 The v2.0 installer includes FFmpeg. For v2.1, install it separately before you play or save a clip.
 
-1. Download the [FFmpeg 9.0.2 full shared ZIP for Windows x64](https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.zip). The player needs the DLLs in the shared build.
-2. Create `%LOCALAPPDATA%\ClipChopper\FFmpeg\bin`. Extract the ZIP and copy the contents of its `bin` folder there.
-3. Start Clip Chopper or select **Retry**. You can leave PATH unchanged.
+1. In **Set up FFmpeg**, select **Get the latest FFmpeg release**. Choose the Windows x64 shared ZIP. On Gyan's page, look for `full_build-shared`.
+2. Extract the ZIP. Copy the contents of `bin` to the folder shown in the app.
+3. Select **Retry**. If the build is incompatible, try the tested version shown in the window. Leave PATH unchanged.
 
-For all users, use `%ProgramFiles%\FFmpeg\bin`. An elevated launch skips the user folder.
+To change the link, tested version or folders, edit [ffmpeg.json](ClipChopper/Applications/ClipChopper.WinUIApp/ffmpeg.json) next to the executable and restart or select **Retry**.
+Folders are relative to `%LOCALAPPDATA%` and `%ProgramFiles%`. An administrator launch skips the user folder.
+Changing the version label does not change the DLLs that the player supports.

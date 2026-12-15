@@ -49,6 +49,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Content Include="ffmpeg.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 		<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 			<CopyToPublishDirectory>Never</CopyToPublishDirectory>

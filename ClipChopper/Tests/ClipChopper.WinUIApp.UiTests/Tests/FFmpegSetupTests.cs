@@ -16,6 +16,54 @@ public sealed class FFmpegSetupTests
     }
 
     [UiFact]
+    public void SetupAndRetryUseTheConfiguredFolderAndTestedVersion()
+    {
+        const string relativeFolder = @"Video tools\shared\bin";
+        const string testedVersion = "12.3.4";
+        using var folder = new FFmpegTestFolder();
+        folder.Configure(relativeFolder, testedVersion);
+        using var app = folder.LaunchSetup(_clip);
+
+        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegPath"));
+        Assert.NotNull(path);
+        Assert.Equal(folder.Bin, path.Name);
+        var version = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegTestedVersion"));
+        Assert.NotNull(version);
+        Assert.Contains(testedVersion, version.Name);
+
+        folder.Install();
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));
+        Assert.NotNull(retry);
+        retry.Patterns.Invoke.Pattern.Invoke();
+        var editor = app.WaitForEditorAfterSetup();
+        editor.WaitUntilOpened(UiTiming.Timeout);
+        Assert.Equal(_clip.FileName, editor.ReadState().SelectedFileName);
+    }
+
+    [UiFact]
+    public void RetryReadsTheRepairedConfiguration()
+    {
+        using var folder = new FFmpegTestFolder();
+        File.WriteAllText(folder.ConfigPath, "{");
+        using var app = folder.LaunchSetup(_clip);
+        var error = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegFailure"));
+        Assert.NotNull(error);
+        Assert.Contains("ffmpeg.json", error.Name);
+
+        folder.Configure(@"Media\bin", "9.1");
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));
+        Assert.NotNull(retry);
+        retry.Patterns.Invoke.Pattern.Invoke();
+
+        var path = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegPath")),
+            UiTiming.Timeout,
+            UiTiming.PollInterval
+        );
+        Assert.Equal(folder.Bin, path.Result?.Name);
+    }
+
+    [UiFact]
     public void RetryOpensTheOriginalClipAfterExternalInstallation()
     {
         using var folder = new FFmpegTestFolder();
@@ -25,7 +73,7 @@ public sealed class FFmpegSetupTests
         Assert.True(app.HasNoActivateStyle);
         var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegPath"));
         Assert.NotNull(path);
-        Assert.Equal(@"%LOCALAPPDATA%\ClipChopper\FFmpeg\bin", path.Name);
+        Assert.Equal(folder.Bin, path.Name);
         app.Capture("ffmpeg-setup").Dispose();
 
         retry.Patterns.Invoke.Pattern.Invoke();

@@ -19,15 +19,15 @@
             <StackPanel Margin="28,16,28,20" Spacing="12">
                 <TextBlock Text="Set up FFmpeg" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
                 <TextBlock Text="Clip Chopper needs FFmpeg to play and save videos." TextWrapping="Wrap"/>
-                <StackPanel Spacing="4" Margin="0,6,0,0">
-                    <TextBlock Text="1. Download FFmpeg 9 for Windows x64" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
-                    <TextBlock TextWrapping="Wrap" Margin="0,4">
-                        <Hyperlink NavigateUri="https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2" UnderlineStyle="Single">Get the full_build-shared ZIP from Gyan</Hyperlink>
+                <StackPanel x:Name="Instructions" Spacing="8">
+                    <TextBlock Text="1. Download the Windows x64 shared build" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                    <TextBlock TextWrapping="Wrap">
+                        <Hyperlink x:Name="Download" UnderlineStyle="Single">Get the latest FFmpeg release</Hyperlink>
                     </TextBlock>
-                </StackPanel>
-                <StackPanel Spacing="8">
-                    <TextBlock Text="2. Extract the ZIP and copy the contents of bin" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
-                    <TextBlock Text="Create this folder and put ffmpeg.exe, ffprobe.exe and all the DLL files in it." TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TestedVersion" AutomationProperties.AutomationId="FFmpegTestedVersion"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="2. Copy the contents of bin" Margin="0,8,0,0" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Extract the shared ZIP. Copy ffmpeg.exe, ffprobe.exe and all DLLs from bin into this folder. Then select Retry." TextWrapping="Wrap"/>
                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
                         <TextBlock x:Name="InstallPath" AutomationProperties.AutomationId="FFmpegPath"

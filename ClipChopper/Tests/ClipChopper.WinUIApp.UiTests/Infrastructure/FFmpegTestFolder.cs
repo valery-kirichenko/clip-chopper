@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.Json;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
 
@@ -8,17 +9,48 @@ internal sealed class FFmpegTestFolder : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("ClipChopper-FFmpeg-");
 
-    public string Bin => FFmpegInstallation.UserBin(_root.FullName);
+    public string ConfigPath => Path.Combine(_root.FullName, FFmpegSettings.FileName);
+
+    public FFmpegSettings Settings => FFmpegSettings.Load(_root.FullName)
+        ?? throw new InvalidOperationException("The test configuration is invalid.");
+
+    public string Bin => Path.Combine(_root.FullName, Settings.UserFolder);
+
+    public FFmpegTestFolder()
+    {
+        try
+        {
+            var source = Path.Combine(Path.GetDirectoryName(TestPaths.AppExePath)!, FFmpegSettings.FileName);
+            File.Copy(source, ConfigPath);
+        }
+        catch
+        {
+            _root.Delete(recursive: true);
+            throw;
+        }
+    }
+
+    public void Configure(string relativeFolder, string testedVersion, string downloadUrl = "https://example.org/releases/latest")
+    {
+        var settings = new
+        {
+            UserFolder = relativeFolder,
+            MachineFolder = @"Shared tools\bin",
+            DownloadUrl = downloadUrl,
+            TestedVersion = testedVersion,
+        };
+        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(settings));
+    }
 
     public void Install()
     {
-        Directory.CreateDirectory(Bin);
+        var bin = Directory.CreateDirectory(Bin);
         var source = Path.Combine(Path.GetDirectoryName(TestPaths.AppExePath)!, "FFmpeg");
         foreach (var file in Directory.EnumerateFiles(source))
         {
             if (Path.GetExtension(file) is ".exe" or ".dll")
             {
-                File.Copy(file, Path.Combine(Bin, Path.GetFileName(file)), overwrite: true);
+                File.Copy(file, Path.Combine(bin.FullName, Path.GetFileName(file)), overwrite: true);
             }
         }
     }
@@ -32,7 +64,7 @@ internal sealed class FFmpegTestFolder : IDisposable
             return clip.LaunchWithClip(new AppLaunchOptions
             {
                 Theme = LaunchTheme.Light,
-                LogicalWindowSize = new Size(560, 465),
+                LogicalWindowSize = new Size(560, 530),
             });
         }
         finally
