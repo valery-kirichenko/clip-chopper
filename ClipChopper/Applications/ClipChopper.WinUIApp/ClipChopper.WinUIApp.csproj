@@ -5,9 +5,11 @@
 		<TargetPlatformMinVersion>$(WinUIAppTargetPlatformMinVersion)</TargetPlatformMinVersion>
 		<RootNamespace>ClipChopper.WinUIApp</RootNamespace>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
-		<Platforms>$(AppPlatforms)</Platforms>
-		<Configurations>$(AppConfigurations)</Configurations>
 		<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+		<!-- MediaInfo.Core.Native uses old Linux and macOS RIDs. This app uses its portable win-x64 assets. -->
+		<NoWarn Condition="'$(RuntimeIdentifier)' == ''">$(NoWarn);NETSDK1206</NoWarn>
+		<!-- Keep the other solution platforms out of the default x64 output folder. -->
+		<ArtifactsPivots Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'ARM64' or '$(Platform)' == 'x86')">$(Configuration.ToLowerInvariant())_$(Platform.ToLowerInvariant())</ArtifactsPivots>
 		<PublishProfile>win10-$(Platform).pubxml</PublishProfile>
 		<UseWinUI>true</UseWinUI>
 		<EnableMsixTooling>true</EnableMsixTooling>
@@ -22,7 +24,6 @@
 		<AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
 		<GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
 		<WindowsPackageType>None</WindowsPackageType>
-		<Nullable>enable</Nullable>
 		<ApplicationIcon>Assets\icon.ico</ApplicationIcon>
 		<AssemblyName>ClipChopper</AssemblyName>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -80,15 +81,15 @@
 	</Target>
 
 	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.250402" />
-		<PackageReference Include="CommunityToolkit.WinUI.Converters" Version="8.2.250402" />
-		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.250402" />
-		<PackageReference Include="FFMpegCore" Version="5.5.0" />
-		<PackageReference Include="FlyleafLib" Version="3.11.11" />
-		<PackageReference Include="FlyleafLib.Controls.WinUI" Version="1.4.11" />
-		<PackageReference Include="MediaInfo.Wrapper.Core" Version="21.9.3" />
-		<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
-		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9169" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
+		<PackageReference Include="CommunityToolkit.WinUI.Converters" />
+		<PackageReference Include="CommunityToolkit.WinUI.Helpers" />
+		<PackageReference Include="FFMpegCore" />
+		<PackageReference Include="FlyleafLib" />
+		<PackageReference Include="FlyleafLib.Controls.WinUI" />
+		<PackageReference Include="MediaInfo.Wrapper.Core" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" />
+		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
 		<Manifest Include="$(ApplicationManifest)" />
 	</ItemGroup>
 

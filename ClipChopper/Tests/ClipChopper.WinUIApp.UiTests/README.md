@@ -67,7 +67,7 @@ In the hidden mode, nothing appears on your desktop. In the visible mode, app wi
 
 ## Output
 
-The tests write these files to `artifacts/ui-tests` in the repository root. Git ignores this folder.
+The tests write these files to `ClipChopper/artifacts/ui-tests`. Git ignores this folder.
 
 - `opened.png`: the window after the test clip opened.
 - `marked.png`: the window after the test marked the start and the end.

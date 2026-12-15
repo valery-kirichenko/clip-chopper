@@ -23,7 +23,9 @@ The solution is `ClipChopper/ClipChopper.sln`. All paths below start at the repo
 | `ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/`              | The UI tests and unit tests of the WinUI app (xUnit and FlaUI)       |
 | `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/`     | The Inno Setup scripts `Setup.iss` and `CodeDependencies.iss`        |
 | `ClipChopper/Scripts/Get-FFmpeg.ps1`                           | The script that downloads FFmpeg                                     |
-| `ClipChopper/Directory.Build.props`                            | The target frameworks and the library package versions               |
+| `ClipChopper/Directory.Build.props`                            | The target frameworks and shared build properties                    |
+| `ClipChopper/Directory.Packages.props`                         | The NuGet package versions for all projects                          |
+| `ClipChopper/artifacts/`                                       | The build output, intermediate files and UI test results             |
 | `ClipChopper/NuGet.Config`                                     | The package source, `nuget.org` only                                 |
 | `.github/workflows/`                                           | The CI workflow                                                      |
 
@@ -40,7 +42,7 @@ dotnet build ClipChopper/Applications/ClipChopper.WinUIApp/ClipChopper.WinUIApp.
 
 - The solution builds on Windows only. The WinUI app targets `net10.0-windows10.0.22621.0`, and its build calls `powershell.exe`.
 - The projects declare the `x64` platform only. The solution lists the platforms `ARM64`, `x64`, and `x86`. It maps the WinUI app to the platform of the same name, and it maps the libraries to `x64`.
-- The plain solution build takes the first solution platform, `ARM64`, and makes an ARM64 WinUI app. The `-c Release -p:Platform=x64` form builds `x64`. It matches CI and the installer.
+- The plain solution build takes the first solution platform, `ARM64`, and makes an ARM64 WinUI app. The UI tests also build the app for `win-x64` in a separate folder. The `-c Release -p:Platform=x64` form builds `x64`. It matches CI and the installer.
 - There is no `global.json`. CI uses the SDK `10.0.x`.
 - No library has a project reference. Each library also builds alone, for example `dotnet build ClipChopper/Libraries/ClipChopper.Domain/ClipChopper.Domain.csproj -c Release -p:Platform=x64`.
 - The only test project is `ClipChopper/Tests/ClipChopper.WinUIApp.UiTests`. Run it with `dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64`. By default, the UI tests start the app on a separate hidden desktop, so they show no window and take no focus. In test mode, the app also sets the volume of its player to 0. With `CLIPCHOPPER_UITEST_VISIBLE=1`, the app opens on your desktop. Do not use the mouse or the keyboard during that run. The test project README shows how to run only the plain tests.
@@ -61,11 +63,9 @@ dotnet build ClipChopper/Applications/ClipChopper.WinUIApp/ClipChopper.WinUIApp.
 
 - The test project uses the same Windows target and minimum version as the app. Microsoft.Windows.CsWin32 generates the test bindings from `NativeMethods.txt`. It compiles a few WinUI app files (`CommandLine/`, `Automation/RangeStatusFormat.cs`, and `Automation/MuteStatusFormat.cs`) with `<Compile Link>`, and it builds the app before it runs.
 - The libraries target `net10.0`. The WinUI app targets `net10.0-windows10.0.22621.0` and supports Windows 10 version 10.0.17763.0 and later.
-- The libraries set `LangVersion` to 10.0. The WinUI app sets none, so it uses the default of the SDK.
-- `Nullable` is on in all projects. `TreatWarningsAsErrors` is on in the libraries and off in the WinUI app. Fix each warning that your change adds. Do not suppress it.
+- All projects use C# 14 with `Nullable` and `TreatWarningsAsErrors` on. Fix each warning that your change adds. Do not suppress it.
 - The WinUI app is unpackaged (`WindowsPackageType` is `None`).
-- The WinUI app takes its package versions from its own project file: `Microsoft.WindowsAppSDK` 2.5.1, `FlyleafLib` 3.11.11, `FlyleafLib.Controls.WinUI` 1.4.11, `FFMpegCore` 5.5.0, `CommunityToolkit.WinUI.*` 8.2.250402, and `MediaInfo.Wrapper.Core` 21.9.3.
-- The libraries take their package versions from properties in `ClipChopper/Directory.Build.props`: `NLog` 4.7.15, `Acolyte.NET` 2.2.0, `Microsoft.Extensions.Configuration*` 10.0.12, `Newtonsoft.Json` 13.0.1, and `MinVer` 3.1.0. To change one of them, edit the property, not the project file.
+- To change a NuGet package version, edit its `PackageVersion` in `ClipChopper/Directory.Packages.props`. Keep each `PackageReference` in the project file without a version.
 
 ## Branch and PR model
 
@@ -97,7 +97,7 @@ The repository has one workflow, `.github/workflows/codeql-analysis.yml`. It run
 
 ## Things not to do
 
-- Do not commit `ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg/`, `bin/`, `obj/`, `.vs/`, or `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish/`.
+- Do not commit `ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg/`, `artifacts/`, `bin/`, `obj/`, `.vs/`, or `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish/`.
 - Do not commit `.claude/settings.local.json`. It holds personal permissions.
 - Do not change the FFmpeg version in one place only. See the FFmpeg section.
 - Do not add a platform to the projects. They declare `x64` only.

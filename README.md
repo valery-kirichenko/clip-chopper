@@ -17,6 +17,9 @@ You need Windows, the .NET 10 SDK, and PowerShell. Build the app with this comma
 dotnet build ClipChopper\Applications\ClipChopper.WinUIApp\ClipChopper.WinUIApp.csproj -c Release -p:Platform=x64
 ```
 
+The build puts `ClipChopper.exe` in `ClipChopper/artifacts/bin/ClipChopper.WinUIApp/release/`.
+All projects share the build properties in `ClipChopper/Directory.Build.props` and the package versions in `ClipChopper/Directory.Packages.props`.
+
 To run the UI tests, see `ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/README.md`.
 
 ### FFmpeg
