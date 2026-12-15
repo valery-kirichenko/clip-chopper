@@ -77,6 +77,6 @@ namespace ClipChopper.WinUIApp
 
         private readonly LaunchOptions _launchOptions;
 
-        private Window m_window;
+        private Window? m_window;
     }
 }

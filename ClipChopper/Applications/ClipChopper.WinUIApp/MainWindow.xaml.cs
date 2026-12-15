@@ -31,7 +31,6 @@ using Windows.System;
 using System.Threading.Tasks;
 using FFMpegCore.Enums;
 using CommunityToolkit.WinUI.Controls;
-using CommunityToolkit.WinUI;
 using FFMpegCore.Exceptions;
 using Point = Windows.Foundation.Point;
 using Size = Windows.Foundation.Size;
@@ -493,12 +492,12 @@ namespace ClipChopper.WinUIApp
 
         private void StartFragmentButton_Click(object sender, RoutedEventArgs e)
         {
-            _fragment.Start = Player.CurTime;
+            _fragment?.Start = Player.CurTime;
         }
 
         private void EndFragmentButton_Click(object sender, RoutedEventArgs e)
         {
-            _fragment.Stop = Player.CurTime;
+            _fragment?.Stop = Player.CurTime;
         }
 
         private void FragmentRangeBackground_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -525,9 +524,14 @@ namespace ClipChopper.WinUIApp
 
         private async void TakeSnapshotButton_Click(object sender, RoutedEventArgs e)
         {
+            if (SelectedFile is not { } source)
+            {
+                return;
+            }
+
             var savePicker = new FileSavePicker(AppWindow.Id);
             savePicker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
-            savePicker.SuggestedFileName = (DirectoryList.SelectedItem as FileInfo).Name;
+            savePicker.SuggestedFileName = source.Name;
             savePicker.FileTypeChoices.Add("PNG image", new List<string>() { ".png" });
             savePicker.FileTypeChoices.Add("JPG image", new List<string>() { ".jpg" });
             savePicker.FileTypeChoices.Add("BMP image", new List<string>() { ".bmp" });
@@ -540,37 +544,42 @@ namespace ClipChopper.WinUIApp
 
         private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
+            if (SelectedFile is not { } source || _fragment is not { } fragment)
+            {
+                return;
+            }
+
             var savePicker = new FileSavePicker(AppWindow.Id);
             savePicker.SuggestedStartLocation = PickerLocationId.VideosLibrary;
-            savePicker.SuggestedFileName = "Chopped " + SelectedFile.Name;
-            savePicker.FileTypeChoices.Add("Keep as is", new List<string>() { SelectedFile.Extension.ToLower() });
+            savePicker.SuggestedFileName = "Chopped " + source.Name;
+            savePicker.FileTypeChoices.Add("Keep as is", new List<string>() { source.Extension.ToLower() });
 
             foreach (var extension in ALLOWED_EXTENSTIONS)
             {
-                if (!extension.Equals(SelectedFile.Extension, StringComparison.OrdinalIgnoreCase))
+                if (!extension.Equals(source.Extension, StringComparison.OrdinalIgnoreCase))
                 {
                     savePicker.FileTypeChoices.Add($"{extension[1..].ToUpper()} video", new List<string>() { extension });
                 }
             }
             var file = await savePicker.PickSaveFileAsync();
-            if (file == null)
+            if (file == null || SelectedFile != source || _fragment != fragment)
             {
                 return;
             }
 
             var arguments = FFMpegArguments
-                .FromFileInput(SelectedFile.FullName, false, options => options
+                .FromFileInput(source.FullName, false, options => options
                     .WithHardwareAcceleration()
                     .WithCustomArgument("-init_hw_device opencl=ocl")
                     .WithCustomArgument("-filter_hw_device ocl")
                     .WithCustomArgument("-extra_hw_frames 3")
-                    .Seek(new TimeSpan(_fragment.Start))
-                    .EndSeek(new TimeSpan(_fragment.Stop))
+                    .Seek(new TimeSpan(fragment.Start))
+                    .EndSeek(new TimeSpan(fragment.Stop))
                 )
                 .MapMetaData(0)
                 .OutputToFile(file.Path, true, options =>
                 {
-                    if ((bool)CropButton.IsChecked && _selectionRectangle != null)
+                    if (CropButton.IsChecked == true && _selectionRectangle != null)
                     {
                         options
                             .WithVideoCodec("h264_nvenc")
@@ -607,8 +616,10 @@ namespace ClipChopper.WinUIApp
                         .SelectStreams(Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
                         .SelectStreams(Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
                 })
-                .NotifyOnProgress(p => DispatcherQueue.TryEnqueue(() => SaveButton.FindChild<TextBlock>().Text = Math.Round(p) + "%..."),
-                    new TimeSpan(_fragment.Stop - _fragment.Start));
+                .NotifyOnProgress(
+                    p => DispatcherQueue.TryEnqueue(() => SaveButtonText.Text = Math.Round(p) + "%..."),
+                    new TimeSpan(fragment.Stop - fragment.Start)
+                );
             Debug.WriteLine(arguments.Arguments);
             SaveButton.IsEnabled = false;
             try
@@ -627,7 +638,7 @@ namespace ClipChopper.WinUIApp
                 await dialog.ShowAsync();
             }
 
-            SaveButton.FindChild<TextBlock>().Text = "Save...";
+            SaveButtonText.Text = "Save...";
             SaveButton.IsEnabled = true;
         }
 
@@ -651,7 +662,8 @@ namespace ClipChopper.WinUIApp
                     {
                         SortAttributeEnum.Name => String.Compare(x.Name, y.Name, StringComparison.Ordinal),
                         SortAttributeEnum.Date => x.LastWriteTime.CompareTo(y.LastWriteTime),
-                        SortAttributeEnum.Size => x.Length.CompareTo(y.Length)
+                        SortAttributeEnum.Size => x.Length.CompareTo(y.Length),
+                        _ => throw new ArgumentOutOfRangeException(nameof(SortAttribute)),
                     };
                     if (SortKind == SortKindEnum.Descending)
                     {
@@ -742,7 +754,7 @@ namespace ClipChopper.WinUIApp
 
         private void MicaKind_IsCheckedChanged(object sender, RoutedEventArgs e)
         {
-            MicaBackdrop.Kind = (bool)MicaKind.IsChecked
+            MicaBackdrop.Kind = MicaKind.IsChecked == true
                 ? Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt
                 : Microsoft.UI.Composition.SystemBackdrops.MicaKind.Base;
         }
@@ -793,7 +805,7 @@ namespace ClipChopper.WinUIApp
 
         private void Canvas_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
-            if (!(bool)CropButton.IsChecked)
+            if (CropButton.IsChecked != true)
             {
                 return;
             }
@@ -836,7 +848,7 @@ namespace ClipChopper.WinUIApp
 
         private void Canvas_PointerMoved(object sender, PointerRoutedEventArgs e)
         {
-            if (!e.Pointer.IsInContact || !(bool)CropButton.IsChecked)
+            if (!e.Pointer.IsInContact || CropButton.IsChecked != true)
             {
                 return;
             }
@@ -887,7 +899,7 @@ namespace ClipChopper.WinUIApp
 
         private void CropButton_Click(object sender, RoutedEventArgs e)
         {
-            SelectionRectangle.Visibility = (bool)CropButton.IsChecked ? Visibility.Visible : Visibility.Collapsed;
+            SelectionRectangle.Visibility = CropButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void SelectionRectangle_PropertyChanged(object? sender, PropertyChangedEventArgs e)

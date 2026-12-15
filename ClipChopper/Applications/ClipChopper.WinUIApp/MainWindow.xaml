@@ -237,7 +237,7 @@
                                 </Button.KeyboardAccelerators>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE792;" />
-                                    <TextBlock Text="Save..."/>
+                                    <TextBlock x:Name="SaveButtonText" Text="Save..."/>
                                 </StackPanel>
                             </Button>
                             <Button IsTabStop="False" CornerRadius="0,4,4,0" Margin="-4,0,0,0" VerticalAlignment="Stretch" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}">
