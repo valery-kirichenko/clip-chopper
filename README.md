@@ -7,48 +7,37 @@
 
 Clip Chopper trims videos on Windows. A standard trim copies the original video and audio without re-encoding.
 
-[Download latest release](https://github.com/valery-kirichenko/clip-chopper/releases/latest)
+[Download the latest release](https://github.com/valery-kirichenko/clip-chopper/releases/latest)
 
-![main](https://user-images.githubusercontent.com/3050013/121750730-9c2eda00-cb15-11eb-8042-cdc6d01ad8a9.png)
+Choose Open Folder and select a video. Mark the start and end of the clip. Press `Ctrl+S` and save the clip under a new name.
+
+![Clip Chopper editor](https://user-images.githubusercontent.com/3050013/121750730-9c2eda00-cb15-11eb-8042-cdc6d01ad8a9.png)
 
 ## Build from source
 
-You need Windows, the .NET 10 SDK, and PowerShell. Build the app with this command:
+On Windows, install the .NET 10 SDK. Run this command in PowerShell from the repository root.
 
 ```powershell
-dotnet build ClipChopper\Applications\ClipChopper.WinUIApp\ClipChopper.WinUIApp.csproj -c Release -p:Platform=x64
+dotnet build ClipChopper/Applications/ClipChopper.WinUIApp/ClipChopper.WinUIApp.csproj -c Release -p:Platform=x64 -r win-x64
 ```
 
-The build puts `ClipChopper.exe` in `ClipChopper/artifacts/bin/ClipChopper.WinUIApp/release/`.
-All projects share the build properties in `ClipChopper/Directory.Build.props` and the package versions in `ClipChopper/Directory.Packages.props`.
-
-To run the UI tests, see `ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/README.md`.
+Start `ClipChopper.exe` in `ClipChopper/artifacts/bin/ClipChopper.WinUIApp/release_win-x64/`.
+The app needs the Windows App Runtime listed in the [installer](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss).
+See the [test guide](ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/README.md) to run the suite.
 
 ### FFmpeg
 
-The repository does not contain the FFmpeg files. The first build downloads them into `ClipChopper\Applications\ClipChopper.WinUIApp\FFmpeg`. A later build skips the download, because the file `ffmpeg-version.txt` in that folder holds the version that the build needs.
-
-The build runs the script `ClipChopper\Scripts\Get-FFmpeg.ps1`. The script uses this build:
-
-- Vendor: gyan.dev, version 9.0.2, `full_build` with shared libraries.
-- URL: <https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.zip>
-- SHA-256: `8D31E162F1616E37AAB3FA2DB991B97E1B8DBEB1C8465FD81A81BE16FF91B328`
-
-If the SHA-256 of the download is different, the script stops with an error. It copies only `ffmpeg.exe`, `ffprobe.exe`, and the DLL files from the `bin` folder of the archive.
-
-To run the script by hand, use this command from the root of the repository:
+The first build downloads FFmpeg and verifies the archive against the SHA-256 in [Get-FFmpeg.ps1](ClipChopper/Scripts/Get-FFmpeg.ps1). To download it again, run this command.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File ClipChopper\Scripts\Get-FFmpeg.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ClipChopper/Scripts/Get-FFmpeg.ps1 -Destination ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg -Force
 ```
 
-Add `-Force` to download again. Add `-Destination <folder>` to use another folder.
-
-To set up the files offline, download the zip on another computer. Copy `ffmpeg.exe`, `ffprobe.exe`, and all DLL files from the `bin` folder of the zip into the `FFmpeg` folder of the app. Then create the file `ffmpeg-version.txt` in that folder with the text `9.0.2`. The build then makes no download.
+For an offline build, copy `ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg/` from a checkout of the same revision that built successfully. Include `ffmpeg-version.txt`.
 
 ### Installer
 
-To build the installer, publish the app first. Then compile `ClipChopper\Applications\ClipChopper.WinUIApp\Installer\Setup.iss` with Inno Setup. The installer takes the FFmpeg files from the `publish\FFmpeg` folder.
+Publish the app for `win-x64` to `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish`. Compile [Setup.iss](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) with Inno Setup. The installer goes to `Installer/bin`.
 
 ### FFmpeg license
 
