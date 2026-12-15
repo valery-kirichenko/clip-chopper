@@ -1,18 +1,43 @@
-<!-- Open an issue first. Write the PR title in the Conventional Commits form, for example `fix(player): <what is wrong>` or `feat(save): <what changes>`. -->
+<!--
+Open an issue first. One pull request solves one problem.
+Use a Conventional Commits title, for example
+"fix(player): keep the selected track after a reload".
+Set the labels and milestone on GitHub.
+-->
 
-Closes #NN <!-- One line for each issue that this PR closes. -->
+## What
 
-## What changes and why
+<!-- Describe the task and the change in one or two sentences. -->
 
-<!-- What the PR changes and the problem it solves. -->
+## Why
 
-## Test plan
+<!-- Explain the problem and how the change helps. -->
 
-<!-- The exact commands and their result, for example `dotnet build ClipChopper/ClipChopper.sln -c Release -p:Platform=x64`. Add screenshots or a short video for a UI change. -->
+## Changes
 
-## Labels and milestone
+<!-- List the changes by component. Use one bullet per change. -->
 
-- [ ] The PR has one `type:` label that matches the title prefix.
-- [ ] The PR has the `area:` labels of the closed issues.
-- [ ] The PR has the milestone of the closed issues.
-- [ ] The PR has no `priority:` label and no `status:` label.
+## UI changes
+
+<!--
+If the change has no visible effect, remove this section.
+Attach before and after screenshots to the pull request.
+For motion or timing, attach a short video. Keep media out of Git.
+-->
+
+## Testing
+
+<!--
+Name the tests that you added or changed.
+List the exact commands that you ran and their results.
+Describe any manual tests and what you saw. Note any tests you could not run.
+-->
+
+## Notes
+
+<!--
+List breaking changes, migration steps, risks or known limits.
+If none apply, remove this section.
+-->
+
+Closes #NN <!-- Use one line for each issue that this pull request closes. -->
