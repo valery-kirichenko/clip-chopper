@@ -37,7 +37,19 @@ For an offline build, copy `ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg
 
 ### Installer
 
-Publish the app for `win-x64` to `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish`. Compile [Setup.iss](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) with Inno Setup. The installer goes to `Installer/bin`.
+Install Inno Setup 6 and put `ISCC.exe` on PATH. Use a clone with Git history and tags.
+Start with empty `Installer/publish` and `Installer/bin` folders. Run these commands from the repository root.
+
+```powershell
+$app = 'ClipChopper/Applications/ClipChopper.WinUIApp'
+dotnet publish "$app/ClipChopper.WinUIApp.csproj" -c Release -p:Platform=x64 -r win-x64
+if ($LASTEXITCODE) { throw 'Publish failed.' }
+ISCC.exe "$app/Installer/Setup.iss"
+if ($LASTEXITCODE) { throw 'Setup compilation failed.' }
+./ClipChopper/Tests/Installer/Test-Installer.ps1
+```
+
+MinVer reads the release tag, such as `v2.1.0`. [Setup](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) reads the app version and writes `ClipChopper-<version>.exe` to `Installer/bin`.
 
 ## License
 
