@@ -55,10 +55,10 @@ namespace ClipChopper.WinUIApp
         UISettings settings = new();
         SymbolIcon iconPlay = new SymbolIcon(Symbol.Play);
         SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
-        private FragmentSelection? _fragment;
+        private readonly ClipOpenState _clip = new();
         private SelectionRectangle? _selectionRectangle;
         public ObservableCollection<Tuple<int, string>> AudioTracks { get; } = new();
-        private FileInfo? SelectedFile { get; set; }
+        private FileInfo? SelectedFile => _clip.Source;
         private DirectoryInfo? _selectedFolder;
         private double savedWidth = 256;
 
@@ -292,77 +292,78 @@ namespace ClipChopper.WinUIApp
             AudioTrackSelector.Width = maxWidth > 0 ? maxWidth + 32 : Double.NaN;
         }
 
-        private async void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
+        private void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
         {
-            DispatcherQueue.TryEnqueue(() => { FragmentRange.Width = 0; });
-            if (!Player.CanPlay)
+            if (!e.Success || e.IsSubtitles)
             {
                 return;
             }
 
-            if (_launchOptions.UiTest)
+            var version = _clip.Version;
+            DispatcherQueue.TryEnqueue(async () =>
             {
-                DispatcherQueue.TryEnqueue(ExposeMuteState);
-            }
-
-            if (Player.Audio.Streams.Count > 0 && SelectedFile is { } source)
-            {
-                var media = await MediaInfoAnalyzer.CreateDefault().AnalyzeAsync(source.FullName);
-                if (SelectedFile != source || !Player.CanPlay)
+                if (version != _clip.Version || !Player.CanPlay || SelectedFile is not { } source ||
+                    !source.FullName.Equals(e.Url, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
 
-                var tracks = media.Success
-                    ? media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray()
-                    : Array.Empty<AudioTrackMetadata>();
-                DispatcherQueue.TryEnqueue(() =>
+                InitializeClip();
+                if (Player.Audio.Streams.Count > 0)
                 {
-                    if (SelectedFile != source)
-                    {
-                        return;
-                    }
+                    await _clip.LoadAudioTracksAsync(ReadAudioTracksAsync(source.FullName), ShowAudioTracks);
+                }
+            });
+        }
 
-                    var streamIndex = -1;
-                    var trackNumber = 0;
-                    foreach (var stream in Player.Audio.Streams)
-                    {
-                        streamIndex++;
-                        if (stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None) { continue; }
-                        var name = AudioTrackLabel.Get(tracks, streamIndex, ++trackNumber);
-                        AudioTracks.Add(new(streamIndex, name));
-                    }
-
-                    AudioTrackSelector.SelectedIndex = 0;
-                });
+        private void InitializeClip()
+        {
+            if (_launchOptions.UiTest)
+            {
+                ExposeMuteState();
             }
 
-            _fragment = new FragmentSelection(Player.Duration);
-            _fragment.PropertyChanged += Fragment_PropertyChanged;
+            _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
             UpdateFragmentRange();
             _selectionRectangle =
                 new SelectionRectangle(new Point(0, 0), new Point(Player.Video.Width, Player.Video.Height));
             _selectionRectangle.PropertyChanged += SelectionRectangle_PropertyChanged;
+            RenderSelectionRectangle();
 
-            switch (Player.Duration / 10000000)
+            switch (Player.Duration / TimeSpan.TicksPerSecond)
             {
                 case < 60 when !Player.Config.Playback.SeekAccurate:
-                    DispatcherQueue.TryEnqueue(() =>
-                    {
-                        preciseSeekingShortVideoEnabled = true;
-                        Player.Config.Playback.SeekAccurate = true;
-                    });
+                    preciseSeekingShortVideoEnabled = true;
+                    Player.Config.Playback.SeekAccurate = true;
                     break;
                 case > 60 when preciseSeekingShortVideoEnabled:
-                    DispatcherQueue.TryEnqueue(() =>
-                    {
-                        preciseSeekingShortVideoEnabled = false;
-                        Player.Config.Playback.SeekAccurate = false;
-                    });
+                    preciseSeekingShortVideoEnabled = false;
+                    Player.Config.Playback.SeekAccurate = false;
                     break;
             }
+        }
 
-            DispatcherQueue.TryEnqueue(RenderSelectionRectangle);
+        private static async Task<AudioTrackMetadata[]> ReadAudioTracksAsync(string path)
+        {
+            var media = await MediaInfoAnalyzer.CreateDefault().AnalyzeAsync(path);
+            return media.Success
+                ? media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray()
+                : Array.Empty<AudioTrackMetadata>();
+        }
+
+        private void ShowAudioTracks(AudioTrackMetadata[] tracks)
+        {
+            var streamIndex = -1;
+            var trackNumber = 0;
+            foreach (var stream in Player.Audio.Streams)
+            {
+                streamIndex++;
+                if (stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None) { continue; }
+                var name = AudioTrackLabel.Get(tracks, streamIndex, ++trackNumber);
+                AudioTracks.Add(new(streamIndex, name));
+            }
+
+            AudioTrackSelector.SelectedIndex = 0;
         }
 
         private void Fragment_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -372,25 +373,30 @@ namespace ClipChopper.WinUIApp
 
         private void UpdateFragmentRange()
         {
-            if (_fragment == null || !Player.CanPlay)
+            if (_clip.Range is not { } fragment || !Player.CanPlay)
             {
                 return;
             }
 
             DispatcherQueue.TryEnqueue(() =>
             {
+                if (_clip.Range != fragment)
+                {
+                    return;
+                }
+
                 var width = Math.Min(FragmentRangeBackground.ActualWidth,
-                    (_fragment.Stop - _fragment.Start) * FragmentRangeBackground.ActualWidth / _fragment.Duration);
+                    (fragment.Stop - fragment.Start) * FragmentRangeBackground.ActualWidth / fragment.Duration);
                 var marginValue = Math.Min(FragmentRangeBackground.ActualWidth - width,
-                    _fragment.Start * FragmentRangeBackground.ActualWidth / _fragment.Duration);
+                    fragment.Start * FragmentRangeBackground.ActualWidth / fragment.Duration);
                 FragmentRange.Width = width;
                 var margin = FragmentRange.Margin;
                 margin.Left = marginValue;
                 FragmentRange.Margin = margin;
                 if (_launchOptions.ExposeRange)
                 {
-                    var startMs = (int)(_fragment.Start / TimeSpan.TicksPerMillisecond);
-                    var stopMs = (int)(_fragment.Stop / TimeSpan.TicksPerMillisecond);
+                    var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);
+                    var stopMs = (int)(fragment.Stop / TimeSpan.TicksPerMillisecond);
                     AutomationProperties.SetItemStatus(SeekSlider, RangeStatusFormat.Format(startMs, stopMs));
                 }
             });
@@ -478,9 +484,22 @@ namespace ClipChopper.WinUIApp
                 return;
             }
 
-            SelectedFile = newFile;
+            SelectFile(newFile);
+            Player.OpenAsync(newFile.FullName);
+        }
+
+        private void SelectFile(FileInfo? source)
+        {
+            _clip.Select(source);
+            _selectionRectangle = null;
+            SelectionRectangle.Width = 0;
+            SelectionRectangle.Height = 0;
+            FragmentRange.Width = 0;
+            if (_launchOptions.ExposeRange)
+            {
+                AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
+            }
             AudioTracks.Clear();
-            Player.OpenAsync(SelectedFile.FullName);
         }
 
         /// <summary>
@@ -494,21 +513,21 @@ namespace ClipChopper.WinUIApp
                 return;
             }
 
-            SelectedFile = new FileInfo(path);
-            _selectedFolder = SelectedFile.Directory;
+            var source = new FileInfo(path);
+            SelectFile(source);
+            _selectedFolder = source.Directory;
             RefreshFolder();
-            AudioTracks.Clear();
-            Player.OpenAsync(SelectedFile.FullName);
+            Player.OpenAsync(source.FullName);
         }
 
         private void StartFragmentButton_Click(object sender, RoutedEventArgs e)
         {
-            _fragment?.Start = Player.CurTime;
+            _clip.Range?.Start = Player.CurTime;
         }
 
         private void EndFragmentButton_Click(object sender, RoutedEventArgs e)
         {
-            _fragment?.Stop = Player.CurTime;
+            _clip.Range?.Stop = Player.CurTime;
         }
 
         private void FragmentRangeBackground_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -555,7 +574,7 @@ namespace ClipChopper.WinUIApp
 
         private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            if (SelectedFile is not { } source || _fragment is not { } fragment)
+            if (SelectedFile is not { } source || _clip.Range is not { } fragment)
             {
                 return;
             }
@@ -573,7 +592,7 @@ namespace ClipChopper.WinUIApp
                 }
             }
             var file = await savePicker.PickSaveFileAsync();
-            if (file == null || SelectedFile != source || _fragment != fragment)
+            if (file == null || SelectedFile != source || _clip.Range != fragment)
             {
                 return;
             }
@@ -690,7 +709,7 @@ namespace ClipChopper.WinUIApp
             SelectedFile?.Refresh();
             if (SelectedFile != null && !SelectedFile.Exists)
             {
-                SelectedFile = null;
+                SelectFile(null);
             }
 
             if (SelectedFile != null && (SelectedFile.Directory?.FullName.Equals(SelectedFolder.FullName) ?? false))
@@ -721,10 +740,11 @@ namespace ClipChopper.WinUIApp
                         return;
                     }
 
-                    SelectedFile = new FileInfo(file.Path);
-                    SelectedFolder = new DirectoryInfo((await file.GetParentAsync()).Path);
-                    AudioTracks.Clear();
-                    Player.OpenAsync(SelectedFile.FullName);
+                    var source = new FileInfo(file.Path);
+                    var folderPath = (await file.GetParentAsync()).Path;
+                    SelectFile(source);
+                    SelectedFolder = new DirectoryInfo(folderPath);
+                    Player.OpenAsync(source.FullName);
                     break;
                 case StorageFolder folder:
                     SelectedFolder = new DirectoryInfo(folder.Path);
