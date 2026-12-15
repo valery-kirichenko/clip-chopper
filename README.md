@@ -2,8 +2,10 @@
 
 [![Latest release](https://img.shields.io/github/v/release/valery-kirichenko/clip-chopper)](https://github.com/valery-kirichenko/clip-chopper/releases/latest)
 [![CodeQL](https://github.com/valery-kirichenko/clip-chopper/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/valery-kirichenko/clip-chopper/actions/workflows/codeql-analysis.yml)
+[![Wiki](https://img.shields.io/badge/wiki-guides-0969da)](https://github.com/valery-kirichenko/clip-chopper/wiki)
+[![Source license](https://img.shields.io/github/license/valery-kirichenko/clip-chopper?label=source%20license)](https://github.com/valery-kirichenko/clip-chopper/issues/66#issuecomment-7745393609)
 
-### Clip Chopper allows you to quickly trim multiple videos preserving their original video and audio quality
+Clip Chopper trims videos on Windows. A standard trim copies the original video and audio without re-encoding.
 
 [Download latest release](https://github.com/valery-kirichenko/clip-chopper/releases/latest)
 
@@ -52,3 +54,8 @@ To build the installer, publish the app first. Then compile `ClipChopper\Applica
 
 This FFmpeg build is licensed under the GPL version 3. The source code and the license are on <https://www.gyan.dev/ffmpeg/builds/> and <https://ffmpeg.org/>.
 
+## FAQ
+
+- **Which download do I need?** Choose the numbered WinUI installer. See [Installation](https://github.com/valery-kirichenko/clip-chopper/wiki/Installation-and-requirements).
+- **How do I trim a video?** Mark the start and end, then press `Ctrl+S`. See [Using the app](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app).
+- **Why does drag and drop fail?** Start the editor without administrator rights. See [Known limitations](https://github.com/valery-kirichenko/clip-chopper/wiki/Known-limitations-and-FAQ).
