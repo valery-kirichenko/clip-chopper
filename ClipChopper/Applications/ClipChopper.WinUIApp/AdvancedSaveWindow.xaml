@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ClipChopper.WinUIApp.AdvancedSaveWindow"
+    Title="Advanced Save"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ClipChopper.WinUIApp"
+    xmlns:converters="using:CommunityToolkit.WinUI.Converters">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop/>
+    </Window.SystemBackdrop>
+
+    <Grid RowDefinitions="Auto,*">
+        <Grid.Resources>
+            <converters:BoolToVisibilityConverter x:Key="TabVisibility"/>
+        </Grid.Resources>
+        <TitleBar x:Name="WindowTitleBar">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="/Assets/icon.ico"/>
+            </TitleBar.IconSource>
+        </TitleBar>
+        <NavigationView Grid.Row="1" PaneDisplayMode="Top" IsSettingsVisible="False"
+                        IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="VideoTab" Content="Video" Icon="Video" IsSelected="True"/>
+                <NavigationViewItem x:Name="AudioTab" Content="Audio" Icon="Volume"/>
+                <NavigationViewItem x:Name="OutputTab" Content="Output" Icon="Save"/>
+            </NavigationView.MenuItems>
+            <ScrollViewer>
+                <Grid Margin="24" MaxWidth="680">
+                    <local:AdvancedSaveVideoPage Visibility="{Binding IsSelected, ElementName=VideoTab, Converter={StaticResource TabVisibility}}"/>
+                    <local:AdvancedSaveAudioPage x:Name="AudioPage" Visibility="{Binding IsSelected, ElementName=AudioTab, Converter={StaticResource TabVisibility}}"/>
+                    <local:AdvancedSaveOutputPage x:Name="OutputPage" Visibility="{Binding IsSelected, ElementName=OutputTab, Converter={StaticResource TabVisibility}}"/>
+                </Grid>
+            </ScrollViewer>
+        </NavigationView>
+    </Grid>
+</Window>

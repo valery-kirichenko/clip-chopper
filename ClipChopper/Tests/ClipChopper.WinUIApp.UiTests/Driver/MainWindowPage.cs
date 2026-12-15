@@ -46,6 +46,8 @@ public sealed class MainWindowPage
 
     public AutomationElement SaveButton => Find("SaveButton");
 
+    public AutomationElement SaveMenuButton => Find("SaveMenuButton");
+
     /// <summary>
     /// Waits until the play button is enabled and the slider shows the marked range of the new video.
     /// </summary>

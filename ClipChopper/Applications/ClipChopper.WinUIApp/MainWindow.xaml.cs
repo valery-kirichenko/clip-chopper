@@ -1,8 +1,11 @@
+using ClipChopper.Domain;
 using ClipChopper.WinUIApp.Automation;
 using ClipChopper.WinUIApp.CommandLine;
+using ClipChopper.WinUIApp.Interop;
 using CommunityToolkit.WinUI.Helpers;
 using FlyleafLib;
 using FlyleafLib.MediaPlayer;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -44,11 +47,13 @@ namespace ClipChopper.WinUIApp
     /// </summary>
     public sealed partial class MainWindow : Window
     {
-        private static string[] ALLOWED_EXTENSTIONS = [".mp4", ".mkv", ".webm", ".mov"];
+        private static readonly string[] AllowedExtensions = [".mp4", ".mkv", ".webm", ".mov"];
+        private readonly AdvancedSaveSettings _saveSettings = new();
+        private Window? _advancedSaveWindow;
 
         private static bool IsAllowedExtension(string extension)
         {
-            return ALLOWED_EXTENSTIONS.Any(allowed => allowed.Equals(extension, StringComparison.OrdinalIgnoreCase));
+            return AllowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
         }
 
         public Player Player { get; set; }
@@ -204,6 +209,7 @@ namespace ClipChopper.WinUIApp
 
             this.ExtendsContentIntoTitleBar = true;
             this.SetTitleBar(DefaultTitleBar);
+            Closed += (_, _) => _advancedSaveWindow?.Close();
 
             AudioTracks.CollectionChanged += AudioTracks_CollectionChanged;
 
@@ -565,15 +571,14 @@ namespace ClipChopper.WinUIApp
 
             var savePicker = new FileSavePicker(AppWindow.Id);
             savePicker.SuggestedStartLocation = PickerLocationId.VideosLibrary;
-            savePicker.SuggestedFileName = "Chopped " + source.Name;
-            savePicker.FileTypeChoices.Add("Keep as is", new List<string>() { source.Extension.ToLower() });
-
-            foreach (var extension in ALLOWED_EXTENSTIONS)
+            var sourceExtension = source.Extension.ToLowerInvariant();
+            var initialExtension = _saveSettings.OutputExtension ?? sourceExtension;
+            var suggestedName = initialExtension == sourceExtension ? source.Name : Path.ChangeExtension(source.Name, initialExtension);
+            savePicker.SuggestedFileName = "Chopped " + suggestedName;
+            foreach (var extension in AllowedExtensions.OrderByDescending(extension => extension == initialExtension))
             {
-                if (!extension.Equals(source.Extension, StringComparison.OrdinalIgnoreCase))
-                {
-                    savePicker.FileTypeChoices.Add($"{extension[1..].ToUpper()} video", new List<string>() { extension });
-                }
+                var label = extension == sourceExtension ? "Keep as is" : $"{extension[1..].ToUpperInvariant()} video";
+                savePicker.FileTypeChoices.Add(label, new List<string> { extension });
             }
             var file = await savePicker.PickSaveFileAsync();
             if (file == null || SelectedFile != source || _clip.Range != fragment)
@@ -742,23 +747,27 @@ namespace ClipChopper.WinUIApp
             e.DragUIOverride.Caption = "Open";
         }
 
-        private async void AdvancedSave_Click(object sender, RoutedEventArgs e)
+        private void AdvancedSave_Click(object sender, RoutedEventArgs e)
         {
-            ContentDialog dialog = new ContentDialog
+            if (_advancedSaveWindow == null)
             {
-                XamlRoot = RootGrid.XamlRoot,
-                Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
-                Title = "Advanced Save",
-                PrimaryButtonText = "Save",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                Content = new AdvancedSaveContent()
-            };
+                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks);
+                _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
+                var scale = RootGrid.XamlRoot.RasterizationScale;
+                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32((int) (520 * scale), (int) (600 * scale)));
+            }
 
-            var result = await dialog.ShowAsync();
-            if (result != ContentDialogResult.Primary)
+            if (_launchOptions.UiTest)
             {
-                return;
+                NoActivateWindow.Show(_advancedSaveWindow);
+            }
+            else
+            {
+                if (_advancedSaveWindow.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+                {
+                    presenter.Restore();
+                }
+                _advancedSaveWindow.Activate();
             }
         }
 

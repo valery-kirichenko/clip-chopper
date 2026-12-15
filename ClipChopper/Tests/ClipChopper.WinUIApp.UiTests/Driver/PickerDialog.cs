@@ -23,6 +23,23 @@ public sealed class PickerDialog
         _invoke = invoke;
     }
 
+    public string ReadFileType()
+    {
+        var result = Retry.WhileNull(
+            () =>
+            {
+                var type = _window.FindFirstDescendant(factory => factory.ByAutomationId("FileTypeControlHost"));
+                var value = type?.Patterns.Value.Pattern.Value.Value;
+                return string.IsNullOrEmpty(value) ? null : value;
+            },
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        );
+        return result.Result ?? throw new TimeoutException("The picker did not show a file type.", result.LastException);
+    }
+
     public void Cancel()
     {
         var cancel = _window.FindFirstChild(factory => factory.ByAutomationId(CancelButtonId).And(factory.ByControlType(ControlType.Button)))

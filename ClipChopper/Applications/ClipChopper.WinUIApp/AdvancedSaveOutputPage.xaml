@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="ClipChopper.WinUIApp.AdvancedSaveOutputPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Spacing="16">
+        <TextBlock Text="Output file" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+        <StackPanel Style="{StaticResource SaveCard}">
+            <RadioButtons x:Name="FileTypes" Header="Default file type" MaxColumns="2"/>
+        </StackPanel>
+        <TextBlock Text="This choice lasts until you exit Clip Chopper. You can change the file type in the Save dialog for a single clip."
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+    </StackPanel>
+</Page>
