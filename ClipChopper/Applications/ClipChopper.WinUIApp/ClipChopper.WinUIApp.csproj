@@ -6,8 +6,6 @@
 		<RootNamespace>ClipChopper.WinUIApp</RootNamespace>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-		<!-- MediaInfo.Core.Native uses old Linux and macOS RIDs. This app uses its portable win-x64 assets. -->
-		<NoWarn Condition="'$(RuntimeIdentifier)' == ''">$(NoWarn);NETSDK1206</NoWarn>
 		<!-- Keep the other solution platforms out of the default x64 output folder. -->
 		<ArtifactsPivots Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'ARM64' or '$(Platform)' == 'x86')">$(Configuration.ToLowerInvariant())_$(Platform.ToLowerInvariant())</ArtifactsPivots>
 		<PublishProfile>win10-$(Platform).pubxml</PublishProfile>

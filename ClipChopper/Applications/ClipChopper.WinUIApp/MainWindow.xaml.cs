@@ -18,8 +18,7 @@ using Windows.UI.ViewManagement;
 using Color = Windows.UI.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
 using System.ComponentModel;
-using MediaInfo;
-using Microsoft.Extensions.Logging.Abstractions;
+using MediaInfo.Analysis;
 using System.Collections.ObjectModel;
 using System.Drawing;
 using FFMpegCore;
@@ -293,7 +292,7 @@ namespace ClipChopper.WinUIApp
             AudioTrackSelector.Width = maxWidth > 0 ? maxWidth + 32 : Double.NaN;
         }
 
-        private void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
+        private async void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
         {
             DispatcherQueue.TryEnqueue(() => { FragmentRange.Width = 0; });
             if (!Player.CanPlay)
@@ -306,12 +305,24 @@ namespace ClipChopper.WinUIApp
                 DispatcherQueue.TryEnqueue(ExposeMuteState);
             }
 
-            if (Player.Audio.Streams.Count > 0)
+            if (Player.Audio.Streams.Count > 0 && SelectedFile is { } source)
             {
-                var media = new MediaInfoWrapper(Player.Playlist.Selected.Url, NullLogger.Instance);
-                var tracks = media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray();
+                var media = await MediaInfoAnalyzer.CreateDefault().AnalyzeAsync(source.FullName);
+                if (SelectedFile != source || !Player.CanPlay)
+                {
+                    return;
+                }
+
+                var tracks = media.Success
+                    ? media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray()
+                    : Array.Empty<AudioTrackMetadata>();
                 DispatcherQueue.TryEnqueue(() =>
                 {
+                    if (SelectedFile != source)
+                    {
+                        return;
+                    }
+
                     var streamIndex = -1;
                     var trackNumber = 0;
                     foreach (var stream in Player.Audio.Streams)
