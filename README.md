@@ -3,7 +3,7 @@
 [![Latest release](https://img.shields.io/github/v/release/valery-kirichenko/clip-chopper)](https://github.com/valery-kirichenko/clip-chopper/releases/latest)
 [![CodeQL](https://github.com/valery-kirichenko/clip-chopper/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/valery-kirichenko/clip-chopper/actions/workflows/codeql-analysis.yml)
 [![Wiki](https://img.shields.io/badge/wiki-guides-0969da)](https://github.com/valery-kirichenko/clip-chopper/wiki)
-[![Source license](https://img.shields.io/github/license/valery-kirichenko/clip-chopper?label=source%20license)](https://github.com/valery-kirichenko/clip-chopper/issues/66#issuecomment-7745393609)
+[![Source license](https://img.shields.io/github/license/valery-kirichenko/clip-chopper?label=source%20license)](LICENSE)
 
 Clip Chopper trims videos on Windows. A standard trim copies the original video and audio without re-encoding.
 
@@ -39,9 +39,16 @@ For an offline build, copy `ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg
 
 Publish the app for `win-x64` to `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish`. Compile [Setup.iss](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) with Inno Setup. The installer goes to `Installer/bin`.
 
+## License
+
+The [MIT License](LICENSE) covers the original Clip Chopper source code.
+Third-party components retain their own licenses.
+
 ### FFmpeg license
 
-This FFmpeg build is licensed under the GPL version 3. The source code and the license are on <https://www.gyan.dev/ffmpeg/builds/> and <https://ffmpeg.org/>.
+The [Gyan shared build](https://www.gyan.dev/ffmpeg/builds/) used for development is under
+the [GNU General Public License version 3](https://www.gnu.org/licenses/gpl-3.0.html).
+If you redistribute FFmpeg, follow the [license terms for your build](https://ffmpeg.org/legal.html).
 
 ## FAQ
 
