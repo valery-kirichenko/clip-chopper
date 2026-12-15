@@ -72,7 +72,7 @@
                     </AppBarButton>
                     <CommandBar.SecondaryCommands>
                         <AppBarElementContainer>
-                            <CheckBox Margin="12 0" x:Name="PreciseSeeking" Content="Precise Seeking" IsChecked="{Binding Player.Config.Player.SeekAccurate, Mode=TwoWay}"/>
+                            <CheckBox Margin="12 0" x:Name="PreciseSeeking" Content="Precise Seeking" IsChecked="{Binding Player.Config.Playback.SeekAccurate, Mode=TwoWay}"/>
                         </AppBarElementContainer>
                         <AppBarElementContainer>
                             <CheckBox Margin="12 0" x:Name="MicaKind" Checked="MicaKind_IsCheckedChanged" Unchecked="MicaKind_IsCheckedChanged" Content="Mica Alt"/>

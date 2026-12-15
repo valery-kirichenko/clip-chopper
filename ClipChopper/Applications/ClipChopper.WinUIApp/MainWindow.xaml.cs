@@ -199,8 +199,8 @@ namespace ClipChopper.WinUIApp
             Config config = new Config();
             Color color = ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
             config.Video.BackColor = (System.Windows.Media.Color)ColorConverter.ConvertFromString(color.ToHex());
-            config.Player.AutoPlay = false;
-            config.Decoder.AllowProfileMismatch = true;
+            config.Playback.AutoPlay = false;
+            config.Video.AllowProfileMismatch = true;
             Player = new Player(config);
             Player.Audio.Volume = _launchOptions.UiTest ? 0 : 100;
             Player.PropertyChanged += Player_PropertyChanged;
@@ -346,18 +346,18 @@ namespace ClipChopper.WinUIApp
 
             switch (Player.Duration / 10000000)
             {
-                case < 60 when !Player.Config.Player.SeekAccurate:
+                case < 60 when !Player.Config.Playback.SeekAccurate:
                     DispatcherQueue.TryEnqueue(() =>
                     {
                         preciseSeekingShortVideoEnabled = true;
-                        Player.Config.Player.SeekAccurate = true;
+                        Player.Config.Playback.SeekAccurate = true;
                     });
                     break;
                 case > 60 when preciseSeekingShortVideoEnabled:
                     DispatcherQueue.TryEnqueue(() =>
                     {
                         preciseSeekingShortVideoEnabled = false;
-                        Player.Config.Player.SeekAccurate = false;
+                        Player.Config.Playback.SeekAccurate = false;
                     });
                     break;
             }
@@ -606,7 +606,7 @@ namespace ClipChopper.WinUIApp
                                             (int)Math.Round(_selectionRectangle.TopLeft.Y)
                                         )
                                     );
-                                    if (Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.Bt2020)
+                                    if (Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
                                     {
                                         filterOptions.WithFilter(new FormatArgument());
                                         filterOptions.WithFilter(new HwUploadArgument());
@@ -802,9 +802,9 @@ namespace ClipChopper.WinUIApp
 
         private void Grid_KeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Key == VirtualKey.Shift && !Player.Config.Player.SeekAccurate)
+            if (e.Key == VirtualKey.Shift && !Player.Config.Playback.SeekAccurate)
             {
-                Player.Config.Player.SeekAccurate = true;
+                Player.Config.Playback.SeekAccurate = true;
                 preciseSeekingShortcutEnabled = true;
             }
         }
@@ -813,7 +813,7 @@ namespace ClipChopper.WinUIApp
         {
             if (e.Key == VirtualKey.Shift && preciseSeekingShortcutEnabled)
             {
-                Player.Config.Player.SeekAccurate = false;
+                Player.Config.Playback.SeekAccurate = false;
                 preciseSeekingShortcutEnabled = false;
             }
         }
