@@ -29,6 +29,8 @@ public sealed class MainWindowTests
         {
             state = app.Page.ReadState();
             app.Capture("opened").Dispose();
+            var track = Assert.Single(app.Page.AudioTrackSelector.Patterns.Selection.Pattern.Selection.Value);
+            Assert.Equal("Audio Track 1", track.Name);
         }
 
         Assert.True(state.IsOpened, "VideoOpened: the play button is enabled.");

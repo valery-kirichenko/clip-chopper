@@ -310,24 +310,17 @@ namespace ClipChopper.WinUIApp
             if (Player.Audio.Streams.Count > 0)
             {
                 var media = new MediaInfoWrapper(Player.Playlist.Selected.Url, NullLogger.Instance);
+                var tracks = media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray();
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     var streamIndex = -1;
-                    var userIndex = 0;
+                    var trackNumber = 0;
                     foreach (var stream in Player.Audio.Streams)
                     {
                         streamIndex++;
                         if (stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None) { continue; }
-                        var candidates = new[] { media.AudioStreams[streamIndex].Name, media.AudioStreams[streamIndex].Tags.Title };
-                        var language = media.AudioStreams[streamIndex].Language;
-                        var name = candidates.Where(candidate => !string.IsNullOrWhiteSpace(candidate))
-                            .FirstOrDefault("Audio Track " + (++userIndex + 1) +
-                                            (!string.IsNullOrWhiteSpace(language) ? $" ({language})" : ""));
-                        if (name.StartsWith("SoundHandle / ")) // Special case for Nvidia ShadowPlay recordings
-                        {
-                            name = name[14..];
-                        }
-                        AudioTracks.Add(new Tuple<int, string>(streamIndex, name.Trim()));
+                        var name = AudioTrackLabel.Get(tracks, streamIndex, ++trackNumber);
+                        AudioTracks.Add(new(streamIndex, name));
                     }
 
                     AudioTrackSelector.SelectedIndex = 0;
