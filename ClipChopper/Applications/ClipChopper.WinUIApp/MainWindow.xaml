@@ -251,7 +251,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <ComboBox x:Name="AudioTrackSelector" MinWidth="160" IsTabStop="False" ItemsSource="{x:Bind AudioTracks}"
+                            <ComboBox x:Name="AudioTrackSelector" MinWidth="160" IsTabStop="False" ItemsSource="{Binding AudioTracks}"
                                       SelectedValuePath="Item1" PlaceholderText="No Audio Tracks" VerticalAlignment="Stretch"
                                       IsEnabled="{Binding Path=AudioTracks.Count, Converter={StaticResource IntToBooleanConverter}}"
                                       SelectionChanged="AudioTrackSelector_SelectionChanged" DisplayMemberPath="Item2"/>
