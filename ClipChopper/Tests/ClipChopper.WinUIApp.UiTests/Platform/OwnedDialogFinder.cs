@@ -6,17 +6,16 @@ internal static class OwnedDialogFinder
 {
     private const string DialogClassName = "#32770";
 
-    public static IntPtr? FindVisible(IntPtr owner)
+    public static IntPtr? FindVisible(IntPtr desktop, IntPtr owner)
     {
-        var candidate = NativeMethods.FindWindowEx(IntPtr.Zero, IntPtr.Zero, DialogClassName, null);
-        while (candidate != IntPtr.Zero)
+        foreach (var candidate in DesktopWindows.Enumerate(desktop))
         {
-            if (NativeMethods.GetWindow(candidate, GetWindowCommand.Owner) == owner && NativeMethods.IsWindowVisible(candidate))
+            if (NativeMethods.GetWindow(candidate, GetWindowCommand.Owner) == owner
+                && NativeMethods.IsWindowVisible(candidate)
+                && DesktopWindows.ReadClassName(candidate) == DialogClassName)
             {
                 return candidate;
             }
-
-            candidate = NativeMethods.FindWindowEx(IntPtr.Zero, candidate, DialogClassName, null);
         }
 
         return null;

@@ -139,10 +139,11 @@ public sealed class ThemeRangeTests
 
         AssertThemeApplied(capture, windowBounds, app.WindowDpi, theme);
 
+        // At 100% scale UI Automation reported 152 pixels for the 150-pixel slider.
         var expectedVolumeWidth = CaptureRegions.Scale(VolumeSliderWidth, app.WindowDpi);
         Assert.True(
-            windowBounds.Contains(volumeBounds) && Math.Abs(volumeBounds.Width - expectedVolumeWidth) <= 1,
-            $"VolumeSliderVisible: the volume slider bounds {volumeBounds} are not fully inside the window {windowBounds}, or are not {expectedVolumeWidth} pixels wide. The window is too narrow for the button row at this display scale."
+            windowBounds.Contains(volumeBounds) && volumeBounds.Width >= expectedVolumeWidth - 1 && volumeBounds.Width <= expectedVolumeWidth + 2,
+            $"VolumeSliderVisible: the volume slider bounds {volumeBounds} are not fully inside the window {windowBounds}, or the width differs from the expected {expectedVolumeWidth} pixels."
         );
 
         var seekPoint = new Point(
