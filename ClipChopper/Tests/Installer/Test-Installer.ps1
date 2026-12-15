@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $installer = Join-Path $PSScriptRoot '..\..\Applications\ClipChopper.WinUIApp\Installer'
 $publish = Join-Path $installer 'publish'
 
-foreach ($name in 'ClipChopper.exe', 'ClipChopper.deps.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'libmediainfo.dll', 'Assets\icon.ico') {
+foreach ($name in 'ClipChopper.exe', 'ClipChopper.deps.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'libmediainfo.dll', 'Assets\icon.ico', 'ffmpeg.json', 'LICENSE') {
     if (-not (Test-Path -LiteralPath (Join-Path $publish $name) -PathType Leaf)) {
         throw "Missing $name in the Windows x64 publish folder."
     }
@@ -40,6 +40,10 @@ if ($setup.ProductVersion.TrimEnd() -cne $version -or $setup.FileVersion.TrimEnd
 
 $packed = @{}
 foreach ($entry in (Import-Csv -LiteralPath "$output.manifest.txt" -Delimiter "`t")) {
+    $name = [IO.Path]::GetFileName($entry.SourceFilename)
+    if ($name -match '^(ff(mpeg|probe|play)\.exe|(av(codec|device|format|filter|util)|sw(resample|scale)|postproc)-\d+\.dll)$') {
+        throw "The installer must not include $name."
+    }
     $packed[$entry.SourceFilename] = $entry.SHA256Sum
 }
 foreach ($item in (Get-ChildItem -LiteralPath $publish -File -Recurse)) {

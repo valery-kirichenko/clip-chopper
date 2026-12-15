@@ -7,6 +7,9 @@
 #if DirExists(PublishPath + "runtimes") || !FileExists(PublishPath + "Microsoft.WindowsAppRuntime.Bootstrap.dll") || !FileExists(PublishPath + "libmediainfo.dll")
   #error Publish the app for win-x64 to an empty Installer\publish folder first.
 #endif
+#if !FileExists(PublishPath + "ffmpeg.json") || !FileExists(PublishPath + "LICENSE")
+  #error The publish folder must include ffmpeg.json and LICENSE.
+#endif
 #define AppExe PublishPath + "ClipChopper.exe"
 #define ProductVersion GetFileProductVersion(AppExe)
 #define MyAppVersion Copy(ProductVersion, 1, Pos("+", ProductVersion + "+") - 1)
