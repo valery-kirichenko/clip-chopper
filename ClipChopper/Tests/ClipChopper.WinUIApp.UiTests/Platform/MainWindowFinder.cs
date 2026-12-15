@@ -6,7 +6,7 @@ namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal static class MainWindowFinder
 {
-    private const string MainWindowClassName = "WinUIDesktopWin32WindowClass";
+    internal const string MainWindowClassName = "WinUIDesktopWin32WindowClass";
 
     /// <summary>
     /// Waits for the main window of the process. A null desktop means the desktop of the test host.

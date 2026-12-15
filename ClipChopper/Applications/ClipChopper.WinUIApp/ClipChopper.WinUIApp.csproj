@@ -28,8 +28,9 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<None Remove="AdvancedSaveAudioPage.xaml" />
-		<None Remove="AdvancedSaveContent.xaml" />
+		<None Remove="AdvancedSaveWindow.xaml" />
 		<None Remove="AdvancedSaveVideoPage.xaml" />
+		<None Remove="AdvancedSaveOutputPage.xaml" />
 		<None Remove="EncodingErrorContentDialog.xaml" />
 	</ItemGroup>
 
@@ -90,6 +91,10 @@
 	</Target>
 
 	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\ClipChopper.Domain\ClipChopper.Domain.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
 		<PackageReference Include="CommunityToolkit.WinUI.Converters" />
 		<PackageReference Include="CommunityToolkit.WinUI.Helpers" />
@@ -120,7 +125,10 @@
 		<Page Update="AdvancedSaveVideoPage.xaml">
 			<Generator>MSBuild:Compile</Generator>
 		</Page>
-		<Page Update="AdvancedSaveContent.xaml">
+		<Page Update="AdvancedSaveWindow.xaml">
+			<Generator>MSBuild:Compile</Generator>
+		</Page>
+		<Page Update="AdvancedSaveOutputPage.xaml">
 			<Generator>MSBuild:Compile</Generator>
 		</Page>
 	</ItemGroup>

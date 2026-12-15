@@ -108,6 +108,48 @@ public sealed class ClipChopperApp : IDisposable
         return new PickerDialog(handle, _automation.FromHandle(handle).AsWindow(), invoke);
     }
 
+    public AdvancedSavePage OpenAdvancedSave()
+    {
+        Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
+        var item = Retry.WhileNull(
+            () => DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
+                .Where(handle => DesktopWindows.ReadClassName(handle) == "Microsoft.UI.Content.PopupWindowSiteBridge")
+                .Select(handle => _automation.FromHandle(handle).FindFirstDescendant(factory => factory.ByAutomationId("AdvancedSaveMenuItem")))
+                .FirstOrDefault(element => element != null),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        );
+        var menuItem = item.Result ?? throw new TimeoutException("The Save menu did not open.", item.LastException);
+        menuItem.Patterns.Invoke.Pattern.Invoke();
+        var found = Retry.WhileNull(
+            () => DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
+                .Where(handle => handle != _windowHandle && DesktopWindows.ReadClassName(handle) == MainWindowFinder.MainWindowClassName)
+                .Select(handle => _automation.FromHandle(handle).AsWindow())
+                .SingleOrDefault(window => window.Title == "Advanced Save"),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        );
+        var window = found.Result ?? throw new TimeoutException("The Advanced Save window did not open.", found.LastException);
+        return new AdvancedSavePage(window);
+    }
+
+    public bool CloseMainWindow()
+    {
+        InvokeCloseButton(Window);
+        return _process.WaitForExit(UiTiming.Timeout) && _process.ExitCode == 0;
+    }
+
+    internal static void InvokeCloseButton(Window window)
+    {
+        var close = window.FindFirstDescendant(factory => factory.ByAutomationId("Close"))
+            ?? throw new InvalidOperationException("The window has no Close button.");
+        close.Patterns.Invoke.Pattern.Invoke();
+    }
+
     public Bitmap Capture(string name)
     {
         var bitmap = WindowCapture.Print(_windowHandle, Window.BoundingRectangle.Size);
