@@ -48,7 +48,7 @@ To set up the files offline, download the zip on another computer. Copy `ffmpeg.
 
 ### Installer
 
-To build the installer, publish the app first. Then compile `ClipChopper\Applications\ClipChopper.WinUIApp\Installer\Setup.iss` with Inno Setup. The installer takes the FFmpeg files from the `publish\FFmpeg` folder.
+Publish the app for `win-x64` to `ClipChopper/Applications/ClipChopper.WinUIApp/Installer/publish`. Compile [Setup.iss](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) with Inno Setup. The installer goes to `Installer/bin`.
 
 ### FFmpeg license
 
@@ -59,3 +59,13 @@ This FFmpeg build is licensed under the GPL version 3. The source code and the l
 - **Which download do I need?** Choose the numbered WinUI installer. See [Installation](https://github.com/valery-kirichenko/clip-chopper/wiki/Installation-and-requirements).
 - **How do I trim a video?** Mark the start and end, then press `Ctrl+S`. See [Using the app](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app).
 - **Why does drag and drop fail?** Start the editor without administrator rights. See [Known limitations](https://github.com/valery-kirichenko/clip-chopper/wiki/Known-limitations-and-FAQ).
+
+## Set up FFmpeg for v2.1
+
+The v2.0 installer includes FFmpeg. For v2.1, install it separately before you play or save a clip.
+
+1. Download the [FFmpeg 9.0.2 full shared ZIP for Windows x64](https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.zip). The player needs the DLLs in the shared build.
+2. Create `%LOCALAPPDATA%\ClipChopper\FFmpeg\bin`. Extract the ZIP and copy the contents of its `bin` folder there.
+3. Start Clip Chopper or select **Retry**. You can leave PATH unchanged.
+
+For all users, use `%ProgramFiles%\FFmpeg\bin`. An elevated launch skips the user folder.

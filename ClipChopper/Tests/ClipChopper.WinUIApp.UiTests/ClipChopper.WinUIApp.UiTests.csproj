@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <!-- Compile the same logic in the app and the plain tests. -->
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegInstallation.cs" Link="FFmpegInstallation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\AudioTrackLabel.cs" Link="AudioTrackLabel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CommandLine\LaunchOptionNames.cs" Link="CommandLine\LaunchOptionNames.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CommandLine\LaunchOptions.cs" Link="CommandLine\LaunchOptions.cs" />
