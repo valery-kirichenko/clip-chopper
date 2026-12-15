@@ -108,10 +108,10 @@ Drive the app with UI Automation patterns and property reads only. Do not use `C
 
 If the test host runs as administrator, the normal tests skip. If it does not, the administrator test skips. If no interactive desktop exists, the UI tests and the administrator tests skip, but the plain tests still run. A skip is not a pass. A locked screen also skips the tests, because the input desktop is not available then. The tests do not check a remote desktop session. CI does not run these tests.
 
-The tests of the launch option parser, the command line builder, the command line text, the range format, the size conversion, and the driver rules are plain `[Fact]` and `[Theory]` tests. They run without a desktop. To run only them, use this command:
+The tests of the launch option parser, the command line builder, the command line text, the range format, the size conversion, the luminance measurement, and the driver rules are plain `[Fact]` and `[Theory]` tests. They run without a desktop. To run only them, use this command:
 
 ```powershell
-dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~LaunchOptionsParserTests|FullyQualifiedName~LaunchArgumentsTests|FullyQualifiedName~RangeStatusFormatTests|FullyQualifiedName~CommandLineTextTests|FullyQualifiedName~DriverRulesTests|FullyQualifiedName~CaptureRegionsTests"
+dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~LaunchOptionsParserTests|FullyQualifiedName~LaunchArgumentsTests|FullyQualifiedName~RangeStatusFormatTests|FullyQualifiedName~CommandLineTextTests|FullyQualifiedName~DriverRulesTests|FullyQualifiedName~CaptureRegionsTests|FullyQualifiedName~CaptureLuminanceTests"
 ```
 
 ## Notes

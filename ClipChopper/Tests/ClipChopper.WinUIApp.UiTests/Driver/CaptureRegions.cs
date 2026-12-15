@@ -9,12 +9,33 @@ namespace ClipChopper.WinUIApp.UiTests.Driver;
 /// </summary>
 public static class CaptureRegions
 {
+    // The width of VolumeSlider in MainWindow.xaml, in logical pixels.
+    internal const int VolumeSliderWidth = 150;
+
     private const int TitleBarLogicalHeight = 32;
     private const int LogicalDpi = 96;
     private const int ControlAreaLeftMargin = 76;
     private const int ControlAreaTopMargin = 12;
     private const int ControlAreaRightMargin = 8;
     private const int ControlAreaBottomMargin = 6;
+
+    internal static Point SeekTrack(Rectangle bounds, double startRatio)
+    {
+        return new Point(bounds.Left + (int) (startRatio / 2 * bounds.Width), bounds.Top + bounds.Height / 2);
+    }
+
+    internal static Point VolumeTrack(Rectangle bounds, uint dpi)
+    {
+        const int endInset = 8;
+        return new Point(bounds.Right - Scale(endInset, dpi), bounds.Top + bounds.Height / 2);
+    }
+
+    internal static double VolumeThumbCenter(Rectangle bounds, double volumeRatio, uint dpi)
+    {
+        const int thumbHalfWidth = 10;
+        var halfWidth = Scale(thumbHalfWidth, dpi);
+        return bounds.Left + halfWidth + volumeRatio * (bounds.Width - 2 * halfWidth);
+    }
 
     /// <summary>
     /// Converts a size in logical pixels to physical pixels at the DPI of the window.

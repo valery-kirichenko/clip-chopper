@@ -19,8 +19,7 @@ public sealed class LaunchOptionsParserTests
     }
 
     [Theory]
-    [InlineData(LaunchTheme.Light)]
-    [InlineData(LaunchTheme.Dark)]
+    [ClassData(typeof(ThemeCases))]
     public void ReadsTheme(LaunchTheme theme)
     {
         var options = LaunchOptionsParser.Parse([LaunchOptionNames.Theme, theme.ToString()]);
