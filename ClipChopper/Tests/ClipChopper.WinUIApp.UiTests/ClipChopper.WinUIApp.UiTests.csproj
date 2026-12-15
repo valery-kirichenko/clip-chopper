@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>$(UiTestTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>$(WinUIAppTargetPlatformMinVersion)</TargetPlatformMinVersion>
     <Platforms>$(AppPlatforms)</Platforms>
     <Configurations>$(AppConfigurations)</Configurations>
     <Nullable>enable</Nullable>
@@ -16,6 +17,7 @@
     <PackageReference Include="FlaUI.Core" Version="$(FlaUICorePackageVersion)" />
     <PackageReference Include="FlaUI.UIA3" Version="$(FlaUIUIA3PackageVersion)" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNETTestSdkPackageVersion)" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="$(CsWin32PackageVersion)" PrivateAssets="all" />
     <PackageReference Include="xunit" Version="$(XunitPackageVersion)" />
     <PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVisualStudioPackageVersion)" />
   </ItemGroup>

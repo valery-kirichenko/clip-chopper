@@ -5,6 +5,10 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 public sealed class CaptureRegionsTests
 {
+    public CaptureRegionsTests()
+    {
+    }
+
     [Theory]
     [InlineData(96u, 1280, 720)]
     [InlineData(120u, 1600, 900)]

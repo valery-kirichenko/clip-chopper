@@ -1,19 +1,15 @@
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.WinUIApp.UiTests.Tests.Cases;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 public sealed class LaunchArgumentsTests
 {
-    public static TheoryData<LaunchOptions> RoundTripOptions => new()
+    public LaunchArgumentsTests()
     {
-        new LaunchOptions { Theme = LaunchTheme.Dark },
-        new LaunchOptions { OpenFile = @"C:\some folder\клип.mp4" },
-        new LaunchOptions { ExposeRange = true },
-        new LaunchOptions { UiTest = true },
-        new LaunchOptions { Theme = LaunchTheme.Light, OpenFile = @"C:\some folder\клип.mp4", ExposeRange = true, UiTest = true },
-    };
+    }
 
     [Fact]
     public void BuildsNoTokensForNormalStart()
@@ -22,21 +18,35 @@ public sealed class LaunchArgumentsTests
     }
 
     [Theory]
-    [MemberData(nameof(RoundTripOptions))]
-    public void ParserReadsWhatTheBuilderWrites(LaunchOptions options)
+    [ClassData(typeof(LaunchArgumentCases))]
+    public void ParserReadsWhatTheBuilderWrites(LaunchTheme? theme, string? openFile, bool exposeRange, bool uiTest)
     {
-        Assert.Equal(options, LaunchOptionsParser.Parse(LaunchArguments.From(options)));
+        // Arrange.
+        var options = new LaunchOptions
+        {
+            Theme = theme,
+            OpenFile = openFile,
+            ExposeRange = exposeRange,
+            UiTest = uiTest,
+        };
+
+        // Act.
+        var arguments = LaunchArguments.From(options);
+
+        // Assert.
+        Assert.Equal(options, LaunchOptionsParser.Parse(arguments));
     }
 
     [Fact]
     public void BuildsTokensInFixedOrder()
     {
-        var options = new LaunchOptions { Theme = LaunchTheme.Dark, OpenFile = "x", ExposeRange = true, UiTest = true };
+        const string openFile = "x";
+        var options = new LaunchOptions { Theme = LaunchTheme.Dark, OpenFile = openFile, ExposeRange = true, UiTest = true };
 
         var arguments = LaunchArguments.From(options);
 
         Assert.Equal(
-            [LaunchOptionNames.Theme, nameof(LaunchTheme.Dark), LaunchOptionNames.Open, "x", LaunchOptionNames.ExposeRange, LaunchOptionNames.UiTest],
+            [LaunchOptionNames.Theme, nameof(LaunchTheme.Dark), LaunchOptionNames.Open, openFile, LaunchOptionNames.ExposeRange, LaunchOptionNames.UiTest],
             arguments
         );
     }

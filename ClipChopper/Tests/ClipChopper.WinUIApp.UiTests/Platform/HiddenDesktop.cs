@@ -1,35 +1,29 @@
-using ClipChopper.WinUIApp.UiTests.Native;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
-/// <summary>
-/// A desktop object in the window station WinSta0. It is not the input desktop,
-/// so its windows are not visible to the user and get no user input.
-/// </summary>
 internal sealed class HiddenDesktop : IDisposable
 {
-    private IntPtr _handle;
-
-    private HiddenDesktop(IntPtr handle, string name)
+    private HiddenDesktop(CloseDesktopSafeHandle handle, string name)
     {
-        _handle = handle;
+        Handle = handle;
         Name = name;
-        StartupName = @"WinSta0\" + name;
     }
 
-    public IntPtr Handle => _handle;
+    public CloseDesktopSafeHandle Handle { get; }
 
     public string Name { get; }
 
-    public string StartupName { get; }
+    public string StartupName => @"WinSta0\" + Name;
 
     public static HiddenDesktop Create()
     {
-        var name = "ClipChopperUiTest-" + Guid.NewGuid().ToString("N");
-        var handle = NativeMethods.CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, DesktopAccessRights.GenericAll, IntPtr.Zero);
-        if (handle == IntPtr.Zero)
+        var name = $"ClipChopperUiTest-{Guid.NewGuid():N}";
+        var handle = PInvoke.CreateDesktop(name, 0, (uint) GENERIC_ACCESS_RIGHTS.GENERIC_ALL, null);
+        if (handle.IsInvalid)
         {
-            throw Win32Errors.CreateFromLastCall("CreateDesktop");
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.CreateDesktop));
         }
 
         return new HiddenDesktop(handle, name);
@@ -37,12 +31,6 @@ internal sealed class HiddenDesktop : IDisposable
 
     public void Dispose()
     {
-        if (_handle == IntPtr.Zero)
-        {
-            return;
-        }
-
-        NativeMethods.CloseDesktop(_handle);
-        _handle = IntPtr.Zero;
+        Handle.Dispose();
     }
 }

@@ -1,31 +1,27 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using ClipChopper.WinUIApp.UiTests.Native;
+using Windows.Win32;
+using Windows.Win32.Security;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal static class ProcessElevation
 {
-    public static bool IsElevated(Process process)
+    public static unsafe bool IsElevated(Process process)
     {
-        if (!NativeMethods.OpenProcessToken(process.Handle, TokenAccessRights.Query, out var token))
+        if (!PInvoke.OpenProcessToken(process.SafeHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY, out var token))
         {
-            throw Win32Errors.CreateFromLastCall("OpenProcessToken");
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.OpenProcessToken));
         }
 
-        try
+        using (token)
         {
-            var length = (uint) Marshal.SizeOf<TokenElevation>();
-            if (!NativeMethods.GetTokenInformation(token, TokenInformationClass.Elevation, out var elevation, length, out _))
+            TOKEN_ELEVATION elevation;
+            if (!PInvoke.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenElevation, &elevation, (uint) sizeof(TOKEN_ELEVATION), out _))
             {
-                throw Win32Errors.CreateFromLastCall("GetTokenInformation");
+                throw Win32Errors.CreateFromLastCall(nameof(PInvoke.GetTokenInformation));
             }
 
             return elevation.TokenIsElevated != 0;
-        }
-        finally
-        {
-            NativeMethods.CloseHandle(token);
         }
     }
 }

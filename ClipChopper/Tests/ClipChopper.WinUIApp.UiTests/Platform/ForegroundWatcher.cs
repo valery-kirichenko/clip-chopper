@@ -1,4 +1,4 @@
-using ClipChopper.WinUIApp.UiTests.Native;
+using Windows.Win32;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
@@ -11,7 +11,6 @@ internal sealed class ForegroundWatcher : IDisposable
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
 
     private readonly HashSet<int> _processIds = new();
-    private readonly object _lock = new();
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Thread _thread;
     private bool _stopped;
@@ -42,10 +41,7 @@ internal sealed class ForegroundWatcher : IDisposable
             _cancellation.Dispose();
         }
 
-        lock (_lock)
-        {
-            return new HashSet<int>(_processIds);
-        }
+        return _processIds;
     }
 
     public void Dispose()
@@ -57,14 +53,10 @@ internal sealed class ForegroundWatcher : IDisposable
     {
         while (!_cancellation.IsCancellationRequested)
         {
-            var window = NativeMethods.GetForegroundWindow();
-            if (window != IntPtr.Zero)
+            var window = PInvoke.GetForegroundWindow();
+            if (!window.IsNull && PInvoke.GetWindowThreadProcessId(window, out var processId) != 0)
             {
-                NativeMethods.GetWindowThreadProcessId(window, out var processId);
-                lock (_lock)
-                {
-                    _processIds.Add((int) processId);
-                }
+                _processIds.Add((int) processId);
             }
 
             _cancellation.Token.WaitHandle.WaitOne(PollInterval);

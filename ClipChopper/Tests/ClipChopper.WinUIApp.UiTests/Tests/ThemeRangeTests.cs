@@ -5,15 +5,13 @@ using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
+using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 [Collection("UI")]
 public sealed class ThemeRangeTests
 {
-    private const int StartMs = 2000;
-    private const int EndMs = 7000;
-
     // Without the fix the highest estimated range contrast is 2.1, with the fix the lowest estimate is 2.7.
     // #36 accepted less than 3.0 for the red, purple and violet accents.
     private const double MinDarkRangeContrast = 2.5;
@@ -49,8 +47,7 @@ public sealed class ThemeRangeTests
     [InlineData(LaunchTheme.Dark)]
     public void CapturesMarkedRangeInTheme(LaunchTheme theme)
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { Theme = theme, OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
+        using var app = _clip.OpenInApp(new AppLaunchOptions { Theme = theme });
         app.Page.MarkRange(StartMs, EndMs);
         var state = app.Page.ReadState();
         var sliderBounds = app.Page.SeekSlider.BoundingRectangle;
@@ -88,8 +85,7 @@ public sealed class ThemeRangeTests
     [UiFact]
     public void MarkedRangeIsVisibleInDarkTheme()
     {
-        using var app = ClipChopperApp.Launch(new AppLaunchOptions { Theme = LaunchTheme.Dark, OpenFile = _clip.ClipPath });
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
+        using var app = _clip.OpenInApp(new AppLaunchOptions { Theme = LaunchTheme.Dark });
         app.Page.MarkRange(StartMs, EndMs);
         var state = app.Page.ReadState();
         var sliderBounds = app.Page.SeekSlider.BoundingRectangle;
@@ -117,16 +113,14 @@ public sealed class ThemeRangeTests
     [InlineData(LaunchTheme.Dark)]
     public void InactiveTrackColorMatchesVolumeSlider(LaunchTheme theme)
     {
-        using var app = ClipChopperApp.Launch(
+        using var app = _clip.OpenInApp(
             new AppLaunchOptions
             {
                 Theme = theme,
-                OpenFile = _clip.ClipPath,
                 LogicalWindowSize = new Size(TrackTestWindowWidth, TrackTestWindowHeight),
                 WindowPosition = new Point(0, 0),
             }
         );
-        app.Page.WaitUntilOpened(TimeSpan.FromSeconds(20));
         app.Page.MarkRange(StartMs, EndMs);
         var state = app.Page.ReadState();
         var seekBounds = app.Page.SeekSlider.BoundingRectangle;

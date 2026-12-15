@@ -5,20 +5,27 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 public sealed class RangeStatusFormatTests
 {
+    private const int StartMs = 2000;
+    private const int StopMs = 7000;
+
+    public RangeStatusFormatTests()
+    {
+    }
+
     [Fact]
     public void FormatsStartAndStop()
     {
-        Assert.Equal("start=2000;stop=7000", RangeStatusFormat.Format(2000, 7000));
+        Assert.Equal("start=2000;stop=7000", RangeStatusFormat.Format(StartMs, StopMs));
     }
 
     [Fact]
     public void ParsesWhatFormatWrites()
     {
-        var parsed = RangeStatusFormat.TryParse(RangeStatusFormat.Format(2000, 7000), out var startMs, out var stopMs);
+        var parsed = RangeStatusFormat.TryParse(RangeStatusFormat.Format(StartMs, StopMs), out var startMs, out var stopMs);
 
         Assert.True(parsed);
-        Assert.Equal(2000, startMs);
-        Assert.Equal(7000, stopMs);
+        Assert.Equal(StartMs, startMs);
+        Assert.Equal(StopMs, stopMs);
     }
 
     [Theory]

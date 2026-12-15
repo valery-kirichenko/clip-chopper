@@ -1,4 +1,6 @@
-using ClipChopper.WinUIApp.UiTests.Native;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.HiDpi;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
@@ -8,17 +10,15 @@ namespace ClipChopper.WinUIApp.UiTests.Platform;
 /// </summary>
 internal static class DpiAwareness
 {
-    // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 in WinUser.h.
-    private static readonly IntPtr PerMonitorAwareV2 = new(-4);
-
     public static void EnablePerMonitorV2()
     {
-        if (NativeMethods.AreDpiAwarenessContextsEqual(NativeMethods.GetDpiAwarenessContextForProcess(IntPtr.Zero), PerMonitorAwareV2))
+        var context = DPI_AWARENESS_CONTEXT.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2;
+        if (PInvoke.AreDpiAwarenessContextsEqual(PInvoke.GetDpiAwarenessContextForProcess(default(HANDLE)), context))
         {
             return;
         }
 
-        if (!NativeMethods.SetProcessDpiAwarenessContext(PerMonitorAwareV2))
+        if (!PInvoke.SetProcessDpiAwarenessContext(context))
         {
             throw Win32Errors.CreateFromLastCall("SetProcessDpiAwarenessContext");
         }

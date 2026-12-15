@@ -1,81 +1,69 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using ClipChopper.WinUIApp.UiTests.Native;
+using Windows.Win32;
+using Windows.Win32.System.Threading;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
-/// <summary>
-/// Starts the app suspended on a chosen desktop, puts it into a kill-on-close job, and then resumes it.
-/// </summary>
 internal static class AppProcessStarter
 {
     public static StartedProcess Start(string exePath, IReadOnlyList<string> arguments, string? desktopName)
     {
-        var commandLine = Marshal.StringToHGlobalUni(CommandLineText.Join([exePath, .. arguments]));
-        var desktop = desktopName == null ? IntPtr.Zero : Marshal.StringToHGlobalUni(desktopName);
-        var info = default(ProcessInformation);
-        try
-        {
-            var startupInfo = new StartupInfo
-            {
-                Size = (uint) Marshal.SizeOf<StartupInfo>(),
-                Desktop = desktop,
-            };
-            if (!NativeMethods.CreateProcess(exePath, commandLine, IntPtr.Zero, IntPtr.Zero, false, ProcessCreationFlags.Suspended, IntPtr.Zero, Path.GetDirectoryName(exePath)!, ref startupInfo, out info))
-            {
-                throw Win32Errors.CreateFromLastCall("CreateProcess");
-            }
-
-            return Resume(info);
-        }
-        finally
-        {
-            CloseIfSet(info.ThreadHandle);
-            CloseIfSet(info.ProcessHandle);
-            Marshal.FreeHGlobal(commandLine);
-            if (desktop != IntPtr.Zero)
-            {
-                Marshal.FreeHGlobal(desktop);
-            }
-        }
-    }
-
-    private static StartedProcess Resume(ProcessInformation info)
-    {
+        var info = StartSuspended(exePath, arguments, desktopName);
         Process? process = null;
         KillOnCloseJob? job = null;
         try
         {
-            process = Process.GetProcessById((int) info.ProcessId);
+            process = Process.GetProcessById((int) info.dwProcessId);
             job = KillOnCloseJob.Assign(process);
-            if (NativeMethods.ResumeThread(info.ThreadHandle) == uint.MaxValue)
+            if (PInvoke.ResumeThread(info.hThread) == uint.MaxValue)
             {
-                throw Win32Errors.CreateFromLastCall("ResumeThread");
+                throw Win32Errors.CreateFromLastCall(nameof(PInvoke.ResumeThread));
             }
 
             return new StartedProcess(process, job);
         }
         catch
         {
-            if (job != null)
+            if (job == null)
             {
-                job.Dispose();
-            }
-            else
-            {
-                NativeMethods.TerminateProcess(info.ProcessHandle, 1);
+                PInvoke.TerminateProcess(info.hProcess, 1);
             }
 
+            job?.Dispose();
             process?.Dispose();
             throw;
         }
+        finally
+        {
+            PInvoke.CloseHandle(info.hThread);
+            PInvoke.CloseHandle(info.hProcess);
+        }
     }
 
-    private static void CloseIfSet(IntPtr handle)
+    private static unsafe PROCESS_INFORMATION StartSuspended(string exePath, IReadOnlyList<string> arguments, string? desktopName)
     {
-        if (handle != IntPtr.Zero)
+        // CreateProcess needs a writable command line with a null terminator.
+        Span<char> commandLine = (CommandLineText.Join([exePath, .. arguments]) + '\0').ToCharArray();
+        fixed (char* desktop = desktopName)
         {
-            NativeMethods.CloseHandle(handle);
+            var startup = new STARTUPINFOW
+            {
+                cb = (uint) sizeof(STARTUPINFOW),
+                lpDesktop = desktop,
+            };
+            var created = PInvoke.CreateProcess(
+                exePath,
+                ref commandLine,
+                lpProcessAttributes: null,
+                lpThreadAttributes: null,
+                bInheritHandles: false,
+                PROCESS_CREATION_FLAGS.CREATE_SUSPENDED,
+                lpEnvironment: null,
+                Path.GetDirectoryName(exePath),
+                in startup,
+                out var info
+            );
+            return created ? info : throw Win32Errors.CreateFromLastCall(nameof(PInvoke.CreateProcess));
         }
     }
 }

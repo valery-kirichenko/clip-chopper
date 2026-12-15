@@ -1,4 +1,7 @@
-using ClipChopper.WinUIApp.UiTests.Native;
+using System.Runtime.InteropServices;
+using Windows.Win32;
+using Windows.Win32.System.StationsAndDesktops;
+using static Windows.Win32.System.StationsAndDesktops.DESKTOP_ACCESS_FLAGS;
 
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
@@ -6,62 +9,31 @@ internal static class InputDesktop
 {
     public static bool IsAvailable()
     {
-        var desktop = NativeMethods.OpenInputDesktop(0, false, DesktopAccessRights.SwitchDesktop);
-        if (desktop == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        NativeMethods.CloseDesktop(desktop);
-        return true;
+        using var desktop = PInvoke.OpenInputDesktop_SafeHandle(0, false, DESKTOP_SWITCHDESKTOP);
+        return !desktop.IsInvalid;
     }
 
-    /// <summary>
-    /// Reads the name of the input desktop, the desktop of the user.
-    /// </summary>
-    public static unsafe string ReadName()
+    public static string ReadName()
     {
-        const int MaxNameLength = 256;
-        var desktop = NativeMethods.OpenInputDesktop(0, false, DesktopAccessRights.ReadObjects);
-        if (desktop == IntPtr.Zero)
+        using var desktop = Open(DESKTOP_READOBJECTS);
+        Span<char> name = stackalloc char[256];
+        if (!PInvoke.GetUserObjectInformation(desktop, USER_OBJECT_INFORMATION_INDEX.UOI_NAME, MemoryMarshal.AsBytes(name), out var bytes))
         {
-            throw Win32Errors.CreateFromLastCall("OpenInputDesktop");
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.GetUserObjectInformation));
         }
 
-        try
-        {
-            var buffer = stackalloc char[MaxNameLength];
-            if (!NativeMethods.GetUserObjectInformation(desktop, UserObjectInformationIndex.Name, buffer, MaxNameLength * sizeof(char), out var lengthNeeded))
-            {
-                throw Win32Errors.CreateFromLastCall("GetUserObjectInformation");
-            }
-
-            return new string(buffer, 0, (int) lengthNeeded / sizeof(char) - 1);
-        }
-        finally
-        {
-            NativeMethods.CloseDesktop(desktop);
-        }
+        return new string(name[..((int) bytes / sizeof(char) - 1)]);
     }
 
-    /// <summary>
-    /// Finds the visible top-level windows of one process on the input desktop, the desktop of the user.
-    /// </summary>
     public static IReadOnlyList<IntPtr> FindVisibleWindows(int processId)
     {
-        var desktop = NativeMethods.OpenInputDesktop(0, false, DesktopAccessRights.Enumerate | DesktopAccessRights.ReadObjects);
-        if (desktop == IntPtr.Zero)
-        {
-            throw Win32Errors.CreateFromLastCall("OpenInputDesktop");
-        }
+        using var desktop = Open(DESKTOP_ENUMERATE | DESKTOP_READOBJECTS);
+        return DesktopWindows.FindVisible(desktop, processId);
+    }
 
-        try
-        {
-            return DesktopWindows.FindVisible(desktop, processId);
-        }
-        finally
-        {
-            NativeMethods.CloseDesktop(desktop);
-        }
+    private static CloseDesktopSafeHandle Open(DESKTOP_ACCESS_FLAGS access)
+    {
+        var desktop = PInvoke.OpenInputDesktop_SafeHandle(0, false, access);
+        return desktop.IsInvalid ? throw Win32Errors.CreateFromLastCall(nameof(PInvoke.OpenInputDesktop)) : desktop;
     }
 }
