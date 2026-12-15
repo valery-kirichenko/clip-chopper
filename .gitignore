@@ -158,6 +158,9 @@ MigrationBackup/
 # FFmpeg binaries are downloaded at build time by ClipChopper/Scripts/Get-FFmpeg.ps1
 ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg/
 
+# NLog.Schema copies the package schema here during the build.
+/ClipChopper/Libraries/ClipChopper.Logging/NLog.xsd
+
 # Inno Setup installers (Installer/bin and Installer/Output are covered above)
 ClipChopper/Applications/ClipChopper.WinUIApp/Installer/**/*.exe
 

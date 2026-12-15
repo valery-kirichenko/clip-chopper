@@ -28,6 +28,7 @@ public sealed class MainWindowTests
         MainWindowState state;
         using (var app = _clip.OpenInApp())
         {
+            app.Page.WaitUntilAudioTracksLoaded(UiTiming.Timeout);
             state = app.Page.ReadState();
             app.Capture("opened").Dispose();
             var track = Assert.Single(app.Page.AudioTrackSelector.Patterns.Selection.Pattern.Selection.Value);

@@ -72,8 +72,7 @@ public sealed class MainWindowPage
 
     /// <summary>
     /// Waits until the play button and the audio track selector are enabled.
-    /// Use it for a clip with an audio track and a start without "--expose-range". The wait times out for a clip without audio.
-    /// The app fills the audio track selector just before it creates the range.
+    /// The wait times out for a clip without audio.
     /// </summary>
     public void WaitUntilAudioTracksLoaded(TimeSpan timeout)
     {

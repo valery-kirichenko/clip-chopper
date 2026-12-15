@@ -122,8 +122,8 @@ begin
   Dependency_AddVC2015To2022;
   Dependency_Add('windowsappruntimeinstall-x64.exe',
     '-q',
-    'Windows App SDK Runtime 2.5.1',
-    'https://aka.ms/windowsappsdk/2.5/2.5.1/windowsappruntimeinstall-x64.exe',
+    'Windows App SDK Runtime 2.7.2',
+    'https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe',
     '', False, False, True);
   Result := True;
 end;
