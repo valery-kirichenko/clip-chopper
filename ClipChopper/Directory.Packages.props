@@ -4,7 +4,7 @@
     <PackageVersion Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.250402" />
     <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.2.250402" />
     <PackageVersion Include="CommunityToolkit.WinUI.Helpers" Version="8.2.250402" />
-    <PackageVersion Include="FFMpegCore" Version="5.5.0" />
+    <PackageVersion Include="FFMpegCore" Version="6.0.0" />
     <PackageVersion Include="FlaUI.Core" Version="5.0.0" />
     <PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />
     <PackageVersion Include="FlyleafLib" Version="3.11.11" />

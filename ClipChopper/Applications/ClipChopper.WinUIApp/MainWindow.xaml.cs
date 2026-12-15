@@ -584,12 +584,12 @@ namespace ClipChopper.WinUIApp
                     .WithCustomArgument("-init_hw_device opencl=ocl")
                     .WithCustomArgument("-filter_hw_device ocl")
                     .WithCustomArgument("-extra_hw_frames 3")
-                    .Seek(new TimeSpan(fragment.Start))
-                    .EndSeek(new TimeSpan(fragment.Stop))
+                    .WithStartTime(new TimeSpan(fragment.Start))
+                    .WithStopTime(new TimeSpan(fragment.Stop))
                 )
-                .MapMetaData(0)
                 .OutputToFile(file.Path, true, options =>
                 {
+                    options.WithMapMetadata(0);
                     if (CropButton.IsChecked == true && _selectionRectangle != null)
                     {
                         options
@@ -598,19 +598,21 @@ namespace ClipChopper.WinUIApp
                             .WithVideoBitrate(20000)
                             .WithVideoFilters(filterOptions =>
                                 {
-                                    filterOptions.Arguments.Add(
-                                        new CropArgument((int)Math.Round(_selectionRectangle.Width),
+                                    filterOptions.WithFilter(
+                                        new CropArgument(
+                                            (int)Math.Round(_selectionRectangle.Width),
                                             (int)Math.Round(_selectionRectangle.Height),
                                             (int)Math.Round(_selectionRectangle.TopLeft.X),
-                                            (int)Math.Round(_selectionRectangle.TopLeft.Y)));
+                                            (int)Math.Round(_selectionRectangle.TopLeft.Y)
+                                        )
+                                    );
                                     if (Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.Bt2020)
                                     {
-                                        filterOptions.Arguments.Add(new FormatArgument());
-                                        filterOptions.Arguments.Add(new HwUploadArgument());
-                                        filterOptions.Arguments.Add(new ToneMapOpenCLArgument(tonemap: "hable",
-                                            desat: 0, range: "pc", format: "nv12"));
-                                        filterOptions.Arguments.Add(new HwDownloadArgument());
-                                        filterOptions.Arguments.Add(new FormatArgument("nv12"));
+                                        filterOptions.WithFilter(new FormatArgument());
+                                        filterOptions.WithFilter(new HwUploadArgument());
+                                        filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: "nv12"));
+                                        filterOptions.WithFilter(new HwDownloadArgument());
+                                        filterOptions.WithFilter(new FormatArgument("nv12"));
                                     }
                                 }
                             );
@@ -622,12 +624,12 @@ namespace ClipChopper.WinUIApp
 
                     options
                         .WithAudioCodec("copy")
-                        .SelectStreams(Player.Video.Streams.Select(stream => stream.StreamIndex))
-                        .SelectStreams(Player.Audio.Streams.Select(stream => stream.StreamIndex))
-                        .SelectStreams(Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
-                        .SelectStreams(Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
+                        .WithMap(0, StreamType.All, Player.Video.Streams.Select(stream => stream.StreamIndex))
+                        .WithMap(0, StreamType.All, Player.Audio.Streams.Select(stream => stream.StreamIndex))
+                        .WithMap(0, StreamType.All, Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
+                        .WithMap(0, StreamType.All, Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
                 })
-                .NotifyOnProgress(
+                .NotifyOnPercentageProgress(
                     p => DispatcherQueue.TryEnqueue(() => SaveButtonText.Text = Math.Round(p) + "%..."),
                     new TimeSpan(fragment.Stop - fragment.Start)
                 );
@@ -642,7 +644,9 @@ namespace ClipChopper.WinUIApp
                 var dialog = new EncodingErrorContentDialog()
                 {
                     ViewModel = {
-                        Log = exception.FFMpegErrorOutput,
+                        Log = exception is FFMpegProcessException processError
+                            ? string.Join(Environment.NewLine, processError.Result.StandardError)
+                            : exception.Message,
                     },
                     XamlRoot = Content.XamlRoot,
                 };
