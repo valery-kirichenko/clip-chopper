@@ -43,10 +43,16 @@ public sealed class TestClipFixture : IDisposable
 
     public string FileName => Path.GetFileName(ClipPath);
 
+    public ClipChopperApp LaunchWithClip(AppLaunchOptions? options = null)
+    {
+        options ??= new AppLaunchOptions();
+        return ClipChopperApp.Launch(options with { OpenFile = ClipPath });
+    }
+
     public ClipChopperApp OpenInApp(AppLaunchOptions? options = null)
     {
         options ??= new AppLaunchOptions();
-        var app = ClipChopperApp.Launch(options with { OpenFile = ClipPath });
+        var app = LaunchWithClip(options);
         try
         {
             if (options.ExposeRange)

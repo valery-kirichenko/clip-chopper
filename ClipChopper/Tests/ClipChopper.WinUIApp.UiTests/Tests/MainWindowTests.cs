@@ -1,5 +1,6 @@
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using ClipChopper.WinUIApp.UiTests.Tests.Cases;
 using Microsoft.Win32;
 using Xunit;
 using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
@@ -45,6 +46,20 @@ public sealed class MainWindowTests
         Assert.Equal(0, state.Fragment.StartMs);
         Assert.InRange(state.Fragment.StopMs, state.SeekMaximum - 1, state.SeekMaximum + 1);
         Assert.Equal(previousPathBefore, ReadPreviousPath());
+    }
+
+    [UiTheory]
+    [ClassData(typeof(RangeEdgeCases))]
+    public void InvokesMarkAsSoonAsPlayable(RangeEdge edge)
+    {
+        using var app = _clip.LaunchWithClip();
+        app.Page.WaitUntilPlayable(UiTiming.Timeout);
+        var button = edge == RangeEdge.Start ? app.Page.StartFragmentButton : app.Page.EndFragmentButton;
+        button.Patterns.Invoke.Pattern.Invoke();
+
+        app.Page.WaitUntilOpened(UiTiming.Timeout);
+        Assert.False(app.HasExited);
+        Assert.NotNull(app.Page.ReadRange());
     }
 
     [UiFact]
