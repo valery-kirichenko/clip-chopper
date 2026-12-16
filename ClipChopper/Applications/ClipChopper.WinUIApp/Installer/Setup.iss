@@ -2,15 +2,15 @@
 #include "CodeDependencies.iss"
 
 [Setup]
-#define MyAppSetupName 'ClipChopper'
+#include "bin\BuildInfo.iss"
 #define PublishPath AddBackslash(SourcePath) + "publish\"
 #if DirExists(PublishPath + "runtimes") || !FileExists(PublishPath + "Microsoft.WindowsAppRuntime.Bootstrap.dll") || !FileExists(PublishPath + "libmediainfo.dll")
   #error Publish the app for win-x64 to an empty Installer\publish folder first.
 #endif
-#if FileExists(PublishPath + "ffmpeg.json") || FileExists(PublishPath + "settings.json") || FileExists(PublishPath + "config.json") || !FileExists(PublishPath + "LICENSE")
+#if FileExists(PublishPath + "ffmpeg.json") || FileExists(PublishPath + SettingsFileName) || FileExists(PublishPath + "config.json") || !FileExists(PublishPath + "LICENSE")
   #error Publish to a clean folder with LICENSE and no loose settings files.
 #endif
-#define AppExe PublishPath + "ClipChopper.exe"
+#define AppExe PublishPath + MyAppSetupName + ".exe"
 #define ProductVersion GetFileProductVersion(AppExe)
 #define MyAppVersion Copy(ProductVersion, 1, Pos("+", ProductVersion + "+") - 1)
 #define MyAppPublisher 'Valery Kirichenko'
@@ -30,11 +30,11 @@ OutputBaseFilename={#MyAppSetupName}-{#MyAppVersion}
 OutputManifestFile={#MyAppSetupName}-{#MyAppVersion}.manifest.txt
 DefaultGroupName={#MyAppSetupName}
 DefaultDirName={autopf}\{#MyAppSetupName}
-UninstallDisplayIcon={app}\ClipChopper.exe
+UninstallDisplayIcon={app}\{#MyAppSetupName}.exe
 OutputDir={#SourcePath}\bin
 AllowNoIcons=yes
 PrivilegesRequired=admin
-MinVersion=10.0.17763
+MinVersion={#MinimumWindowsVersion}
 SetupIconFile=../Assets/icon.ico
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -46,15 +46,15 @@ Source: "publish\*"; DestDir: "{app}"; Excludes: "FFmpeg\*,ffmpeg.exe,ffprobe.ex
 Source: "UninsIS.dll"; Flags: dontcopy
 
 [Icons]
-Name: "{group}\{#MyAppSetupName}"; Filename: "{app}\ClipChopper.exe"
+Name: "{group}\{#MyAppSetupName}"; Filename: "{app}\{#MyAppSetupName}.exe"
 Name: "{group}\{cm:UninstallProgram,{#MyAppSetupName}}"; Filename: "{uninstallexe}"
-Name: "{commondesktop}\{#MyAppSetupName}"; Filename: "{app}\ClipChopper.exe"; Tasks: desktopicon
+Name: "{commondesktop}\{#MyAppSetupName}"; Filename: "{app}\{#MyAppSetupName}.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
 [Run]
-Filename: "{app}\ClipChopper.exe"; Description: "{cm:LaunchProgram,{#MyAppSetupName}}"; Flags: unchecked nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppSetupName}.exe"; Description: "{cm:LaunchProgram,{#MyAppSetupName}}"; Flags: unchecked nowait postinstall skipifsilent
 
 [Code]
 function DLLIsISPackageInstalled(AppId: string;
@@ -115,8 +115,8 @@ begin
 end;
 
 
-#define WindowsAppRuntimeVersion '2.7.2'
 
+#define RuntimeDetected 42
 function IsWindowsAppRuntimeInstalled(): Boolean;
 var
   Params: String;
@@ -126,14 +126,14 @@ begin
   Params := '-NoLogo -NoProfile -NonInteractive -Command "' +
     '$ErrorActionPreference = ''Stop''; $PSModuleAutoLoadingPreference = ''None''; ' +
     '$manager = [Windows.Management.Deployment.PackageManager,Windows.Management.Deployment,ContentType=WindowsRuntime]::new(); ' +
-    'foreach ($p in $manager.FindPackagesForUser('''', ''Microsoft.WindowsAppRuntime.2_8wekyb3d8bbwe'')) { ' +
+    'foreach ($p in $manager.FindPackagesForUser('''', ''Microsoft.WindowsAppRuntime.{#WindowsAppRuntimeMajor}_8wekyb3d8bbwe'')) { ' +
     '$v = $p.Id.Version; ' +
     'if ($p.IsFramework -and $p.Id.Architecture -eq ''X64'' -and ' +
     '[version]::new($v.Major, $v.Minor, $v.Build, $v.Revision) -ge [version]''{#WindowsAppRuntimeVersion}.0'' ' +
-    '-and $p.Status.VerifyIsOK()) { exit 42 } }; exit 0"';
+    '-and $p.Status.VerifyIsOK()) { exit {#RuntimeDetected} } }; exit 0"';
   // Only an explicit match can skip the installer.
   Result := ExecAsOriginalUser(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    Params, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 42);
+    Params, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = {#RuntimeDetected});
 end;
 
 function InitializeSetup: Boolean;
@@ -154,7 +154,7 @@ begin
     Dependency_Add('windowsappruntimeinstall-x64.exe',
       '-q',
       'Windows App SDK Runtime {#WindowsAppRuntimeVersion}',
-      'https://aka.ms/windowsappsdk/2.7/{#WindowsAppRuntimeVersion}/windowsappruntimeinstall-x64.exe',
+      'https://aka.ms/windowsappsdk/{#WindowsAppRuntimeChannel}/{#WindowsAppRuntimeVersion}/windowsappruntimeinstall-x64.exe',
       '', False, False, True);
   Result := True;
 end;

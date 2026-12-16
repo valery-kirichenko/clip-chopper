@@ -4,12 +4,12 @@
     <OutputType>Library</OutputType>
     <TargetFramework>$(LibraryTargetFramework)</TargetFramework>
     <RootNamespace>ClipChopper.Configuration</RootNamespace>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
   </PropertyGroup>
 
   <PropertyGroup>
     <Authors>Valery Kirichenko; Vasily Vasilyev</Authors>
-    <Product>ClipChopper</Product>
-    <Company>ClipChopper</Company>
+    <Company>$(Product)</Company>
     <NeutralLanguage>en-US</NeutralLanguage>
     <RepositoryUrl>https://github.com/valery-kirichenko/clip-chopper</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -17,11 +17,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
     <PackageReference Include="MinVer" PrivateAssets="all" />
-    <EmbeddedResource Include="settings.json" />
+    <EmbeddedResource Include="$(SettingsFileName)" />
+    <AssemblyMetadata Include="SettingsFileName" Value="$(SettingsFileName)" />
+    <AssemblyMetadata Include="FFmpegMarkerName" Value="$(FFmpegMarkerName)" />
   </ItemGroup>
 
 </Project>

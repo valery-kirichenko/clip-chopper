@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection.PortableExecutable;
+using ClipChopper.Configuration;
 using Raw = Flyleaf.FFmpeg.Raw;
 
 namespace ClipChopper.WinUIApp
@@ -48,7 +49,7 @@ namespace ClipChopper.WinUIApp
                     }
                 }
 
-                return IsCompatibleTool(folder, "ffmpeg.exe") && IsCompatibleTool(folder, "ffprobe.exe");
+                return IsCompatibleTool(folder, AppConstants.FFmpegExecutable) && IsCompatibleTool(folder, AppConstants.FFprobeExecutable);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or BadImageFormatException
                 or ArgumentException or Win32Exception)
@@ -60,7 +61,7 @@ namespace ClipChopper.WinUIApp
         private static bool IsCompatibleTool(string folder, string name)
         {
             // FFMpegCore checks the architecture subfolder before BinaryFolder.
-            return !File.Exists(Path.Combine(folder, "x64", name)) &&
+            return !File.Exists(Path.Combine(folder, AppConstants.Architecture, name)) &&
                 IsNativeX64(Path.Combine(folder, name), library: false);
         }
 

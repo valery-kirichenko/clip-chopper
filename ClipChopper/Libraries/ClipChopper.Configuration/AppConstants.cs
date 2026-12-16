@@ -1,0 +1,35 @@
+using System;
+using System.Linq;
+using System.Reflection;
+
+namespace ClipChopper.Configuration
+{
+    public static class AppConstants
+    {
+        public static string ProductName { get; } = typeof(AppConstants).Assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product
+            ?? throw new InvalidOperationException("The product name is missing from the assembly.");
+        public static string SettingsFileName { get; } = ReadMetadata(nameof(SettingsFileName));
+        public const string DisplayName = "Clip Chopper";
+
+        public const string FFmpegDirectoryName = "FFmpeg";
+        public static string FFmpegMarkerName { get; } = ReadMetadata(nameof(FFmpegMarkerName));
+        public const string FFmpegExecutable = "ffmpeg.exe";
+        public const string FFprobeExecutable = "ffprobe.exe";
+        public const string Architecture = "x64";
+
+        public const int FFmpegSetupWidth = 540;
+        public const int FFmpegSetupHeight = 500;
+        public const int UIRefreshInterval = 8;
+
+        public const string FFmpegTestRootVariable = "CLIPCHOPPER_UITEST_FFMPEG_ROOT";
+        public const string SettingsTestRootVariable = "CLIPCHOPPER_UITEST_SETTINGS_ROOT";
+        public const string VisibleTestVariable = "CLIPCHOPPER_UITEST_VISIBLE";
+
+        private static string ReadMetadata(string key)
+        {
+            return typeof(AppConstants).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .SingleOrDefault(attribute => attribute.Key == key)?.Value
+                ?? throw new InvalidOperationException($"The application is missing the build value for {key}.");
+        }
+    }
+}

@@ -56,15 +56,12 @@ namespace ClipChopper.WinUIApp
         private void StartPlayer()
         {
             var elevated = FFmpegInstallation.IsElevated();
-            var testRoot = _launchOptions.UiTest && !elevated
-                ? Environment.GetEnvironmentVariable(FFmpegInstallation.TestRootVariable)
+            var paths = SettingsPaths.ForProcess(_launchOptions.UiTest, elevated);
+            var settingsFile = new SettingsFile(paths.SettingsDirectory);
+            var settings = settingsFile.Load(elevated);
+            var installation = settings.FFmpegSettings is { } ffmpeg
+                ? FFmpegInstallation.ForProcess(ffmpeg, elevated, paths.FFmpegTestRoot)
                 : null;
-            var directory = _launchOptions.UiTest
-                ? testRoot ?? Environment.GetEnvironmentVariable("CLIPCHOPPER_UITEST_SETTINGS_ROOT")
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipChopper");
-            var settingsFile = new SettingsFile(_launchOptions.UiTest && elevated ? null : directory);
-            var (ffmpeg, user) = settingsFile.Load(elevated);
-            var installation = ffmpeg == null ? null : FFmpegInstallation.ForProcess(ffmpeg, elevated, testRoot);
             if (installation == null || installation.Find() is not { } folder)
             {
                 ShowSetup(installation?.Settings, installation?.InstallFolder, canRetry: true);
@@ -81,7 +78,7 @@ namespace ClipChopper.WinUIApp
                     FFmpegLogLevel = Flyleaf.FFmpeg.LogLevel.Debug,
 #endif
                     UIRefresh = true,
-                    UIRefreshInterval = 8,
+                    UIRefreshInterval = AppConstants.UIRefreshInterval,
                     FFmpegPath = folder,
                     FFmpegLoadProfile = Flyleaf.FFmpeg.LoadProfile.Filters,
                 });
@@ -94,7 +91,7 @@ namespace ClipChopper.WinUIApp
             }
 
             GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
-            var window = new MainWindow(_launchOptions, settingsFile, user);
+            var window = new MainWindow(_launchOptions, settingsFile, settings.UserSettings);
             var setup = m_window;
             Show(window);
             setup?.Close();

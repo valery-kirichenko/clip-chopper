@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <ClipChopperWindowsAppSdkVersion>2.7.2</ClipChopperWindowsAppSdkVersion>
     <!-- FlyleafLib.Controls.WinUI needs WinRT.Runtime 2.3.1 from this Windows SDK reference pack. -->
     <WindowsSdkPackageVersion>10.0.22621.87</WindowsSdkPackageVersion>
   </PropertyGroup>
@@ -12,6 +13,7 @@
     <PackageVersion Include="FFMpegCore" Version="6.0.0" />
     <PackageVersion Include="FlaUI.Core" Version="5.0.0" />
     <PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />
+    <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FlyleafLib" Version="3.12.9" />
     <PackageVersion Include="FlyleafLib.Controls.WinUI" Version="1.6.0" />
     <PackageVersion Include="MediaInfo.Wrapper.Core" Version="26.10.0" />
@@ -21,7 +23,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.371" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
-    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="$(ClipChopperWindowsAppSdkVersion)" />
     <PackageVersion Include="MinVer" Version="8.0.0" />
     <PackageVersion Include="NLog" Version="6.2.2" />
     <PackageVersion Include="NLog.Schema" Version="6.2.2" />

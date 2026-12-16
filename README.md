@@ -27,7 +27,7 @@ See the [test guide](ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/README.md) t
 
 ### FFmpeg
 
-The first build downloads FFmpeg and verifies the archive against the SHA-256 in [Get-FFmpeg.ps1](ClipChopper/Scripts/Get-FFmpeg.ps1). To download it again, run this command.
+The [download script](ClipChopper/Scripts/Get-FFmpeg.ps1) checks the FFmpeg archive against the SHA-256 in [Directory.Build.props](ClipChopper/Directory.Build.props). To download it again, run this command.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ClipChopper/Scripts/Get-FFmpeg.ps1 -Destination ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg -Force
@@ -49,7 +49,7 @@ if ($LASTEXITCODE) { throw 'Setup compilation failed.' }
 ./ClipChopper/Tests/Installer/Test-Installer.ps1
 ```
 
-MinVer reads the release tag, such as `v2.1.0`. [Setup](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss) reads the app version and writes `ClipChopper-<version>.exe` to `Installer/bin`.
+MinVer reads the release tag, such as `v2.1.0`. Publish generates `Installer/bin/BuildInfo.iss` for [Setup](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss). Keep it until compilation finishes. The installer goes to `Installer/bin/ClipChopper-<version>.exe`.
 
 ## License
 
@@ -78,17 +78,7 @@ The v2.0 installer includes FFmpeg. For v2.1, install it separately before you p
 
 ## Settings and upgrades
 
-Clip Chopper reads one file, `%LOCALAPPDATA%\ClipChopper\settings.json`. The app creates it on the first change.
-The [built-in defaults](ClipChopper/Libraries/ClipChopper.Configuration/settings.json) apply to missing values.
-
-- `FFmpeg` overrides the download link, tested version and folders. Move any custom entries from the old `ffmpeg.json` into this section.
-  The [player](ClipChopper/Applications/ClipChopper.WinUIApp/FFmpegInstallation.cs) tries the development build, then the user folder under `%LOCALAPPDATA%` and the machine folder under `%ProgramFiles%`.
-  With administrator rights, the player ignores FFmpeg overrides and skips the user folder. The version label does not change DLL compatibility.
-- [User](ClipChopper/Libraries/ClipChopper.Configuration/UserSettings.cs) stores the last folder, sort order and default file type.
-  In **Advanced Save > Output**, choose **Same as source** to keep the type of the current clip. The Save dialog can override it for one clip.
-  Video and Audio choices still have no effect on Save.
-
-After an edit, restart the app or select **Retry** in setup. If the file contains invalid JSON, repair it first.
+See [Settings](https://github.com/valery-kirichenko/clip-chopper/wiki/Settings) for user choices and [the technical guide](ClipChopper/Libraries/ClipChopper.Configuration/README.md) for keys, defaults and validation.
 
 ### Import settings from v1.5 or v2.0
 

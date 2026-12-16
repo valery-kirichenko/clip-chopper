@@ -34,12 +34,12 @@ jobs:
         dotnet-version: '10.0.x'
 
     # The build downloads about 100 MB of FFmpeg. The cache avoids this on each run.
-    # The key must change when the FFmpeg version in Get-FFmpeg.ps1 changes.
+    # The build properties pin the archive version and checksum.
     - name: Cache FFmpeg
       uses: actions/cache@v6
       with:
         path: ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg
-        key: ffmpeg-9.0.2-${{ runner.os }}
+        key: ffmpeg-${{ runner.os }}-${{ hashFiles('ClipChopper/Directory.Build.props') }}
 
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4

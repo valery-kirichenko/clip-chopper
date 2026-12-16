@@ -1,3 +1,4 @@
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -14,7 +15,7 @@ public sealed class TestClipFixtureTests
     public void RemovesItsFolderWhenFfmpegFails()
     {
         var foldersBefore = ListFixtureFolders();
-        var missingFfmpeg = Path.Combine(Path.GetTempPath(), "ClipChopperUiTests-no-ffmpeg", "ffmpeg.exe");
+        var missingFfmpeg = Path.Combine(Path.GetTempPath(), TestClipFixture.FolderPrefix + "no-ffmpeg", AppConstants.FFmpegExecutable);
 
         Assert.ThrowsAny<Exception>(() => new TestClipFixture(missingFfmpeg));
 
@@ -23,6 +24,6 @@ public sealed class TestClipFixtureTests
 
     private static string[] ListFixtureFolders()
     {
-        return Directory.GetDirectories(Path.GetTempPath(), "ClipChopperUiTests-*").Order().ToArray();
+        return Directory.GetDirectories(Path.GetTempPath(), TestClipFixture.FolderPrefix + "*").Order().ToArray();
     }
 }

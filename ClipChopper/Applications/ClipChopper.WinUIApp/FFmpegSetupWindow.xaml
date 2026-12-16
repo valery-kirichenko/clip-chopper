@@ -2,15 +2,14 @@
 <Window
     x:Class="ClipChopper.WinUIApp.FFmpegSetupWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Clip Chopper">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Loaded="OnLoaded">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TitleBar x:Name="Header" Title="Clip Chopper">
+        <TitleBar x:Name="Header">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="/Assets/icon.ico"/>
             </TitleBar.IconSource>
@@ -18,16 +17,16 @@
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="28,16,28,20" Spacing="12">
                 <TextBlock Text="Set up FFmpeg" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
-                <TextBlock Text="Clip Chopper needs FFmpeg to play and save videos." TextWrapping="Wrap"/>
+                <TextBlock x:Name="Requirement" TextWrapping="Wrap"/>
                 <StackPanel x:Name="Instructions" Spacing="8">
-                    <TextBlock Text="1. Download the Windows x64 shared build" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="DownloadHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
                     <TextBlock TextWrapping="Wrap">
                         <Hyperlink x:Name="Download" UnderlineStyle="Single">Get the latest FFmpeg release</Hyperlink>
                     </TextBlock>
                     <TextBlock x:Name="TestedVersion" AutomationProperties.AutomationId="FFmpegTestedVersion"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
                     <TextBlock Text="2. Copy the contents of bin" Margin="0,8,0,0" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
-                    <TextBlock Text="Extract the shared ZIP. Copy ffmpeg.exe, ffprobe.exe and all DLLs from bin into this folder. Then select Retry." TextWrapping="Wrap"/>
+                    <TextBlock x:Name="CopyInstructions" TextWrapping="Wrap"/>
                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
                         <TextBlock x:Name="InstallPath" AutomationProperties.AutomationId="FFmpegPath"

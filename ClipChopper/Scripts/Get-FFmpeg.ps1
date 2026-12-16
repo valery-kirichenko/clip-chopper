@@ -27,11 +27,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$version = '9.0.2'
+$build = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\Directory.Build.props') -Raw)).Project.PropertyGroup
+$version = $build.FFmpegVersion
 $archiveName = "ffmpeg-$version-full_build-shared.zip"
 $url = "https://github.com/GyanD/codexffmpeg/releases/download/$version/$archiveName"
-$expectedSha256 = '8D31E162F1616E37AAB3FA2DB991B97E1B8DBEB1C8465FD81A81BE16FF91B328'
-$markerName = 'ffmpeg-version.txt'
+$expectedSha256 = $build.FFmpegSha256
+$markerName = $build.FFmpegMarkerName
 
 $Destination = [System.IO.Path]::GetFullPath($Destination)
 $markerPath = Join-Path $Destination $markerName

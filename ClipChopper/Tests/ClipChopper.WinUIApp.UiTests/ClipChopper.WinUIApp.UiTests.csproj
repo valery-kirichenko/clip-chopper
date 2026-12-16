@@ -47,7 +47,7 @@
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>AppExePath</_Parameter1>
-      <_Parameter2>$(ArtifactsPath)\bin\ClipChopper.WinUIApp\$(Configuration.ToLowerInvariant())_win-x64\ClipChopper.exe</_Parameter2>
+      <_Parameter2>$(ArtifactsPath)\bin\ClipChopper.WinUIApp\$(Configuration.ToLowerInvariant())_win-x64\$(Product).exe</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>ArtifactsDir</_Parameter1>

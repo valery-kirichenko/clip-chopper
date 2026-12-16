@@ -196,7 +196,7 @@ public sealed class ClipChopperApp : IDisposable
     private static void Save(Bitmap bitmap, string name)
     {
         var path = Path.Combine(TestPaths.ArtifactsDir, name + ".png");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(TestPaths.ArtifactsDir);
         bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
     }
 

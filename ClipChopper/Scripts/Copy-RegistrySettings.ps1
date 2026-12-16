@@ -19,8 +19,9 @@ try {
     return
 }
 
-$directory = Join-Path $env:LOCALAPPDATA 'ClipChopper'
-$path = Join-Path $directory 'settings.json'
+$build = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\Directory.Build.props') -Raw)).Project.PropertyGroup
+$directory = Join-Path $env:LOCALAPPDATA $build.Product
+$path = Join-Path $directory $build.SettingsFileName
 $options = [System.Text.Json.Nodes.JsonNodeOptions]@{ PropertyNameCaseInsensitive = $true }
 $documentOptions = [System.Text.Json.JsonDocumentOptions]@{ AllowTrailingCommas = $true; CommentHandling = 'Skip' }
 $root = [System.Text.Json.Nodes.JsonObject]::new($options)
@@ -28,17 +29,18 @@ if (Test-Path -LiteralPath $path) {
     $root = [System.Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText($path), $options, $documentOptions)
     if ($root -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected a JSON object in $path." }
 } else {
-    $root['FFmpeg'] = [System.Text.Json.Nodes.JsonObject]::new($options)
+    $root['FFmpegSettings'] = [System.Text.Json.Nodes.JsonObject]::new($options)
 }
-if ($null -eq $root['User']) { $root['User'] = [System.Text.Json.Nodes.JsonObject]::new($options) }
-$user = $root['User']
-if ($user -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected an object for User in $path." }
+$section = 'UserSettings'
+if ($null -eq $root[$section]) { $root[$section] = [System.Text.Json.Nodes.JsonObject]::new($options) }
+$user = $root[$section]
+if ($user -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected an object for $section in $path." }
 
 $copied = foreach ($name in 'PreviousPath', 'SortAttribute', 'SortKind') {
     if ($old.$name -isnot [string] -or [string]::IsNullOrWhiteSpace($old.$name)) {
         Write-Information "No text value for $name." -InformationAction Continue
-    } elseif ($user.ContainsKey($name) -or $root.ContainsKey("User:$name")) {
-        Write-Information "Kept User.$name." -InformationAction Continue
+    } elseif ($user.ContainsKey($name) -or $root.ContainsKey("${section}:$name")) {
+        Write-Information "Kept $section.$name." -InformationAction Continue
     } else {
         $user[$name] = [System.Text.Json.Nodes.JsonValue]::Create([string]$old.$name)
         $name

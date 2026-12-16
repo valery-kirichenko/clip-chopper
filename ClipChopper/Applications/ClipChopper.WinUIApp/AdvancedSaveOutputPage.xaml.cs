@@ -11,6 +11,8 @@ namespace ClipChopper.WinUIApp
         public AdvancedSaveOutputPage()
         {
             InitializeComponent();
+            SaveError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
+            SaveHint.Text = $"{AppConstants.DisplayName} remembers this choice. You can change the file type in the Save dialog for a single clip.";
         }
 
         internal void SetFileTypes(AdvancedSaveSettings settings, IReadOnlyList<string> extensions, SettingsFile settingsFile)

@@ -1,7 +1,8 @@
+using System.Text.Json;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using ClipChopper.WinUIApp.UiTests.Tests.Cases;
-using System.Text.Json;
 using Xunit;
 using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
 
@@ -35,7 +36,7 @@ public sealed class MainWindowTests
         }
 
         Assert.True(state.IsOpened, "VideoOpened: the play button is enabled.");
-        Assert.Equal("ClipChopper", state.Title);
+        Assert.Equal(AppConstants.ProductName, state.Title);
         Assert.Equal("00:00:10", state.Duration);
         Assert.InRange(state.SeekMaximum, 9900, 10100);
         Assert.Equal("00:00:00", state.CurrentTime);
@@ -46,7 +47,7 @@ public sealed class MainWindowTests
         Assert.Equal(0, state.Fragment.StartMs);
         Assert.InRange(state.Fragment.StopMs, state.SeekMaximum - 1, state.SeekMaximum + 1);
         using var saved = JsonDocument.Parse(File.ReadAllText(settings.FilePath));
-        Assert.Equal(settings.Path, saved.RootElement.GetProperty("User").GetProperty("PreviousPath").GetString());
+        Assert.Equal(settings.Path, saved.RootElement.GetProperty(nameof(UserSettings)).GetProperty(nameof(UserSettings.PreviousPath)).GetString());
     }
 
     [UiFact]
@@ -150,7 +151,7 @@ public sealed class MainWindowTests
 
     private static void SavePreviousFolder(TestSettingsFolder settings)
     {
-        var json = JsonSerializer.Serialize(new { User = new { PreviousPath = settings.Path } });
+        var json = JsonSerializer.Serialize(new { UserSettings = new { PreviousPath = settings.Path } });
         File.WriteAllText(settings.FilePath, json);
     }
 }

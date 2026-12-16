@@ -24,7 +24,7 @@
 		<GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
 		<WindowsPackageType>None</WindowsPackageType>
 		<ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-		<AssemblyName>ClipChopper</AssemblyName>
+		<AssemblyName>$(Product)</AssemblyName>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 	<ItemGroup>
@@ -50,18 +50,29 @@
 
 	<ItemGroup>
 		<Content Include="..\..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
-		<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt">
+		<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\$(FFmpegMarkerName)">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 			<CopyToPublishDirectory>Never</CopyToPublishDirectory>
 		</Content>
 	</ItemGroup>
 
 	<PropertyGroup>
-		<FFmpegVersion>9.0.2</FFmpegVersion>
 		<FFmpegDir>$(MSBuildProjectDirectory)\FFmpeg\</FFmpegDir>
-		<FFmpegMarker>$(FFmpegDir)ffmpeg-version.txt</FFmpegMarker>
+		<FFmpegMarker>$(FFmpegDir)$(FFmpegMarkerName)</FFmpegMarker>
 		<GetFFmpegScript>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\Scripts\Get-FFmpeg.ps1'))</GetFFmpegScript>
 	</PropertyGroup>
+
+	<Target Name="WriteInstallerConstants" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+		<ItemGroup>
+			<_InstallerDefine Include="#define MyAppSetupName '$(Product)'" />
+			<_InstallerDefine Include="#define SettingsFileName '$(SettingsFileName)'" />
+			<_InstallerDefine Include="#define WindowsAppRuntimeVersion '$(ClipChopperWindowsAppSdkVersion)'" />
+			<_InstallerDefine Include="#define WindowsAppRuntimeMajor '$([System.Version]::Parse($(ClipChopperWindowsAppSdkVersion)).Major)'" />
+			<_InstallerDefine Include="#define WindowsAppRuntimeChannel '$([System.Version]::Parse($(ClipChopperWindowsAppSdkVersion)).ToString(2))'" />
+			<_InstallerDefine Include="#define MinimumWindowsVersion '$([System.Version]::Parse($(WinUIAppTargetPlatformMinVersion)).ToString(3))'" />
+		</ItemGroup>
+		<WriteLinesToFile File="$(MSBuildProjectDirectory)\Installer\bin\BuildInfo.iss" Lines="@(_InstallerDefine)" Overwrite="true" />
+	</Target>
 
 	<Target Name="CheckForBundledFFmpeg" AfterTargets="Publish">
 		<ItemGroup>
@@ -83,8 +94,8 @@
 			  Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(GetFFmpegScript)&quot; -Destination &quot;$(FFmpegDir.TrimEnd('\'))&quot;" />
 		<!-- The glob above ran before the download, so add the files again. -->
 		<ItemGroup>
-			<Content Remove="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt" />
-			<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\ffmpeg-version.txt">
+			<Content Remove="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\$(FFmpegMarkerName)" />
+			<Content Include="FFmpeg\*.dll;FFmpeg\*.exe;FFmpeg\$(FFmpegMarkerName)">
 				<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 				<CopyToPublishDirectory>Never</CopyToPublishDirectory>
 			</Content>

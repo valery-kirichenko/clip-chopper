@@ -1,27 +1,21 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 
 namespace ClipChopper.Configuration
 {
-    public sealed record FFmpegSettings(string UserFolder, string MachineFolder, Uri DownloadUrl, string TestedVersion)
+    public sealed record FFmpegSettings(
+        [property: Required] string UserFolder,
+        [property: Required] string MachineFolder,
+        [property: Required] Uri DownloadUrl,
+        [property: Required] Version TestedVersion
+    ) : IValidatableObject
     {
-        internal bool IsValid =>
-            DownloadUrl is { IsAbsoluteUri: true, Scheme: "https", UserInfo: "" } &&
-            Version.TryParse(TestedVersion, out _) &&
-            IsSubfolder(UserFolder) && IsSubfolder(MachineFolder);
-
-        private static bool IsSubfolder(string? path)
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path))
-            {
-                return false;
-            }
-
-            var invalid = Path.GetInvalidFileNameChars();
-            return path.Split('\\', '/').All(part =>
-                part.Length > 0 && !part.EndsWith('.') && !part.EndsWith(' ') && part.IndexOfAny(invalid) < 0
-            );
+            return new FFmpegSettingsValidator().Validate(this).Errors
+                .Select(error => new ValidationResult(error.ErrorMessage, [error.PropertyName]));
         }
     }
 }

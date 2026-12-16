@@ -1,0 +1,108 @@
+using System.ComponentModel.DataAnnotations;
+using ClipChopper.Configuration;
+using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using Xunit;
+
+namespace ClipChopper.WinUIApp.UiTests.Tests;
+
+public sealed class SettingsValidationTests
+{
+    public SettingsValidationTests()
+    {
+    }
+
+    [Fact]
+    public void RequiredFieldsAndCustomRulesRunThroughDataAnnotations()
+    {
+        var media = new SettingsFile(null).Load().FFmpegSettings;
+        Assert.NotNull(media);
+        var required = media with { MachineFolder = "" };
+        var errors = new List<ValidationResult>();
+        Assert.False(Validator.TryValidateObject(required, new ValidationContext(required), errors, true));
+        Assert.Contains(nameof(FFmpegSettings.MachineFolder), Assert.Single(errors).MemberNames);
+
+        var invalid = media with { UserFolder = @"..\bin", DownloadUrl = new Uri("https://name@example.org/") };
+        errors.Clear();
+        Assert.False(Validator.TryValidateObject(invalid, new ValidationContext(invalid), errors, true));
+        var fields = errors.SelectMany(error => error.MemberNames);
+        Assert.Contains(nameof(FFmpegSettings.UserFolder), fields);
+        Assert.Contains(nameof(FFmpegSettings.DownloadUrl), fields);
+    }
+
+    [Theory]
+    [InlineData("""{"FFmpegSettings":{"TestedVersion":"bad"}}""")]
+    [InlineData("""{"FFmpegSettings":{"TestedVersion":null}}""")]
+    [InlineData("""{"FFmpegSettings":{"MachineFolder":" "}}""")]
+    [InlineData("""{"FFmpegSettings":{"DownloadUrl":"https://name@example.org/"}}""")]
+    [InlineData("""{"FFmpegSettings":{"DownloadUrl":"https://["}}""")]
+    public void InvalidOverrideRequiresRepairButCannotChangeAdministratorDefaults(string json)
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        var defaults = file.Load().FFmpegSettings;
+        Assert.NotNull(defaults);
+        File.WriteAllText(folder.FilePath, json);
+        Assert.Null(file.Load().FFmpegSettings);
+        Assert.Equal(defaults, file.Load(elevated: true).FFmpegSettings);
+        File.Delete(folder.FilePath);
+        Assert.Equal(defaults, file.Load().FFmpegSettings);
+    }
+
+    [Fact]
+    public void KeepsValidChoicesWhenOtherFieldsAreInvalid()
+    {
+        using var folder = new TestSettingsFolder();
+        const string json = """{"UserSettings":{"OutputExtension":".MKV","PreviousPath":"relative","SortKind":"Descending","SortAttribute":"unknown"}}""";
+        File.WriteAllText(folder.FilePath, json);
+        var options = new SettingsFile(folder.Path).Load();
+        Assert.NotNull(options.FFmpegSettings);
+        Assert.Equal(".mkv", options.UserSettings.OutputExtension);
+        Assert.Null(options.UserSettings.PreviousPath);
+        Assert.Equal(SortKindEnum.Descending, options.UserSettings.Order);
+        Assert.Equal(SortAttributeEnum.Name, options.UserSettings.SortBy);
+    }
+
+    [Fact]
+    public void RejectsUnsupportedTypesAndSortOrder()
+    {
+        using var folder = new TestSettingsFolder();
+        File.WriteAllText(folder.FilePath, """{"UserSettings":{"OutputExtension":".bad","SortKind":"99","SortAttribute":"Size"}}""");
+        var user = new SettingsFile(folder.Path).Load().UserSettings;
+        Assert.Null(user.OutputExtension);
+        Assert.Equal(SortKindEnum.Ascending, user.Order);
+        Assert.Equal(SortAttributeEnum.Size, user.SortBy);
+    }
+
+    [Fact]
+    public void InvalidVersionDoesNotResetTheSortOrder()
+    {
+        using var folder = new TestSettingsFolder();
+        File.WriteAllText(folder.FilePath, """{"FFmpegSettings":{"TestedVersion":"bad"},"UserSettings":{"SortKind":"Descending"}}""");
+        var settings = new SettingsFile(folder.Path).Load();
+        Assert.Null(settings.FFmpegSettings);
+        Assert.Equal(SortKindEnum.Descending, settings.UserSettings.Order);
+    }
+
+    [Fact]
+    public void RequiresNamesForSortChoices()
+    {
+        using var folder = new TestSettingsFolder();
+        File.WriteAllText(folder.FilePath, """{"UserSettings":{"SortKind":"1","SortAttribute":"2"}}""");
+        var settings = new SettingsFile(folder.Path).Load();
+        Assert.Equal(SortKindEnum.Ascending, settings.UserSettings.Order);
+        Assert.Equal(SortAttributeEnum.Name, settings.UserSettings.SortBy);
+    }
+
+    [Fact]
+    public void SettingsPathUsesTheSameProductNameAsTheExecutable()
+    {
+        var paths = SettingsPaths.ForProcess(uiTest: false, elevated: false);
+        Assert.NotNull(paths.SettingsDirectory);
+        Assert.Equal(Path.GetFileNameWithoutExtension(TestPaths.AppExePath), AppConstants.ProductName);
+        var expected = SettingsFile.GetPath(paths.SettingsDirectory);
+        Assert.Equal(expected, Environment.ExpandEnvironmentVariables(SettingsPaths.DefaultFileHint));
+        Assert.Throws<ArgumentException>(() => new SettingsFile("relative"));
+        Assert.Null(SettingsPaths.ForProcess(uiTest: true, elevated: true).SettingsDirectory);
+    }
+}
