@@ -51,6 +51,8 @@ if ($LASTEXITCODE) { throw 'Setup compilation failed.' }
 
 MinVer reads the release tag, such as `v2.1.0`. Publish generates `Installer/bin/BuildInfo.iss` for [Setup](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Setup.iss). Keep it until compilation finishes. The installer goes to `Installer/bin/ClipChopper-<version>.exe`.
 
+To test upgrade decisions without running setup, compile [TestUpgrade.pas](ClipChopper/Tests/Installer/TestUpgrade.pas) with Free Pascal and run the test executable. The app build does not need Free Pascal.
+
 ## License
 
 The [MIT License](LICENSE) covers the original Clip Chopper source code.
