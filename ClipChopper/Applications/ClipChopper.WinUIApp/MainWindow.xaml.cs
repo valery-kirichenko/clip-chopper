@@ -30,6 +30,7 @@ using Windows.ApplicationModel.DataTransfer;
 using System.IO;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
+using User = ClipChopper.Configuration.User;
 using System.Threading.Tasks;
 using FFMpegCore.Enums;
 using CommunityToolkit.WinUI.Controls;
@@ -47,14 +48,13 @@ namespace ClipChopper.WinUIApp
     /// </summary>
     public sealed partial class MainWindow : Window
     {
-        private static readonly string[] AllowedExtensions = [".mp4", ".mkv", ".webm", ".mov"];
         private readonly AdvancedSaveSettings _saveSettings = new();
         private readonly SettingsFile _settingsFile;
         private Window? _advancedSaveWindow;
 
         private static bool IsAllowedExtension(string extension)
         {
-            return AllowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
+            return EditorDefaults.FileTypes.Contains(extension, StringComparer.OrdinalIgnoreCase);
         }
 
         public Player Player { get; set; }
@@ -66,7 +66,7 @@ namespace ClipChopper.WinUIApp
         public ObservableCollection<Tuple<int, string>> AudioTracks { get; } = new();
         private FileInfo? SelectedFile => _clip.Source;
         private DirectoryInfo? _selectedFolder;
-        private double savedWidth = 256;
+        private double savedWidth;
 
         private DirectoryInfo? SelectedFolder
         {
@@ -76,21 +76,14 @@ namespace ClipChopper.WinUIApp
                 _selectedFolder = value;
                 if (_selectedFolder != null)
                 {
-                    _settingsFile.TrySave(nameof(UserSettings.PreviousPath), _selectedFolder.FullName);
+                    _settingsFile.TrySave(nameof(User.PreviousPath), _selectedFolder.FullName);
 
                     RefreshFolder();
                 }
             }
         }
 
-        public enum SortAttributeEnum
-        {
-            Name,
-            Date,
-            Size
-        };
-
-        private SortAttributeEnum _sortAttribute = SortAttributeEnum.Name;
+        private SortAttributeEnum _sortAttribute;
 
         private SortAttributeEnum SortAttribute
         {
@@ -99,7 +92,7 @@ namespace ClipChopper.WinUIApp
             {
                 if (_sortAttribute == value) return;
                 _sortAttribute = value;
-                _settingsFile.TrySave(nameof(UserSettings.SortAttribute), value.ToString());
+                _settingsFile.TrySave(nameof(User.SortAttribute), value.ToString());
 
                 RefreshFolder();
             }
@@ -132,13 +125,7 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        public enum SortKindEnum
-        {
-            Ascending,
-            Descending
-        };
-
-        private SortKindEnum _sortKind = SortKindEnum.Ascending;
+        private SortKindEnum _sortKind;
 
         private SortKindEnum SortKind
         {
@@ -147,7 +134,7 @@ namespace ClipChopper.WinUIApp
             {
                 if (_sortKind == value) return;
                 _sortKind = value;
-                _settingsFile.TrySave(nameof(UserSettings.SortKind), value.ToString());
+                _settingsFile.TrySave(nameof(User.SortKind), value.ToString());
 
                 RefreshFolder();
             }
@@ -176,21 +163,13 @@ namespace ClipChopper.WinUIApp
 
         private readonly LaunchOptions _launchOptions;
 
-        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, UserSettings user)
+        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, User user)
         {
             _launchOptions = launchOptions;
             _settingsFile = settingsFile;
-            _saveSettings.OutputExtension = AllowedExtensions.FirstOrDefault(item =>
-                string.Equals(item, user.OutputExtension, StringComparison.OrdinalIgnoreCase)
-            );
-            if (Enum.TryParse<SortAttributeEnum>(user.SortAttribute, out var attribute) && Enum.IsDefined(attribute))
-            {
-                _sortAttribute = attribute;
-            }
-            if (Enum.TryParse<SortKindEnum>(user.SortKind, out var kind) && Enum.IsDefined(kind))
-            {
-                _sortKind = kind;
-            }
+            _saveSettings.OutputExtension = user.OutputExtension;
+            _sortAttribute = user.SortBy;
+            _sortKind = user.Order;
 
             Config config = new Config();
             Color color = ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
@@ -198,12 +177,13 @@ namespace ClipChopper.WinUIApp
             config.Playback.AutoPlay = false;
             config.Video.AllowProfileMismatch = true;
             Player = new Player(config);
-            Player.Audio.Volume = _launchOptions.UiTest ? 0 : 100;
+            Player.Audio.Volume = _launchOptions.UiTest ? 0 : EditorDefaults.InitialVolume;
             Player.PropertyChanged += Player_PropertyChanged;
             Player.OpenCompleted += Player_OpenCompleted;
 
 
             this.InitializeComponent();
+            DefaultTitleBar.Title = AppConstants.ProductName;
             if (_launchOptions.UiTest)
             {
                 // Keep the normal track colors, but disconnect the slider from the player.
@@ -232,16 +212,16 @@ namespace ClipChopper.WinUIApp
             //};
 
             KeyboardAccelerator ka1 = new KeyboardAccelerator();
-            ka1.Key = (VirtualKey)188;
+            ka1.Key = (VirtualKey)EditorDefaults.PreviousFrameKey;
             SeekFrameBackwardButton.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
             SeekFrameBackwardButton.KeyboardAccelerators.Add(ka1);
 
             KeyboardAccelerator ka2 = new KeyboardAccelerator();
-            ka2.Key = (VirtualKey)190;
+            ka2.Key = (VirtualKey)EditorDefaults.NextFrameKey;
             SeekFrameForwardButton.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
             SeekFrameForwardButton.KeyboardAccelerators.Add(ka2);
 
-            if (user.PreviousPath != null && Path.IsPathFullyQualified(user.PreviousPath) && Directory.Exists(user.PreviousPath))
+            if (Directory.Exists(user.PreviousPath))
             {
                 _selectedFolder = new DirectoryInfo(user.PreviousPath);
                 RefreshFolder();
@@ -264,7 +244,7 @@ namespace ClipChopper.WinUIApp
                 }
             }
 
-            AudioTrackSelector.Width = maxWidth > 0 ? maxWidth + 32 : Double.NaN;
+            AudioTrackSelector.Width = maxWidth > 0 ? maxWidth + EditorDefaults.AudioTrackPadding : Double.NaN;
         }
 
         private void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
@@ -307,11 +287,11 @@ namespace ClipChopper.WinUIApp
 
             switch (Player.Duration / TimeSpan.TicksPerSecond)
             {
-                case < 60 when !Player.Config.Playback.SeekAccurate:
+                case < EditorDefaults.ShortClipSeconds when !Player.Config.Playback.SeekAccurate:
                     preciseSeekingShortVideoEnabled = true;
                     Player.Config.Playback.SeekAccurate = true;
                     break;
-                case > 60 when preciseSeekingShortVideoEnabled:
+                case > EditorDefaults.ShortClipSeconds when preciseSeekingShortVideoEnabled:
                     preciseSeekingShortVideoEnabled = false;
                     Player.Config.Playback.SeekAccurate = false;
                     break;
@@ -560,7 +540,7 @@ namespace ClipChopper.WinUIApp
             var initialExtension = _saveSettings.OutputExtension ?? sourceExtension;
             var suggestedName = initialExtension == sourceExtension ? source.Name : Path.ChangeExtension(source.Name, initialExtension);
             savePicker.SuggestedFileName = "Chopped " + suggestedName;
-            foreach (var extension in AllowedExtensions.OrderByDescending(extension => extension == initialExtension))
+            foreach (var extension in EditorDefaults.FileTypes.OrderByDescending(extension => extension == initialExtension))
             {
                 var label = extension == sourceExtension ? "Keep as is" : $"{extension[1..].ToUpperInvariant()} video";
                 savePicker.FileTypeChoices.Add(label, new List<string> { extension });
@@ -586,9 +566,9 @@ namespace ClipChopper.WinUIApp
                     if (CropButton.IsChecked == true && _selectionRectangle != null)
                     {
                         options
-                            .WithVideoCodec("h264_nvenc")
-                            .WithCustomArgument("-preset p7")
-                            .WithVideoBitrate(20000)
+                            .WithVideoCodec(EditorDefaults.CropEncoder)
+                            .WithCustomArgument($"-preset {EditorDefaults.CropPreset}")
+                            .WithVideoBitrate(EditorDefaults.CropBitrateKbps)
                             .WithVideoFilters(filterOptions =>
                                 {
                                     filterOptions.WithFilter(
@@ -603,20 +583,20 @@ namespace ClipChopper.WinUIApp
                                     {
                                         filterOptions.WithFilter(new FormatArgument());
                                         filterOptions.WithFilter(new HwUploadArgument());
-                                        filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: "nv12"));
+                                        filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: EditorDefaults.ToneMapFormat));
                                         filterOptions.WithFilter(new HwDownloadArgument());
-                                        filterOptions.WithFilter(new FormatArgument("nv12"));
+                                        filterOptions.WithFilter(new FormatArgument(EditorDefaults.ToneMapFormat));
                                     }
                                 }
                             );
                     }
                     else
                     {
-                        options.WithVideoCodec("copy");
+                        options.WithVideoCodec(EditorDefaults.CopyCodec);
                     }
 
                     options
-                        .WithAudioCodec("copy")
+                        .WithAudioCodec(EditorDefaults.CopyCodec)
                         .WithMap(0, StreamType.All, Player.Video.Streams.Select(stream => stream.StreamIndex))
                         .WithMap(0, StreamType.All, Player.Audio.Streams.Select(stream => stream.StreamIndex))
                         .WithMap(0, StreamType.All, Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
@@ -737,10 +717,13 @@ namespace ClipChopper.WinUIApp
         {
             if (_advancedSaveWindow == null)
             {
-                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks, _settingsFile);
+                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, EditorDefaults.FileTypes, AudioTracks, _settingsFile);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
                 var scale = RootGrid.XamlRoot.RasterizationScale;
-                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32((int) (520 * scale), (int) (600 * scale)));
+                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(
+                    (int)(EditorDefaults.AdvancedSaveWidth * scale),
+                    (int)(EditorDefaults.AdvancedSaveHeight * scale)
+                ));
             }
 
             if (_launchOptions.UiTest)
@@ -762,7 +745,7 @@ namespace ClipChopper.WinUIApp
             // There's probably a better way to differentiate between mouse scroll wheel (for which we want to do increments of 5 for each wheel step)
             // and touch pad input (we want smooth increase of volume slider), but for now it is what it is
             // TBH, I don't even know if this event will fire for touch pad two finger scrolling
-            int newVolume = Player.Audio.Volume + e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta / 24;
+            int newVolume = Player.Audio.Volume + e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta / EditorDefaults.WheelDeltaPerVolumeStep;
             Player.Audio.Volume = Math.Max(Math.Min(newVolume, Player.Config.Audio.VolumeMax), 0);
         }
 
@@ -789,7 +772,7 @@ namespace ClipChopper.WinUIApp
 
             if (e.DropResult == DataPackageOperation.None)
             {
-                await Task.Delay(200);
+                await Task.Delay(EditorDefaults.DropRefreshDelayMs);
                 var draggedFile = (FileInfo)e.Items.First();
                 draggedFile.Refresh();
                 if (!draggedFile.Exists)

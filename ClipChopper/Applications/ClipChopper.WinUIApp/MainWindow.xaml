@@ -19,7 +19,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="DefaultTitleBar" Title="ClipChopper" Subtitle="Preview" Grid.Row="0" IsPaneToggleButtonVisible="True" PaneToggleRequested="DefaultTitleBar_PaneToggleRequested">
+        <TitleBar x:Name="DefaultTitleBar" Subtitle="Preview" Grid.Row="0" IsPaneToggleButtonVisible="True" PaneToggleRequested="DefaultTitleBar_PaneToggleRequested">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="/Assets/icon.ico"/>
             </TitleBar.IconSource>

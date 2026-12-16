@@ -1,3 +1,4 @@
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FlaUI.Core.Tools;
@@ -19,7 +20,7 @@ public sealed class FFmpegSetupTests
     public void SetupAndRetryUseTheConfiguredFolderAndTestedVersion()
     {
         const string relativeFolder = @"Video tools\shared\bin";
-        const string testedVersion = "12.3.4";
+        const string testedVersion = FFmpegTestFolder.SampleVersion;
         using var folder = new FFmpegTestFolder();
         folder.Configure(relativeFolder, testedVersion);
         using var app = folder.LaunchSetup(_clip);
@@ -48,9 +49,9 @@ public sealed class FFmpegSetupTests
         using var app = folder.LaunchSetup(_clip);
         var error = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegFailure"));
         Assert.NotNull(error);
-        Assert.Contains("settings.json", error.Name);
+        Assert.Contains(SettingsPaths.DefaultFileHint, error.Name);
 
-        folder.Configure(@"Media\bin", "9.1");
+        folder.Configure(@"Media\bin", FFmpegTestFolder.SampleVersion);
         var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));
         Assert.NotNull(retry);
         retry.Patterns.Invoke.Pattern.Invoke();

@@ -6,13 +6,11 @@ using ClipChopper.Configuration;
 namespace ClipChopper.WinUIApp
 {
     internal sealed record FFmpegInstallation(
-        FFmpegSettings Settings,
+        FFmpeg Settings,
         string? DeveloperFolder,
         string? UserFolder,
         string? MachineFolder)
     {
-        internal const string TestRootVariable = "CLIPCHOPPER_UITEST_FFMPEG_ROOT";
-
         public string? InstallFolder => UserFolder ?? MachineFolder;
 
         internal static bool IsElevated()
@@ -21,7 +19,7 @@ namespace ClipChopper.WinUIApp
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
-        internal static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot)
+        internal static FFmpegInstallation ForProcess(FFmpeg settings, bool elevated, string? testRoot)
         {
             if (!elevated && testRoot != null)
             {
@@ -30,10 +28,10 @@ namespace ClipChopper.WinUIApp
 
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            var developer = Path.Combine(AppContext.BaseDirectory, "FFmpeg");
+            var developer = SettingsPaths.GetFFmpegDirectory(AppContext.BaseDirectory);
             return new FFmpegInstallation(
                 settings,
-                File.Exists(Path.Combine(developer, "ffmpeg-version.txt")) ? developer : null,
+                File.Exists(Path.Combine(developer, AppConstants.FFmpegMarkerName)) ? developer : null,
                 elevated || local.Length == 0 ? null : Path.Combine(local, settings.UserFolder),
                 programFiles.Length == 0 ? null : Path.Combine(programFiles, settings.MachineFolder)
             );

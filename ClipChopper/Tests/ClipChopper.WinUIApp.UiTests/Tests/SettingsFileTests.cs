@@ -22,11 +22,11 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Null(_file.Load().User.OutputExtension);
         Assert.False(File.Exists(_folder.FilePath));
 
-        Assert.True(_file.TrySave(nameof(UserSettings.OutputExtension), extension));
+        Assert.True(_file.TrySave(nameof(User.OutputExtension), extension));
         var restarted = new SettingsFile(_folder.Path);
         Assert.Equal(extension, restarted.Load().User.OutputExtension);
 
-        Assert.True(restarted.TrySave(nameof(UserSettings.OutputExtension), null));
+        Assert.True(restarted.TrySave(nameof(User.OutputExtension), null));
         Assert.Null(_file.Load().User.OutputExtension);
     }
 
@@ -35,7 +35,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         File.WriteAllText(_folder.FilePath, """{"outputExtension":".mov","Other":{"Ids":[1,2]},"UserFolder":"Custom"}""");
         Assert.Equal(".mov", _file.Load().User.OutputExtension);
-        Assert.True(_file.TrySave(nameof(UserSettings.OutputExtension), ".webm"));
+        Assert.True(_file.TrySave(nameof(User.OutputExtension), ".webm"));
 
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         var ids = saved.RootElement.GetProperty("Other").GetProperty("Ids");
@@ -53,7 +53,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         File.WriteAllText(_folder.FilePath, json);
         Assert.Null(_file.Load().User.OutputExtension);
-        Assert.False(_file.TrySave(nameof(UserSettings.OutputExtension), ".mkv"));
+        Assert.False(_file.TrySave(nameof(User.OutputExtension), ".mkv"));
         Assert.Equal(json, File.ReadAllText(_folder.FilePath));
     }
 
@@ -64,7 +64,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         File.WriteAllText(_folder.FilePath, json);
         Assert.Null(_file.Load().User.OutputExtension);
-        Assert.True(_file.TrySave(nameof(UserSettings.OutputExtension), ".mov"));
+        Assert.True(_file.TrySave(nameof(User.OutputExtension), ".mov"));
         Assert.Equal(".mov", _file.Load().User.OutputExtension);
     }
 
@@ -73,12 +73,12 @@ public sealed class SettingsFileTests : IDisposable
     {
         const string json = """{"FFmpeg":{"TestedVersion":"12.3"},"user":{"OutputExtension":".mov","Other":true}}""";
         File.WriteAllText(_folder.FilePath, json);
-        Assert.True(_file.TrySave(nameof(UserSettings.PreviousPath), _folder.Path));
-        Assert.True(_file.TrySave(nameof(UserSettings.SortAttribute), "Size"));
-        Assert.True(_file.TrySave(nameof(UserSettings.SortKind), "Descending"));
+        Assert.True(_file.TrySave(nameof(User.PreviousPath), _folder.Path));
+        Assert.True(_file.TrySave(nameof(User.SortAttribute), "Size"));
+        Assert.True(_file.TrySave(nameof(User.SortKind), "Descending"));
 
         var (media, user) = new SettingsFile(_folder.Path).Load();
-        Assert.Equal("12.3", media?.TestedVersion);
+        Assert.Equal(new Version(12, 3), media?.TestedVersion);
         Assert.Equal(".mov", user.OutputExtension);
         Assert.Equal(_folder.Path, user.PreviousPath);
         Assert.Equal("Size", user.SortAttribute);
@@ -104,16 +104,16 @@ public sealed class SettingsFileTests : IDisposable
     {
         File.WriteAllText(_folder.FilePath, """{"User:SortKind":"Ascending"}""");
         Assert.Equal("Ascending", _file.Load().User.SortKind);
-        Assert.True(_file.TrySave(nameof(UserSettings.SortKind), "Descending"));
+        Assert.True(_file.TrySave(nameof(User.SortKind), "Descending"));
         Assert.Equal("Descending", _file.Load().User.SortKind);
     }
 
     [Fact]
     public void AFailedReplacementLeavesNoTemporaryFile()
     {
-        Assert.True(_file.TrySave(nameof(UserSettings.OutputExtension), ".mov"));
+        Assert.True(_file.TrySave(nameof(User.OutputExtension), ".mov"));
         using var locked = File.OpenRead(_folder.FilePath);
-        Assert.False(_file.TrySave(nameof(UserSettings.OutputExtension), ".webm"));
+        Assert.False(_file.TrySave(nameof(User.OutputExtension), ".webm"));
         Assert.Equal(".mov", _file.Load().User.OutputExtension);
         Assert.Single(Directory.GetFiles(_folder.Path));
     }

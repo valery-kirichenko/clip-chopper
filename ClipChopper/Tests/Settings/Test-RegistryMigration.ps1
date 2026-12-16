@@ -7,7 +7,8 @@ $ErrorActionPreference = 'Stop'
 $scriptPath = Join-Path $PSScriptRoot '..\..\Scripts\Copy-RegistrySettings.ps1'
 $original = $env:LOCALAPPDATA
 $folder = [IO.Directory]::CreateTempSubdirectory('ClipChopper-Migration-')
-$path = Join-Path $folder.FullName 'ClipChopper\settings.json'
+$build = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\Directory.Build.props') -Raw)).Project.PropertyGroup
+$path = Join-Path $folder.FullName $build.Product $build.SettingsFileName
 
 function Get-ItemProperty([string] $LiteralPath) {
     if ($LiteralPath -ne 'HKCU:\Software\ClipChopper') { throw "Unexpected registry path $LiteralPath" }

@@ -1,15 +1,19 @@
 using System;
 using System.IO;
 using System.Linq;
+using FluentValidation;
 
 namespace ClipChopper.Configuration
 {
-    public sealed record FFmpegSettings(string UserFolder, string MachineFolder, Uri DownloadUrl, string TestedVersion)
+    internal sealed class FFmpegValidator : AbstractValidator<FFmpeg>
     {
-        internal bool IsValid =>
-            DownloadUrl is { IsAbsoluteUri: true, Scheme: "https", UserInfo: "" } &&
-            Version.TryParse(TestedVersion, out _) &&
-            IsSubfolder(UserFolder) && IsSubfolder(MachineFolder);
+        public FFmpegValidator()
+        {
+            RuleFor(options => options.UserFolder).Must(IsSubfolder);
+            RuleFor(options => options.MachineFolder).Must(IsSubfolder);
+            RuleFor(options => options.DownloadUrl)
+                .Must(url => url is { IsAbsoluteUri: true, Scheme: "https", UserInfo: "" });
+        }
 
         private static bool IsSubfolder(string? path)
         {

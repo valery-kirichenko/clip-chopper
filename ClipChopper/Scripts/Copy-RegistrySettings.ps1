@@ -19,8 +19,9 @@ try {
     return
 }
 
-$directory = Join-Path $env:LOCALAPPDATA 'ClipChopper'
-$path = Join-Path $directory 'settings.json'
+$build = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\Directory.Build.props') -Raw)).Project.PropertyGroup
+$directory = Join-Path $env:LOCALAPPDATA $build.Product
+$path = Join-Path $directory $build.SettingsFileName
 $options = [System.Text.Json.Nodes.JsonNodeOptions]@{ PropertyNameCaseInsensitive = $true }
 $documentOptions = [System.Text.Json.JsonDocumentOptions]@{ AllowTrailingCommas = $true; CommentHandling = 'Skip' }
 $root = [System.Text.Json.Nodes.JsonObject]::new($options)

@@ -8,8 +8,7 @@
 
   <PropertyGroup>
     <Authors>Valery Kirichenko; Vasily Vasilyev</Authors>
-    <Product>ClipChopper</Product>
-    <Company>ClipChopper</Company>
+    <Company>$(Product)</Company>
     <NeutralLanguage>en-US</NeutralLanguage>
     <RepositoryUrl>https://github.com/valery-kirichenko/clip-chopper</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

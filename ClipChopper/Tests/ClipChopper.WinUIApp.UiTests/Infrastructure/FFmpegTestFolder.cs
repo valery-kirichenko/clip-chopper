@@ -8,13 +8,15 @@ namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 
 internal sealed class FFmpegTestFolder : IDisposable
 {
-    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("ClipChopper-FFmpeg-");
+    public const string SampleVersion = "12.3.4";
 
-    public string ConfigPath => Path.Combine(_root.FullName, SettingsFile.FileName);
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory(AppConstants.ProductName + "-FFmpeg-");
+
+    public string ConfigPath => SettingsFile.GetPath(_root.FullName);
 
     public SettingsFile FileSettings => new(_root.FullName);
 
-    public FFmpegSettings Settings => FileSettings.Load().FFmpeg
+    public FFmpeg Settings => FileSettings.Load().FFmpeg
         ?? throw new InvalidOperationException("The test configuration is invalid.");
 
     public string Bin => Path.Combine(_root.FullName, Settings.UserFolder);
@@ -34,8 +36,7 @@ internal sealed class FFmpegTestFolder : IDisposable
     public void Install()
     {
         var bin = Directory.CreateDirectory(Bin);
-        var source = Path.Combine(Path.GetDirectoryName(TestPaths.AppExePath)!, "FFmpeg");
-        foreach (var file in Directory.EnumerateFiles(source))
+        foreach (var file in Directory.EnumerateFiles(TestPaths.FFmpegDirectory))
         {
             if (Path.GetExtension(file) is ".exe" or ".dll")
             {
@@ -46,10 +47,11 @@ internal sealed class FFmpegTestFolder : IDisposable
 
     public ClipChopperApp LaunchSetup(TestClipFixture clip)
     {
-        var previous = Environment.GetEnvironmentVariable(FFmpegInstallation.TestRootVariable);
+        const string variable = AppConstants.FFmpegTestRootVariable;
+        var previous = Environment.GetEnvironmentVariable(variable);
         try
         {
-            Environment.SetEnvironmentVariable(FFmpegInstallation.TestRootVariable, _root.FullName);
+            Environment.SetEnvironmentVariable(variable, _root.FullName);
             return clip.LaunchWithClip(new AppLaunchOptions
             {
                 Theme = LaunchTheme.Light,
@@ -58,7 +60,7 @@ internal sealed class FFmpegTestFolder : IDisposable
         }
         finally
         {
-            Environment.SetEnvironmentVariable(FFmpegInstallation.TestRootVariable, previous);
+            Environment.SetEnvironmentVariable(variable, previous);
         }
     }
 

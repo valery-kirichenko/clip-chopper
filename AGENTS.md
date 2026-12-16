@@ -17,7 +17,7 @@ dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64
 
 - Keep [Domain](ClipChopper/Libraries/ClipChopper.Domain/) free of project references and packages for WinUI, FFmpeg, ExifTool or logging.
 - Set NuGet versions in [Directory.Packages.props](ClipChopper/Directory.Packages.props). Omit `Version` from each `PackageReference`.
-- For an FFmpeg update, change the version and SHA-256 in [Get-FFmpeg.ps1](ClipChopper/Scripts/Get-FFmpeg.ps1), `FFmpegVersion` in the [WinUI project](ClipChopper/Applications/ClipChopper.WinUIApp/ClipChopper.WinUIApp.csproj) and the [CI cache key](.github/workflows/codeql-analysis.yml) together. Update any versioned links in the [README](README.md#ffmpeg). For a manual download in Windows PowerShell, always pass `-Destination`.
+- For an FFmpeg update, change the version and SHA-256 together in [Directory.Build.props](ClipChopper/Directory.Build.props). The downloader and project read this file. The [CI cache key](.github/workflows/codeql-analysis.yml) uses its hash. Update any versioned links in the [README](README.md#ffmpeg). For a manual download in Windows PowerShell, always pass `-Destination`.
 - Keep FFmpeg binaries, `artifacts/`, `bin/`, `obj/`, `.vs/`, `Installer/publish/` and `.claude/settings.local.json` out of Git.
 - Keep guides short. Link to the code for exact behavior, package versions and test cases.
 

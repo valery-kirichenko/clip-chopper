@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -7,13 +8,14 @@ public sealed class TestClipFixture : IDisposable
 {
     internal const int StartMs = 2000;
     internal const int EndMs = 7000;
+    internal static readonly string FolderPrefix = AppConstants.ProductName + "UiTests-";
 
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(20);
 
     private readonly string? _folder;
 
     public TestClipFixture()
-        : this(Path.Combine(Path.GetDirectoryName(TestPaths.AppExePath)!, "FFmpeg", "ffmpeg.exe"))
+        : this(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable))
     {
     }
 
@@ -25,7 +27,7 @@ public sealed class TestClipFixture : IDisposable
             return;
         }
 
-        _folder = Path.Combine(Path.GetTempPath(), "ClipChopperUiTests-" + Guid.NewGuid().ToString("N"));
+        _folder = Path.Combine(Path.GetTempPath(), FolderPrefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_folder);
         ClipPath = Path.Combine(_folder, "test-clip.mp4");
         try
@@ -75,7 +77,7 @@ public sealed class TestClipFixture : IDisposable
 
     internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip = true)
     {
-        const string variable = "CLIPCHOPPER_UITEST_SETTINGS_ROOT";
+        const string variable = AppConstants.SettingsTestRootVariable;
         var previous = Environment.GetEnvironmentVariable(variable);
         try
         {
@@ -93,7 +95,8 @@ public sealed class TestClipFixture : IDisposable
     /// </summary>
     public string CopyClipAs(string fileName)
     {
-        var path = Path.Combine(Path.GetDirectoryName(ClipPath)!, fileName);
+        var folder = _folder ?? throw new InvalidOperationException("The test clip folder is unavailable.");
+        var path = Path.Combine(folder, fileName);
         File.Copy(ClipPath, path);
         return path;
     }
@@ -132,7 +135,8 @@ public sealed class TestClipFixture : IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
-        using var process = Process.Start(startInfo)!;
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException($"Could not start {ffmpegPath} to create the test clip.");
         var error = process.StandardError.ReadToEnd();
         process.WaitForExit();
         if (process.ExitCode != 0 || !File.Exists(path))
