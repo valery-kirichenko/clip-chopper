@@ -136,18 +136,8 @@ begin
     Params, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = {#RuntimeDetected});
 end;
 
-function InitializeSetup: Boolean;
-var
-  uninstall: Integer;
+procedure PrepareDependencies;
 begin
-  if IsISPackageInstalled() then begin
-    uninstall := MsgBox('You already have previous version installed. To continue installation, it should be uninstalled first.' #13#13 'Proceed with uninstall?', mbInformation, MB_YESNO);
-    if uninstall = IDYES then
-      UninstallISPackage()
-    else
-      Exit;
-  end;
-
   Dependency_AddDotNet100Desktop;
   Dependency_AddVC2015To2022;
   if not IsWindowsAppRuntimeInstalled() then
@@ -156,5 +146,6 @@ begin
       'Windows App SDK Runtime {#WindowsAppRuntimeVersion}',
       'https://aka.ms/windowsappsdk/{#WindowsAppRuntimeChannel}/{#WindowsAppRuntimeVersion}/windowsappruntimeinstall-x64.exe',
       '', False, False, True);
-  Result := True;
 end;
+
+#include "InitializeSetup.iss"
