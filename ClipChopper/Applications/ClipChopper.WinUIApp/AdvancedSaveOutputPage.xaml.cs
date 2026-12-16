@@ -13,7 +13,7 @@ namespace ClipChopper.WinUIApp
             InitializeComponent();
         }
 
-        internal void SetFileTypes(AdvancedSaveSettings settings, IReadOnlyList<string> extensions, UserSettingsFile? userSettings)
+        internal void SetFileTypes(AdvancedSaveSettings settings, IReadOnlyList<string> extensions, SettingsFile settingsFile)
         {
             FileTypes.Items.Add("Same as source");
             FileTypes.SelectedIndex = 0;
@@ -37,7 +37,7 @@ namespace ClipChopper.WinUIApp
                 }
 
                 settings.OutputExtension = extension;
-                settings.HasUnsavedOutput = userSettings?.TrySaveOutputExtension(extension) == false;
+                settings.HasUnsavedOutput = !settingsFile.TrySave(nameof(UserSettings.OutputExtension), extension);
                 ShowSaveStatus(settings.HasUnsavedOutput);
             };
         }

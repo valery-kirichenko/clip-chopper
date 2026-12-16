@@ -21,14 +21,6 @@ namespace ClipChopper.WinUIApp
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
-        public static FFmpegInstallation? ForCurrentProcess(bool uiTest)
-        {
-            var elevated = IsElevated();
-            var testRoot = uiTest && !elevated ? Environment.GetEnvironmentVariable(TestRootVariable) : null;
-            var settings = FFmpegSettings.Load(testRoot ?? AppContext.BaseDirectory);
-            return settings == null ? null : ForProcess(settings, elevated, testRoot);
-        }
-
         internal static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot)
         {
             if (!elevated && testRoot != null)

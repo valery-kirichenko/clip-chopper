@@ -48,7 +48,7 @@ public sealed class FFmpegSetupTests
         using var app = folder.LaunchSetup(_clip);
         var error = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegFailure"));
         Assert.NotNull(error);
-        Assert.Contains("ffmpeg.json", error.Name);
+        Assert.Contains("settings.json", error.Name);
 
         folder.Configure(@"Media\bin", "9.1");
         var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));

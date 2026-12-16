@@ -1,7 +1,7 @@
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using ClipChopper.WinUIApp.UiTests.Tests.Cases;
-using Microsoft.Win32;
+using System.Text.Json;
 using Xunit;
 using static ClipChopper.WinUIApp.UiTests.Infrastructure.TestClipFixture;
 
@@ -10,8 +10,6 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 [Collection("UI")]
 public sealed class MainWindowTests
 {
-    private const string AppRegistryKey = @"Software\ClipChopper";
-
     private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(3);
 
     private readonly TestClipFixture _clip;
@@ -24,9 +22,10 @@ public sealed class MainWindowTests
     [UiFact]
     public void OpensFileFromLaunchArgument()
     {
-        var previousPathBefore = ReadPreviousPath();
+        using var settings = new TestSettingsFolder();
+        SavePreviousFolder(settings);
         MainWindowState state;
-        using (var app = _clip.OpenInApp())
+        using (var app = _clip.OpenInAppWithSettings(settings.Path))
         {
             app.Page.WaitUntilAudioTracksLoaded(UiTiming.Timeout);
             state = app.Page.ReadState();
@@ -46,7 +45,34 @@ public sealed class MainWindowTests
         Assert.NotNull(state.Fragment);
         Assert.Equal(0, state.Fragment.StartMs);
         Assert.InRange(state.Fragment.StopMs, state.SeekMaximum - 1, state.SeekMaximum + 1);
-        Assert.Equal(previousPathBefore, ReadPreviousPath());
+        using var saved = JsonDocument.Parse(File.ReadAllText(settings.FilePath));
+        Assert.Equal(settings.Path, saved.RootElement.GetProperty("User").GetProperty("PreviousPath").GetString());
+    }
+
+    [UiFact]
+    public void RestoresThePreviousFolderAndSizeOrderAfterRestart()
+    {
+        using var settings = new TestSettingsFolder();
+        SavePreviousFolder(settings);
+        const string middle = "a.mp4";
+        const string largest = "b.mp4";
+        const string smallest = "c.mp4";
+        File.WriteAllBytes(Path.Combine(settings.Path, middle), [1, 2]);
+        File.WriteAllBytes(Path.Combine(settings.Path, largest), [1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(settings.Path, smallest), [1]);
+
+        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false))
+        {
+            app.Page.WaitForFileOrder(middle, largest, smallest);
+            app.SelectSortOption("Size");
+            app.Page.WaitForFileOrder(smallest, middle, largest);
+            app.SelectSortOption("Descending");
+            app.Page.WaitForFileOrder(largest, middle, smallest);
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path, openClip: false);
+        restarted.Page.WaitForFileOrder(largest, middle, smallest);
     }
 
     [UiTheory]
@@ -122,9 +148,9 @@ public sealed class MainWindowTests
         Assert.Null(range);
     }
 
-    private static object? ReadPreviousPath()
+    private static void SavePreviousFolder(TestSettingsFolder settings)
     {
-        using var key = Registry.CurrentUser.OpenSubKey(AppRegistryKey);
-        return key?.GetValue("PreviousPath");
+        var json = JsonSerializer.Serialize(new { User = new { PreviousPath = settings.Path } });
+        File.WriteAllText(settings.FilePath, json);
     }
 }
