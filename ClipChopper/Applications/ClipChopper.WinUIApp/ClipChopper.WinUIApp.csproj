@@ -65,9 +65,11 @@
 	<Target Name="WriteThirdPartyNotices" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
 		<PropertyGroup>
 			<_NoticesScript>$(MSBuildProjectDirectory)\Installer\Write-ThirdPartyNotices.ps1</_NoticesScript>
+			<_MicrosoftTerms>$(MSBuildProjectDirectory)\Installer\bin\$(MicrosoftTermsFileName)</_MicrosoftTerms>
 		</PropertyGroup>
-		<Delete Files="$(PublishDir)$(NoticesFileName)" />
-		<Exec Command="powershell.exe -NonInteractive -NoProfile -ExecutionPolicy Bypass -File &quot;$(_NoticesScript)&quot; -DepsFile &quot;$(PublishDir)$(AssemblyName).deps.json&quot; -AssetsFile &quot;$(ProjectAssetsFile)&quot; -OutputFile &quot;$(PublishDir)$(NoticesFileName)&quot;" />
+		<MakeDir Directories="$(MSBuildProjectDirectory)\Installer\bin" />
+		<Delete Files="$(PublishDir)$(NoticesFileName);$(_MicrosoftTerms)" />
+		<Exec Command="powershell.exe -NonInteractive -NoProfile -ExecutionPolicy Bypass -File &quot;$(_NoticesScript)&quot; -DepsFile &quot;$(PublishDir)$(AssemblyName).deps.json&quot; -AssetsFile &quot;$(ProjectAssetsFile)&quot; -OutputFile &quot;$(PublishDir)$(NoticesFileName)&quot; -MicrosoftTermsFile &quot;$(_MicrosoftTerms)&quot;" />
 	</Target>
 
 	<Target Name="WriteInstallerConstants" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
@@ -75,6 +77,7 @@
 			<_InstallerDefine Include="#define MyAppSetupName '$(Product)'" />
 			<_InstallerDefine Include="#define SettingsFileName '$(SettingsFileName)'" />
 			<_InstallerDefine Include="#define NoticesFileName '$(NoticesFileName)'" />
+			<_InstallerDefine Include="#define MicrosoftTermsFileName '$(MicrosoftTermsFileName)'" />
 			<_InstallerDefine Include="#define WindowsAppRuntimeVersion '$(ClipChopperWindowsAppSdkVersion)'" />
 			<_InstallerDefine Include="#define WindowsAppRuntimeMajor '$([System.Version]::Parse($(ClipChopperWindowsAppSdkVersion)).Major)'" />
 			<_InstallerDefine Include="#define WindowsAppRuntimeChannel '$([System.Version]::Parse($(ClipChopperWindowsAppSdkVersion)).ToString(2))'" />
