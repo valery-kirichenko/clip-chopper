@@ -42,7 +42,13 @@ foreach ($library in $manifest.libraries.PSObject.Properties) {
         throw "Missing runtime pack notice for $($library.Name)."
     }
 }
-if (!$text.Contains("`r`nText 1`r`n")) { throw 'Missing license texts from restored packages.' }
+$references = [regex]::Matches($text, '(?m)^See text (\d+) for ') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+if (!$references) { throw 'Missing license references from restored packages.' }
+foreach ($number in $references) {
+    if ($text -notmatch "(?m)^Text $number\r?\n\s*(?!Text \d+\r?$)\S") {
+        throw "Missing license text $number."
+    }
+}
 foreach ($required in 'UninsIS', 'InnoDependencyInstaller', 'libssh2', 'Brotli', 'OpenSSL',
     'GNU LESSER GENERAL PUBLIC LICENSE', 'GNU GENERAL PUBLIC LICENSE', 'Apache License') {
     if (!$text.Contains($required)) { throw "Missing third-party text for $required." }
