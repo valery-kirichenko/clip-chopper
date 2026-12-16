@@ -10,6 +10,9 @@ $product = $build.Product
 $installer = Join-Path $PSScriptRoot '..\..\Applications\ClipChopper.WinUIApp\Installer'
 $publish = Join-Path $installer 'publish'
 
+$termsPath = Join-Path $installer "bin\$($build.MicrosoftTermsFileName)"
+if (!(Test-Path -LiteralPath $termsPath -PathType Leaf)) { throw 'Missing Microsoft terms for the setup wizard.' }
+
 foreach ($name in $build.SettingsFileName, 'ffmpeg.json', 'config.json') {
     if (Test-Path -LiteralPath (Join-Path $publish $name)) {
         throw "The installer must not ship $name."
@@ -34,6 +37,15 @@ if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) {
     throw "Missing $($build.NoticesFileName) in the Windows x64 publish folder."
 }
 $text = Get-Content -LiteralPath $notices -Raw -Encoding UTF8
+$terms = Get-Content -LiteralPath $termsPath -Raw -Encoding UTF8
+foreach ($component in 'Microsoft Windows ML Runtime', 'Microsoft Windows App SDK') {
+    if ($terms -notmatch $component) { throw "Missing terms for $component." }
+}
+$licenses = $text -split '(?m)^Text \d+\r?\n' | Where-Object { $_ -match '^MICROSOFT SOFTWARE LICENSE TERMS' }
+$expected = ($licenses | ForEach-Object { $_.Trim() }) -join "`r`n`r`n"
+if (($terms -replace '\r?\n', "`r`n") -cne $expected) {
+    throw 'The wizard must include exactly the Microsoft license texts from the notices.'
+}
 foreach ($library in $manifest.libraries.PSObject.Properties) {
     if ($library.Value.type -eq 'package' -and !$text.Contains("Package: $($library.Name)`r`n")) {
         throw "Missing notice for $($library.Name)."

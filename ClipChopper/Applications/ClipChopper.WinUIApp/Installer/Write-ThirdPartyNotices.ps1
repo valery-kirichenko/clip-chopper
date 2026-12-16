@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string] $DepsFile,
     [Parameter(Mandatory)][string] $AssetsFile,
-    [Parameter(Mandatory)][string] $OutputFile
+    [Parameter(Mandatory)][string] $OutputFile,
+    [Parameter(Mandatory)][string] $MicrosoftTermsFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,6 +19,7 @@ $notices = [System.Text.StringBuilder]::new()
 $null = $notices.AppendLine('Third-party software')
 $null = $notices.AppendLine('See the end of this file for the license texts and notices.')
 $contents = [System.Collections.Generic.List[string]]::new()
+$terms = [System.Collections.Generic.List[string]]::new()
 foreach ($package in $packages) {
     $id, $version = $package.Name.Split('/')
     if ($package.Value.type -eq 'runtimepack') {
@@ -45,6 +47,10 @@ foreach ($package in $packages) {
         $_.Extension -in '', '.txt', '.md' -and
             $_.BaseName -in 'LICENSE', 'NOTICE', 'ThirdPartyNotices', 'THIRD-PARTY-NOTICES', 'COPYING'
     })
+    $requiresTerms = $id -like 'Microsoft.WindowsAppSDK*' -or $id -eq 'Microsoft.Windows.AI.MachineLearning'
+    if ($requiresTerms -and $metadata.license.type -ne 'file') {
+        throw "Expected a license file for $($package.Name)."
+    }
     if ($metadata.license.type -eq 'file') {
         $declared = $license.Replace('/', '\')
         $path = [IO.Path]::GetFullPath((Join-Path $folder $declared))
@@ -53,6 +59,10 @@ foreach ($package in $packages) {
             throw "Review the license file for $($package.Name)."
         }
         $texts += Get-Item -LiteralPath $path
+        if ($requiresTerms) {
+            $licenseText = [IO.File]::ReadAllText($path).Trim()
+            if (!$terms.Contains($licenseText)) { $terms.Add($licenseText) }
+        }
     } elseif (!($texts | Where-Object { $_.BaseName -in 'LICENSE', 'COPYING' }) -and $reviewed -notcontains $package.Name) {
         throw "Review $($package.Name) and add its license to Notices.txt."
     }
@@ -74,4 +84,6 @@ for ($index = 0; $index -lt $contents.Count; $index++) {
 }
 $output = $notices.ToString() -replace '\r?\n', "`r`n"
 if ($output.Contains([char]0xFFFD)) { throw 'A notice contains an unreadable character.' }
+if (!$terms.Count) { throw 'Missing Microsoft component terms for setup.' }
+[IO.File]::WriteAllText($MicrosoftTermsFile, ($terms -join "`r`n`r`n"), [Text.Encoding]::UTF8)
 [IO.File]::WriteAllText($OutputFile, $output, [Text.Encoding]::UTF8)

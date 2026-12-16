@@ -7,20 +7,41 @@ type
   TMessageKind = (mbInformation, mbError);
   TButtons = (MB_YESNO, MB_OK);
   TAnswer = (IDYES, IDNO, IDOK);
+const
+  wpLicense = 1;
+  wpReady = 2;
 var
+  Silent: Boolean;
+  Acceptance: String;
   Installed, RegistrationRemoved, Prepared, Prompted, Attempted, Reported: Boolean;
   Answer: TAnswer;
   UninstallResult: DWORD;
+
+function WizardSilent: Boolean;
+begin
+  Result := Silent;
+end;
+
+function ExpandConstant(const Value: String): String;
+begin
+  Assert(Value = '{param:AcceptMicrosoftTerms|no}');
+  Result := Acceptance;
+end;
+
+procedure Log(const Message: String);
+begin
+  WriteLn(Message);
+end;
 
 function IsISPackageInstalled: Boolean;
 begin
   Result := Installed;
 end;
 
-function MsgBox(const Message: String; Kind: TMessageKind; Buttons: TButtons): TAnswer;
+function SuppressibleMsgBox(const Message: String; Kind: TMessageKind; Buttons: TButtons; Default: TAnswer): TAnswer;
 begin
   if Kind = mbInformation then begin
-    Assert(Buttons = MB_YESNO);
+    Assert((Buttons = MB_YESNO) and (Default = IDNO));
     Prompted := True;
     Result := Answer;
   end else begin
@@ -58,15 +79,37 @@ begin
   Attempted := False;
   Reported := False;
 
-  Assert(InitializeSetup() = Expected, Scenario + ': setup result');
-  Assert(Prepared = Expected, Scenario + ': dependency setup');
+  Assert(InitializeSetup() and Prepared, Scenario + ': collect prerequisites');
+  Assert(NextButtonClick(wpLicense), Scenario + ': navigation');
+  Assert(not Prompted and not Attempted, Scenario + ': removal before Install');
+  Assert(NextButtonClick(wpReady) = Expected, Scenario + ': install decision');
   Assert(Prompted = PreviousVersion, Scenario + ': prompt');
   Assert(Attempted = (PreviousVersion and (Choice = IDYES)), Scenario + ': removal');
   Assert(Reported = (Attempted and not Expected), Scenario + ': error message');
+  if Reported then begin
+    Prompted := False;
+    Attempted := False;
+    Assert(not NextButtonClick(wpReady), Scenario + ': repeated Install after failure');
+    Assert(not Prompted and not Attempted, Scenario + ': cannot retry partial removal');
+  end;
+  if PreviousVersion and (Choice = IDNO) then begin
+    Prompted := False;
+    Assert(not NextButtonClick(wpReady) and Prompted, Scenario + ': ask again after refusal');
+  end;
   WriteLn('Passed: ', Scenario);
 end;
 
 begin
+  Installed := True;
+  Silent := True;
+  Acceptance := 'no';
+  Assert(not InitializeSetup(), 'Silent setup needs explicit acceptance');
+  Assert(not Prepared and not Prompted and not Attempted and Installed);
+  Acceptance := 'yes';
+  Assert(InitializeSetup() and Prepared, 'Silent setup with acceptance');
+  Assert(not Prompted and not Attempted and Installed);
+  Silent := False;
+  Acceptance := 'no';
   Check('Uninstaller failed', True, IDYES, 1, False, False);
   Check('Failure after registration removal', True, IDYES, 1, True, False);
   Check('Old registration remains', True, IDYES, 0, False, False);

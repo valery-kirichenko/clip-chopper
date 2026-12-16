@@ -20,6 +20,7 @@
 #define MyAppURL 'https://github.com/valery-kirichenko/clip-chopper'
 
 AppName={#MyAppSetupName}
+LicenseFile=bin\{#MicrosoftTermsFileName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppSetupName} {#MyAppVersion}
 VersionInfoVersion={#GetVersionNumbersString(AppExe)}
@@ -42,6 +43,13 @@ SetupIconFile=../Assets/icon.ico
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2/ultra64
+
+[Messages]
+WizardLicense=Microsoft component terms
+LicenseLabel=The MIT license still covers the original {#MyAppSetupName} code.
+LicenseLabel3=Review the Windows App SDK and Windows ML terms. You can cancel without removing the previous version.
+LicenseAccepted=I &accept the Microsoft terms
+LicenseNotAccepted=I &do not accept the Microsoft terms
 
 [Files]
 ; Ignore FFmpeg files left by an earlier publish.
