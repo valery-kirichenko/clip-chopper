@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text;
 using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.CommandLine;
@@ -43,6 +44,29 @@ internal sealed class FFmpegTestFolder : IDisposable
                 File.Copy(file, Path.Combine(bin.FullName, Path.GetFileName(file)), overwrite: true);
             }
         }
+    }
+
+    public void SelectBin()
+    {
+        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new { FFmpegSettings = new { ExistingFolder = Bin } }));
+    }
+
+    /// <summary>
+    /// Renames one import so that the build passes the file checks but cannot load.
+    /// </summary>
+    public void BreakNativeLoad()
+    {
+        var library = Directory.GetFiles(Bin, "swresample-*.dll").Single();
+        var dependency = Path.GetFileName(Directory.GetFiles(Bin, "avutil-*.dll").Single());
+        var image = File.ReadAllBytes(library);
+        var import = image.AsSpan().IndexOf(Encoding.ASCII.GetBytes(dependency));
+        if (import < 0)
+        {
+            throw new InvalidOperationException($"{library} does not import {dependency}.");
+        }
+
+        image[import] = (byte)'_';
+        File.WriteAllBytes(library, image);
     }
 
     public ClipChopperApp LaunchSetup(TestClipFixture clip)

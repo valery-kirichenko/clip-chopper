@@ -10,6 +10,7 @@ namespace ClipChopper.Configuration
         public const string Failure = "FFmpegFailure";
         public const string Retry = "FFmpegRetry";
         public const string Path = "FFmpegPath";
+        public const string CopyInstructions = "FFmpegCopyInstructions";
         public const string TestedVersion = "FFmpegTestedVersion";
     }
 }

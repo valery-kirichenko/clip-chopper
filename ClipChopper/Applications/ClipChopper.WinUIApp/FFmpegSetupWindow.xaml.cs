@@ -30,12 +30,12 @@ namespace ClipChopper.WinUIApp
             AutomationProperties.SetAutomationId(Choose, FFmpegSetupIds.Choose);
             AutomationProperties.SetAutomationId(Status, FFmpegSetupIds.Status);
             AutomationProperties.SetAutomationId(InstallPath, FFmpegSetupIds.Path);
+            AutomationProperties.SetAutomationId(CopyInstructions, FFmpegSetupIds.CopyInstructions);
             AutomationProperties.SetAutomationId(Retry, FFmpegSetupIds.Retry);
             AutomationProperties.SetAutomationId(Cancel, FFmpegSetupIds.Cancel);
             Title = AppConstants.DisplayName;
             Header.Title = Title;
             Requirement.Text = $"{Title} needs FFmpeg to play and save videos.";
-            CopyInstructions.Text = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above. Then select Retry.";
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(Header);
             Retry.Click += (_, _) => _retry(null);
@@ -51,7 +51,7 @@ namespace ClipChopper.WinUIApp
 
         private static HttpClient CreateClient()
         {
-            var client = new HttpClient();
+            var client = new HttpClient { Timeout = AppConstants.FFmpegDownloadIdleTimeout };
             client.DefaultRequestHeaders.UserAgent.ParseAdd(AppConstants.ProductName);
             return client;
         }
@@ -78,11 +78,17 @@ namespace ClipChopper.WinUIApp
             SourceDetail.Text = $"From {AppConstants.FFmpegRepository} on GitHub";
             Instructions.Visibility = Visibility.Visible;
             Actions.Visibility = installation.UserFolder != null && failedFolder == null ? Visibility.Visible : Visibility.Collapsed;
+            // Retry stays off after a load failure because the player cannot start twice.
+            var nextStep = failedFolder == null ? "Then select Retry." : $"Replace the files that have the same names. Then restart {Title}.";
+            CopyInstructions.Text = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above. {nextStep}";
+            // A folder that the user selected can belong to another program. Do not ask to change its files.
+            var selectedFailed = failedFolder != null && failedFolder == settings.ExistingFolder;
+            CopyInstructions.Visibility = selectedFailed ? Visibility.Collapsed : Visibility.Visible;
             if (failedFolder != null)
             {
-                ShowError(failedFolder == settings.ExistingFolder
+                ShowError(selectedFailed
                     ? $"Could not load this folder. Restart {Title} and choose another build. If the problem persists, clear {nameof(FFmpegSettings.ExistingFolder)} in {SettingsPaths.DefaultFileHint}."
-                    : $"{Title} could not load FFmpeg. Check the files and restart {Title}.");
+                    : $"{Title} could not load FFmpeg from the folder below. Replace its FFmpeg files, then restart {Title}.");
             }
             else if (installation.UserFolder == null)
             {
@@ -102,8 +108,6 @@ namespace ClipChopper.WinUIApp
             }
 
             using var cancel = new CancellationTokenSource();
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
-            timeout.CancelAfter(AppConstants.FFmpegDownloadTimeout);
             _download = cancel;
             SetDownloading(true);
             Failure.Visibility = Visibility.Collapsed;
@@ -127,7 +131,7 @@ namespace ClipChopper.WinUIApp
             Version? installed = null;
             try
             {
-                installed = await Downloader.InstallAsync(_installation.Settings.DownloadVersion, folder, progress, timeout.Token);
+                installed = await Downloader.InstallAsync(_installation.Settings.DownloadVersion, folder, progress, cancel.Token);
             }
             catch (OperationCanceledException)
             {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -9,6 +10,9 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 
 public sealed class FFmpegDownloaderTests
 {
+    private const string HeldFile = "scanner.tmp";
+    private static readonly TimeSpan ClientTimeout = TimeSpan.FromSeconds(1);
+
     public FFmpegDownloaderTests()
     {
     }
@@ -132,16 +136,86 @@ public sealed class FFmpegDownloaderTests
         Assert.Empty(release.LocalFiles);
     }
 
-    [Fact]
-    public async Task CancellingDuringTransferLeavesNoPartialFiles()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellingDuringTransferLeavesNoPartialFiles(bool stalled)
     {
-        using var release = new FFmpegReleaseStub { CancelOnTransfer = true };
+        using var release = new FFmpegReleaseStub { CancelOnTransfer = true, StallArchive = stalled };
         release.PrepareArchive();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
 
         Assert.True(release.Progress.Last().Received > 0);
         Assert.Empty(release.LocalFiles);
+    }
+
+    [Fact]
+    public async Task ReportsALostConnectionAsADownloadFailure()
+    {
+        var failure = new HttpIOException(HttpRequestError.ResponseEnded);
+        using var release = new FFmpegReleaseStub { TransferFailure = failure };
+        release.PrepareArchive();
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => release.InstallAsync());
+
+        Assert.Same(failure, error.InnerException);
+        Assert.True(release.Progress.Last().Received > 0);
+        Assert.Empty(release.LocalFiles);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StalledResponseTimesOutWithoutCancellation(bool archive)
+    {
+        using var release = new FFmpegReleaseStub { StallRelease = !archive, StallArchive = archive, ClientTimeout = ClientTimeout };
+        release.PrepareArchive();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
+
+        Assert.False(release.Cancellation.IsCancellationRequested);
+        Assert.Equal(archive, release.Requests.Contains(FFmpegReleaseStub.DownloadUrl));
+        Assert.Empty(release.LocalFiles);
+    }
+
+    [Fact]
+    public async Task SlowTransferContinuesPastTheClientTimeout()
+    {
+        using var release = new FFmpegReleaseStub { TrickleFor = ClientTimeout * 1.5, ClientTimeout = ClientTimeout };
+        release.PrepareArchive();
+        var transfer = Stopwatch.StartNew();
+
+        // The sample binaries are not native. A complete transfer ends at the compatibility check.
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
+
+        Assert.True(transfer.Elapsed > ClientTimeout);
+        Assert.Equal(release.Size, release.Progress.Last().Received);
+    }
+
+    [Fact]
+    public async Task KeepsTheInstallationWhenAnotherProgramBlocksTheCleanup()
+    {
+        using var release = new FFmpegReleaseStub { HeldStagingFile = HeldFile };
+        release.PrepareArchive(compatible: true);
+
+        var installed = await release.InstallAsync();
+
+        Assert.Equal(FFmpegReleaseStub.ReleaseVersion, installed);
+        Assert.True(FFmpegBinaries.IsCompatible(release.Destination));
+        var staging = Assert.Single(release.LocalFiles, path => path != release.Destination);
+        Assert.Equal(HeldFile, Path.GetFileName(Assert.Single(Directory.EnumerateFileSystemEntries(staging))));
+    }
+
+    [Fact]
+    public async Task KeepsTheCancellationWhenAnotherProgramBlocksTheCleanup()
+    {
+        using var release = new FFmpegReleaseStub { CancelOnTransfer = true, HeldStagingFile = HeldFile };
+        release.PrepareArchive();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
+
+        Assert.False(Directory.Exists(release.Destination));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using Xunit;
 
@@ -106,6 +107,9 @@ public sealed class FFmpegSetupTests
         var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
         Assert.NotNull(path);
         Assert.Equal(folder.Bin, path.Name);
+        var instructions = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.CopyInstructions));
+        Assert.NotNull(instructions);
+        Assert.Contains(retry.Name, instructions.Name);
         app.Capture("ffmpeg-setup").Dispose();
 
         retry.Patterns.Invoke.Pattern.Invoke();
@@ -124,5 +128,36 @@ public sealed class FFmpegSetupTests
 
         Assert.Equal(_clip.FileName, editor.ReadState().SelectedFileName);
         Assert.True(editor.IsMuted());
+    }
+
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeLoadFailureGivesRecoveryStepsWithoutRetry(bool selected)
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Install();
+        folder.BreakNativeLoad();
+        Assert.True(FFmpegBinaries.IsCompatible(folder.Bin));
+        if (selected)
+        {
+            folder.SelectBin();
+        }
+
+        using var app = folder.LaunchSetup(_clip);
+
+        var failure = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Failure));
+        Assert.NotNull(failure);
+        Assert.Equal(selected, failure.Name.Contains(SettingsPaths.DefaultFileHint));
+        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
+        Assert.NotNull(path);
+        Assert.Equal(folder.Bin, path.Name);
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Retry));
+        Assert.NotNull(retry);
+        Assert.False(retry.IsEnabled);
+        var texts = app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Text));
+        Assert.DoesNotContain(texts, text => text.Name != retry.Name && text.Name.Contains(retry.Name, StringComparison.OrdinalIgnoreCase));
+        var instructions = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.CopyInstructions));
+        Assert.Equal(selected, instructions == null);
     }
 }
