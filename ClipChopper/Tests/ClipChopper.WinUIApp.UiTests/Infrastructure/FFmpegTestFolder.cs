@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Text;
 using System.Text.Json;
 using ClipChopper.Configuration;
@@ -86,7 +85,8 @@ internal sealed class FFmpegTestFolder : IDisposable
             return clip.LaunchWithClip(new AppLaunchOptions
             {
                 Theme = LaunchTheme.Light,
-                LogicalWindowSize = new Size(560, 530),
+                // The setup window sizes itself on Loaded, which can run after UI Automation attaches.
+                WindowSize = null,
             });
         }
         finally
