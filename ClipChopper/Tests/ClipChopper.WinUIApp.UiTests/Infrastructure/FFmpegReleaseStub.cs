@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
@@ -12,10 +13,12 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory(AppConstants.ProductName + "-Release-");
     private readonly HttpClient _client;
+    private FileStream? _heldFile;
 
     public FFmpegReleaseStub()
     {
         _client = new HttpClient(this, disposeHandler: false);
+        Downloader = new FFmpegDownloader(_client);
         Destination = Path.Combine(_root.FullName, "bin");
     }
 
@@ -28,7 +31,8 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     public string Destination { get; }
     public List<string> Requests { get; } = [];
     public List<FFmpegDownloadProgress> Progress { get; } = [];
-    public CancellationTokenSource Cancellation { get; } = new();
+    public FFmpegDownloader Downloader { get; }
+    public TaskCompletionSource ReadPending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool CancelOnTransfer { get; init; }
     public bool? Prerelease { get; init; } = false;
     public bool? Draft { get; init; } = false;
@@ -36,6 +40,12 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     public string? Digest { get; set; }
     public long Size { get; set; }
     public HttpStatusCode ArchiveStatus { get; init; } = HttpStatusCode.OK;
+    public TimeSpan ClientTimeout { init => _client.Timeout = value; }
+    public bool StallRelease { get; init; }
+    public bool StallArchive { get; init; }
+    public IOException? TransferFailure { get; init; }
+    public TimeSpan TrickleFor { get; init; }
+    public string? HeldStagingFile { get; init; }
 
     public void PrepareArchive(bool compatible = false)
     {
@@ -66,7 +76,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
 
     public Task<Version> InstallAsync(Version? version = null)
     {
-        return new FFmpegDownloader(_client).InstallAsync(version, Destination, this, Cancellation.Token);
+        return Downloader.InstallAsync(version, Destination, this);
     }
 
     public IEnumerable<string> LocalFiles => Directory.EnumerateFileSystemEntries(_root.FullName).Except([ArchivePath]);
@@ -76,7 +86,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         Progress.Add(value);
         if (CancelOnTransfer && value.Received > 0)
         {
-            Cancellation.Cancel();
+            Downloader.Cancel();
         }
     }
 
@@ -87,7 +97,13 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         Requests.Add(url);
         if (url == DownloadUrl)
         {
-            return Task.FromResult(new HttpResponseMessage(ArchiveStatus) { Content = new StreamContent(File.OpenRead(ArchivePath)) });
+            if (HeldStagingFile != null)
+            {
+                // Another program, such as a virus scanner, keeps a file open in the staging folder.
+                _heldFile = File.Open(Path.Combine(LocalFiles.Single(), HeldStagingFile), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(ArchiveStatus) { Content = new StreamContent(OpenArchive()) });
         }
 
         var metadata = new
@@ -104,7 +120,14 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         {
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
         };
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(metadata, options: options) });
+        HttpContent content = StallRelease ? new StreamContent(new Body(this, stalls: true, [])) : JsonContent.Create(metadata, options: options);
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+    }
+
+    private Stream OpenArchive()
+    {
+        var badConnection = StallArchive || TransferFailure != null || TrickleFor > TimeSpan.Zero;
+        return badConnection ? new Body(this, StallArchive, File.ReadAllBytes(ArchivePath)) : File.OpenRead(ArchivePath);
     }
 
     protected override void Dispose(bool disposing)
@@ -112,10 +135,46 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         if (disposing)
         {
             _client.Dispose();
-            Cancellation.Dispose();
+            Downloader.Dispose();
+            _heldFile?.Dispose();
             _root.Delete(recursive: true);
         }
 
         base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// A response body on a bad connection. It arrives slowly, or it breaks after the first half.
+    /// </summary>
+    private sealed class Body(FFmpegReleaseStub release, bool stalls, byte[] content) : MemoryStream(content)
+    {
+        private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(10);
+        private readonly Stopwatch _age = Stopwatch.StartNew();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_age.Elapsed < release.TrickleFor)
+            {
+                await Task.Delay(Step, cancellationToken);
+                return await base.ReadAsync(buffer[..1], cancellationToken);
+            }
+
+            var intact = stalls || release.TransferFailure != null ? (int)(Length / 2 - Position) : buffer.Length;
+            if (intact > 0)
+            {
+                return await base.ReadAsync(buffer[..Math.Min(buffer.Length, intact)], cancellationToken);
+            }
+
+            if (release.TransferFailure is { } failure)
+            {
+                throw failure;
+            }
+
+            // Fail the test instead of blocking it when nothing abandons the stalled read.
+            var pending = Task.Delay(UiTiming.Timeout, cancellationToken);
+            release.ReadPending.TrySetResult();
+            await pending;
+            throw new TimeoutException("The download still waited for a stalled response body at the test limit.");
+        }
     }
 }

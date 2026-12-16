@@ -35,7 +35,10 @@ namespace ClipChopper.WinUIApp
             var url = $"https://api.github.com/repos/{AppConstants.FFmpegRepository}/releases/{selector}";
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            await response.Content.LoadIntoBufferAsync(MaxMetadataBytes, token).ConfigureAwait(false);
+            // The client timeout ends at the response headers. Give the body the same limit.
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+            limit.CancelAfter(client.Timeout);
+            await response.Content.LoadIntoBufferAsync(MaxMetadataBytes, limit.Token).ConfigureAwait(false);
 
             Metadata? release;
             try

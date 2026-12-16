@@ -1,4 +1,4 @@
-using System.Drawing;
+using System.Text;
 using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.CommandLine;
@@ -45,6 +45,36 @@ internal sealed class FFmpegTestFolder : IDisposable
         }
     }
 
+    public string SelectExternalBuild()
+    {
+        var selected = Path.Combine(_root.FullName, "External build");
+        Directory.Move(Bin, selected);
+        if (!FileSettings.TrySaveFFmpegFolder(selected))
+        {
+            throw new InvalidOperationException("Could not save the test folder.");
+        }
+
+        return selected;
+    }
+
+    /// <summary>
+    /// Renames one import so that the build passes the file checks but cannot load.
+    /// </summary>
+    public void BreakNativeLoad()
+    {
+        var library = Directory.GetFiles(Bin, "swresample-*.dll").Single();
+        var dependency = Path.GetFileName(Directory.GetFiles(Bin, "avutil-*.dll").Single());
+        var image = File.ReadAllBytes(library);
+        var import = image.AsSpan().IndexOf(Encoding.ASCII.GetBytes(dependency));
+        if (import < 0)
+        {
+            throw new InvalidOperationException($"{library} does not import {dependency}.");
+        }
+
+        image[import] = (byte)'_';
+        File.WriteAllBytes(library, image);
+    }
+
     public ClipChopperApp LaunchSetup(TestClipFixture clip)
     {
         const string variable = AppConstants.FFmpegTestRootVariable;
@@ -55,7 +85,8 @@ internal sealed class FFmpegTestFolder : IDisposable
             return clip.LaunchWithClip(new AppLaunchOptions
             {
                 Theme = LaunchTheme.Light,
-                LogicalWindowSize = new Size(560, 530),
+                // The setup window sizes itself on Loaded, which can run after UI Automation attaches.
+                WindowSize = null,
             });
         }
         finally

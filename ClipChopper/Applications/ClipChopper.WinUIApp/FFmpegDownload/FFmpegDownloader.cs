@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace ClipChopper.WinUIApp
 {
-    internal sealed class FFmpegDownloader
+    internal sealed class FFmpegDownloader : IDisposable
     {
         private const int MaxExtractedBytes = 512 * 1024 * 1024;
         private const int BufferSize = 64 * 1024;
@@ -17,19 +17,26 @@ namespace ClipChopper.WinUIApp
         private const string BinFolder = "bin";
         private const string SizeMismatch = "The FFmpeg download size does not match the release. Try again.";
         private readonly HttpClient _client;
+        private readonly CancellationTokenSource _cancel = new();
 
         public FFmpegDownloader(HttpClient httpClient)
         {
             _client = httpClient;
         }
 
+        public bool IsCancellationRequested => _cancel.IsCancellationRequested;
+
+        public void Cancel() => _cancel.Cancel();
+
+        public void Dispose() => _cancel.Dispose();
+
         public async Task<Version> InstallAsync(
             Version? downloadVersion,
             string destination,
-            IProgress<FFmpegDownloadProgress> progress,
-            CancellationToken cancellationToken
+            IProgress<FFmpegDownloadProgress> progress
         )
         {
+            var cancellationToken = _cancel.Token;
             cancellationToken.ThrowIfCancellationRequested();
             var target = new DirectoryInfo(destination);
             if (!Path.IsPathFullyQualified(destination) || target.Parent is not { } parent)
@@ -70,7 +77,14 @@ namespace ClipChopper.WinUIApp
             }
             finally
             {
-                staging.Delete(recursive: true);
+                try
+                {
+                    staging.Delete(recursive: true);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // Another program can hold a staged file open. Keep the result of the installation.
+                }
             }
         }
 
@@ -101,7 +115,23 @@ namespace ClipChopper.WinUIApp
                 }
             }
 
-            await CopyExactlyAsync(input, zip, release.Size, token, OnChunk).ConfigureAwait(false);
+            async ValueTask<int> ReadAsync(Memory<byte> buffer)
+            {
+                // The client timeout ends at the response headers. Give each read the same limit.
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+                idle.CancelAfter(_client.Timeout);
+                try
+                {
+                    return await input.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
+                }
+                catch (IOException error)
+                {
+                    // HttpClient reports a lost connection this way. A disk error stays an IOException.
+                    throw new HttpRequestException("The connection failed during the FFmpeg download.", error);
+                }
+            }
+
+            await CopyExactlyAsync(ReadAsync, zip, release.Size, token, OnChunk).ConfigureAwait(false);
             if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(release.Digest, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("The FFmpeg ZIP failed the SHA-256 check. Try again.");
@@ -128,7 +158,7 @@ namespace ClipChopper.WinUIApp
                     // Use the player's file names to keep every write inside the staging folder.
                     await using var source = await file.OpenAsync(token).ConfigureAwait(false);
                     await using var output = File.Open(Path.Combine(destination, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                    await CopyExactlyAsync(source, output, file.Length, token).ConfigureAwait(false);
+                    await CopyExactlyAsync(buffer => source.ReadAsync(buffer, token), output, file.Length, token).ConfigureAwait(false);
                 }
             }
             catch (InvalidDataException error)
@@ -143,7 +173,7 @@ namespace ClipChopper.WinUIApp
         }
 
         private static async Task CopyExactlyAsync(
-            Stream source,
+            Func<Memory<byte>, ValueTask<int>> read,
             Stream destination,
             long expected,
             CancellationToken token,
@@ -153,7 +183,7 @@ namespace ClipChopper.WinUIApp
             var buffer = new byte[BufferSize];
             long total = 0;
             int count;
-            while ((count = await source.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
+            while ((count = await read(buffer).ConfigureAwait(false)) > 0)
             {
                 total += count;
                 if (total > expected)

@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using Xunit;
 
@@ -106,6 +107,9 @@ public sealed class FFmpegSetupTests
         var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
         Assert.NotNull(path);
         Assert.Equal(folder.Bin, path.Name);
+        var instructions = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.CopyInstructions));
+        Assert.NotNull(instructions);
+        Assert.Contains(retry.Name, instructions.Name);
         app.Capture("ffmpeg-setup").Dispose();
 
         retry.Patterns.Invoke.Pattern.Invoke();
@@ -124,5 +128,66 @@ public sealed class FFmpegSetupTests
 
         Assert.Equal(_clip.FileName, editor.ReadState().SelectedFileName);
         Assert.True(editor.IsMuted());
+    }
+
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeLoadFailureGivesRecoveryStepsWithoutRetry(bool selected)
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Install();
+        folder.BreakNativeLoad();
+        Assert.True(FFmpegBinaries.IsCompatible(folder.Bin));
+        var failedFolder = selected ? folder.SelectExternalBuild() : folder.Bin;
+        using (var app = folder.LaunchSetup(_clip))
+        {
+            CheckRecoveryInstructions(app, failedFolder, selected);
+        }
+
+        if (selected)
+        {
+            folder.Configure(folder.Settings.UserFolder, FFmpegTestFolder.SampleVersion);
+            Assert.Null(folder.Settings.ExistingFolder);
+        }
+
+        folder.Install();
+        using var restored = folder.LaunchSetup(_clip);
+        restored.Page.WaitUntilOpened(UiTiming.Timeout);
+        Assert.Equal(_clip.FileName, restored.Page.ReadState().SelectedFileName);
+    }
+
+    private static void CheckRecoveryInstructions(ClipChopperApp app, string failedFolder, bool selected)
+    {
+        var failure = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Failure));
+        Assert.NotNull(failure);
+        Assert.Equal(selected, failure.Name.Contains(SettingsPaths.DefaultFileHint));
+        AssertRecoveryOrder(failure.Name, selected ? nameof(FFmpegSettings.ExistingFolder) : "replace");
+        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
+        Assert.NotNull(path);
+        Assert.Equal(failedFolder, path.Name);
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Retry));
+        Assert.NotNull(retry);
+        Assert.False(retry.IsEnabled);
+        var texts = app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Text));
+        Assert.DoesNotContain(texts, text => text.Name != retry.Name && text.Name.Contains(retry.Name, StringComparison.OrdinalIgnoreCase));
+        var instructions = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.CopyInstructions));
+        if (selected)
+        {
+            Assert.Null(instructions);
+        }
+        else
+        {
+            Assert.NotNull(instructions);
+            AssertRecoveryOrder(instructions.Name, "copy");
+        }
+    }
+
+    private static void AssertRecoveryOrder(string text, string action)
+    {
+        var close = text.IndexOf("close", StringComparison.OrdinalIgnoreCase);
+        var repair = text.IndexOf(action, StringComparison.OrdinalIgnoreCase);
+        var restart = text.IndexOf("restart", StringComparison.OrdinalIgnoreCase);
+        Assert.True(close >= 0 && close < repair && repair < restart, text);
     }
 }

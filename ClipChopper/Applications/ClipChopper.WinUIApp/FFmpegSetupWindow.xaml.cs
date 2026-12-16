@@ -6,17 +6,16 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
-using System.Threading;
 using Windows.Graphics;
 
 namespace ClipChopper.WinUIApp
 {
     internal sealed partial class FFmpegSetupWindow : Window
     {
-        private static readonly FFmpegDownloader Downloader = new(CreateClient());
+        private static readonly HttpClient Client = CreateClient();
         private readonly Action<string?> _retry;
         private FFmpegInstallation? _installation;
-        private CancellationTokenSource? _download;
+        private FFmpegDownloader? _download;
         private bool _closeRequested;
 
         public FFmpegSetupWindow(Action<string?> retry)
@@ -30,12 +29,12 @@ namespace ClipChopper.WinUIApp
             AutomationProperties.SetAutomationId(Choose, FFmpegSetupIds.Choose);
             AutomationProperties.SetAutomationId(Status, FFmpegSetupIds.Status);
             AutomationProperties.SetAutomationId(InstallPath, FFmpegSetupIds.Path);
+            AutomationProperties.SetAutomationId(CopyInstructions, FFmpegSetupIds.CopyInstructions);
             AutomationProperties.SetAutomationId(Retry, FFmpegSetupIds.Retry);
             AutomationProperties.SetAutomationId(Cancel, FFmpegSetupIds.Cancel);
             Title = AppConstants.DisplayName;
             Header.Title = Title;
             Requirement.Text = $"{Title} needs FFmpeg to play and save videos.";
-            CopyInstructions.Text = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above. Then select Retry.";
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(Header);
             Retry.Click += (_, _) => _retry(null);
@@ -51,7 +50,7 @@ namespace ClipChopper.WinUIApp
 
         private static HttpClient CreateClient()
         {
-            var client = new HttpClient();
+            var client = new HttpClient { Timeout = AppConstants.FFmpegDownloadIdleTimeout };
             client.DefaultRequestHeaders.UserAgent.ParseAdd(AppConstants.ProductName);
             return client;
         }
@@ -78,13 +77,32 @@ namespace ClipChopper.WinUIApp
             SourceDetail.Text = $"From {AppConstants.FFmpegRepository} on GitHub";
             Instructions.Visibility = Visibility.Visible;
             Actions.Visibility = installation.UserFolder != null && failedFolder == null ? Visibility.Visible : Visibility.Collapsed;
+            var copy = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above.";
+            CopyInstructions.Visibility = Visibility.Visible;
             if (failedFolder != null)
             {
-                ShowError(failedFolder == settings.ExistingFolder
-                    ? $"Could not load this folder. Restart {Title} and choose another build. If the problem persists, clear {nameof(FFmpegSettings.ExistingFolder)} in {SettingsPaths.DefaultFileHint}."
-                    : $"{Title} could not load FFmpeg. Check the files and restart {Title}.");
+                // Flyleaf can leave DLLs in use until the process exits.
+                if (failedFolder == settings.ExistingFolder)
+                {
+                    CopyInstructions.Visibility = Visibility.Collapsed;
+                    ShowError($"Could not load FFmpeg. Close {Title}. If {nameof(FFmpegSettings.ExistingFolder)} in {SettingsPaths.DefaultFileHint} points to this folder, remove that setting. Restart {Title} to try another build.");
+                }
+                else if (failedFolder == installation.MachineFolder)
+                {
+                    CopyInstructions.Visibility = Visibility.Collapsed;
+                    ShowError($"Could not load FFmpeg. Close {Title}. Ask an administrator to repair the shared build, then restart {Title}.");
+                }
+                else
+                {
+                    ShowError($"Could not load FFmpeg. Close {Title}, replace the FFmpeg files in the folder below, then restart {Title}.");
+                    CopyInstructions.Text = $"Close {Title}. {copy} Restart {Title}.";
+                }
+
+                return;
             }
-            else if (installation.UserFolder == null)
+
+            CopyInstructions.Text = $"{copy} Then select Retry.";
+            if (installation.UserFolder == null)
             {
                 ShowError("For automatic setup, restart without administrator rights.");
             }
@@ -101,17 +119,15 @@ namespace ClipChopper.WinUIApp
                 return;
             }
 
-            using var cancel = new CancellationTokenSource();
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
-            timeout.CancelAfter(AppConstants.FFmpegDownloadTimeout);
-            _download = cancel;
+            using var download = new FFmpegDownloader(Client);
+            _download = download;
             SetDownloading(true);
             Failure.Visibility = Visibility.Collapsed;
             Status.Text = "Checking the release on GitHub…";
             Status.Visibility = Visibility.Visible;
             var progress = new Progress<FFmpegDownloadProgress>(update =>
             {
-                if (_download != cancel || cancel.IsCancellationRequested)
+                if (_download != download || download.IsCancellationRequested)
                 {
                     return;
                 }
@@ -127,11 +143,11 @@ namespace ClipChopper.WinUIApp
             Version? installed = null;
             try
             {
-                installed = await Downloader.InstallAsync(_installation.Settings.DownloadVersion, folder, progress, timeout.Token);
+                installed = await download.InstallAsync(_installation.Settings.DownloadVersion, folder, progress);
             }
             catch (OperationCanceledException)
             {
-                Status.Text = cancel.IsCancellationRequested ? "Download canceled." : "Download timed out. Try again.";
+                Status.Text = download.IsCancellationRequested ? "Download canceled." : "Download timed out. Try again.";
             }
             catch (InvalidDataException error)
             {

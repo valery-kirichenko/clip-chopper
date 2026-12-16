@@ -67,9 +67,11 @@ public sealed class ClipChopperApp : IDisposable
             var window = automation.FromHandle(windowHandle).AsWindow();
             var transform = window.Patterns.Transform.Pattern;
             transform.Move(options.WindowPosition.X, options.WindowPosition.Y);
-            var windowSize = ResolveWindowSize(options, windowHandle);
-            transform.Resize(windowSize.Width, windowSize.Height);
-            WaitForSize(window, windowSize);
+            if (ResolveWindowSize(options, windowHandle) is { } windowSize)
+            {
+                transform.Resize(windowSize.Width, windowSize.Height);
+                WaitForSize(window, windowSize);
+            }
             return new ClipChopperApp(process, automation, job, desktop, windowHandle, window);
         }
         catch
@@ -212,7 +214,7 @@ public sealed class ClipChopperApp : IDisposable
         return LaunchArguments.From(launchOptions);
     }
 
-    private static Size ResolveWindowSize(AppLaunchOptions options, IntPtr windowHandle)
+    private static Size? ResolveWindowSize(AppLaunchOptions options, IntPtr windowHandle)
     {
         if (options.LogicalWindowSize is not { } logicalSize)
         {
