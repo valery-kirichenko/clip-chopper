@@ -9,7 +9,9 @@
         <StackPanel Style="{StaticResource SaveCard}">
             <RadioButtons x:Name="FileTypes" Header="Default file type" MaxColumns="2"/>
         </StackPanel>
-        <TextBlock Text="This choice lasts until you exit Clip Chopper. You can change the file type in the Save dialog for a single clip."
+        <TextBlock x:Name="SaveError" Visibility="Collapsed" TextWrapping="Wrap"
+                   Text="Clip Chopper could not update settings.json. This choice applies only until you exit."/>
+        <TextBlock x:Name="SaveHint" Text="Clip Chopper remembers this choice. You can change the file type in the Save dialog for a single clip."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

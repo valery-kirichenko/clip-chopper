@@ -74,6 +74,57 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
+    public void RestoresTheFileTypeInSaveAndAdvancedSaveAfterRestart()
+    {
+        const string fileType = "MKV";
+        using var settings = new TestSettingsFolder();
+        using (var app = _clip.OpenInAppWithSettings(settings.Path))
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SelectTab("Output");
+            Assert.True(advanced.IsFileTypeSelected("Same as source"));
+            Assert.False(File.Exists(settings.FilePath));
+            advanced.SelectOption(fileType);
+            Assert.True(app.CloseMainWindow(), "Closing the main window must exit the app.");
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path);
+        var picker = restarted.OpenPicker(PickerButton.SaveClip);
+        var selectedType = picker.ReadFileType();
+        picker.Cancel();
+        Assert.Contains("*.mkv", selectedType, StringComparison.OrdinalIgnoreCase);
+
+        var restored = restarted.OpenAdvancedSave();
+        restored.SelectTab("Output");
+        Assert.True(restored.IsFileTypeSelected(fileType));
+    }
+
+    [UiFact]
+    public void WarnsAboutAnUnsavedChoiceAfterReopeningOutput()
+    {
+        const string invalid = "{";
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, invalid);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.SelectOption("MKV");
+        Assert.True(advanced.HasControl("SaveError"));
+        advanced.Close();
+        Assert.Equal(invalid, File.ReadAllText(settings.FilePath));
+        File.Delete(settings.FilePath);
+
+        var reopened = app.OpenAdvancedSave();
+        reopened.SelectTab("Output");
+        Assert.True(reopened.IsFileTypeSelected("MKV"));
+        Assert.True(reopened.HasControl("SaveError"));
+        Assert.False(File.Exists(settings.FilePath));
+        reopened.SelectOption("MOV");
+        Assert.True(reopened.HasControl("SaveHint"));
+        Assert.True(File.Exists(settings.FilePath));
+    }
+
+    [UiFact]
     public void SaveUsesTheCurrentFileTypeWhileAdvancedSaveIsOpenAndAfterItCloses()
     {
         const string fileType = "MKV";

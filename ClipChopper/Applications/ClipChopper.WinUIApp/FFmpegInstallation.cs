@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Principal;
+using ClipChopper.Configuration;
 
 namespace ClipChopper.WinUIApp
 {
@@ -14,10 +15,15 @@ namespace ClipChopper.WinUIApp
 
         public string? InstallFolder => UserFolder ?? MachineFolder;
 
-        public static FFmpegInstallation? ForCurrentProcess(bool uiTest)
+        internal static bool IsElevated()
         {
             using var identity = WindowsIdentity.GetCurrent();
-            var elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+
+        public static FFmpegInstallation? ForCurrentProcess(bool uiTest)
+        {
+            var elevated = IsElevated();
             var testRoot = uiTest && !elevated ? Environment.GetEnvironmentVariable(TestRootVariable) : null;
             var settings = FFmpegSettings.Load(testRoot ?? AppContext.BaseDirectory);
             return settings == null ? null : ForProcess(settings, elevated, testRoot);

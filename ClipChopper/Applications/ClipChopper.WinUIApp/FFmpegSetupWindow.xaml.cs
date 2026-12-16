@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using System;
 using Windows.Graphics;
+using ClipChopper.Configuration;
 
 namespace ClipChopper.WinUIApp
 {

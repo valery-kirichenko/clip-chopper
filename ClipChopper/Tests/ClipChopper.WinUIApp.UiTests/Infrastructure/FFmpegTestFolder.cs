@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Text.Json;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
 

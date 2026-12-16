@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
     <!-- The tests need the x64 app even when the solution selects ARM64 or x86. -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipChopper.WinUIApp.csproj"
                       ReferenceOutputAssembly="false"
@@ -31,7 +32,6 @@
   <ItemGroup>
     <!-- Compile the same logic in the app and the plain tests. -->
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegBinaries.cs" Link="FFmpegBinaries.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegSettings.cs" Link="FFmpegSettings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegInstallation.cs" Link="FFmpegInstallation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\AudioTrackLabel.cs" Link="AudioTrackLabel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipOpenState.cs" Link="ClipOpenState.cs" />
