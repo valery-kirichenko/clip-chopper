@@ -32,7 +32,7 @@ namespace ClipChopper.Configuration
             configuration.AddJsonStream(defaults);
 
             // An administrator must use trusted paths even after the user file loads.
-            var trusted = elevated ? ReadFFmpeg(configuration) : null;
+            var trusted = elevated ? ReadFFmpegSettings(configuration) : null;
             try
             {
                 if (_directory != null)
@@ -40,31 +40,26 @@ namespace ClipChopper.Configuration
                     configuration.AddJsonFile(GetPath(_directory), optional: true);
                 }
 
-                var media = elevated ? trusted : ReadFFmpeg(configuration);
-                var user = configuration.GetSection(nameof(User)).Get<User>() ?? new User();
-                if (user.OutputExtension == null)
-                {
-                    user = user with { OutputExtension = configuration[nameof(User.OutputExtension)] };
-                }
-
-                return new AppSettings(media, new UserValidator().ApplyDefaults(user));
+                var media = elevated ? trusted : ReadFFmpegSettings(configuration);
+                var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettings>() ?? new UserSettings();
+                return new AppSettings(media, new UserSettingsValidator().ApplyDefaults(user));
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new User());
+                return new AppSettings(trusted, new UserSettings());
             }
         }
 
-        private static FFmpeg? ReadFFmpeg(IConfiguration configuration)
+        private static FFmpegSettings? ReadFFmpegSettings(IConfiguration configuration)
         {
-            FFmpeg? options;
+            FFmpegSettings? options;
             try
             {
-                options = configuration.GetRequiredSection(nameof(FFmpeg)).Get<FFmpeg>();
+                options = configuration.GetRequiredSection(nameof(FFmpegSettings)).Get<FFmpegSettings>();
             }
             catch (InvalidOperationException)
             {
-                // A failed URI or version conversion needs Retry, but the User section is still readable.
+                // A failed URI or version conversion needs Retry, but the UserSettings section is still readable.
                 return null;
             }
 
@@ -91,24 +86,20 @@ namespace ClipChopper.Configuration
                         new JsonNodeOptions { PropertyNameCaseInsensitive = true },
                         new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }
                     )
-                    : new JsonObject { [nameof(FFmpeg)] = new JsonObject() };
+                    : new JsonObject { [nameof(FFmpegSettings)] = new JsonObject() };
                 if (root is not JsonObject settings)
                 {
                     return false;
                 }
 
-                settings[nameof(User)] ??= new JsonObject();
-                if (settings[nameof(User)] is not JsonObject user)
+                settings[nameof(UserSettings)] ??= new JsonObject();
+                if (settings[nameof(UserSettings)] is not JsonObject user)
                 {
                     return false;
                 }
 
-                settings.Remove(ConfigurationPath.Combine(nameof(User), key));
+                settings.Remove(ConfigurationPath.Combine(nameof(UserSettings), key));
                 user[key] = value;
-                if (key == nameof(User.OutputExtension))
-                {
-                    settings.Remove(key);
-                }
 
                 try
                 {

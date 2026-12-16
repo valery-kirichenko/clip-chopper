@@ -30,7 +30,6 @@ using Windows.ApplicationModel.DataTransfer;
 using System.IO;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
-using User = ClipChopper.Configuration.User;
 using System.Threading.Tasks;
 using FFMpegCore.Enums;
 using CommunityToolkit.WinUI.Controls;
@@ -76,7 +75,7 @@ namespace ClipChopper.WinUIApp
                 _selectedFolder = value;
                 if (_selectedFolder != null)
                 {
-                    _settingsFile.TrySave(nameof(User.PreviousPath), _selectedFolder.FullName);
+                    _settingsFile.TrySave(nameof(UserSettings.PreviousPath), _selectedFolder.FullName);
 
                     RefreshFolder();
                 }
@@ -92,7 +91,7 @@ namespace ClipChopper.WinUIApp
             {
                 if (_sortAttribute == value) return;
                 _sortAttribute = value;
-                _settingsFile.TrySave(nameof(User.SortAttribute), value.ToString());
+                _settingsFile.TrySave(nameof(UserSettings.SortAttribute), value.ToString());
 
                 RefreshFolder();
             }
@@ -134,7 +133,7 @@ namespace ClipChopper.WinUIApp
             {
                 if (_sortKind == value) return;
                 _sortKind = value;
-                _settingsFile.TrySave(nameof(User.SortKind), value.ToString());
+                _settingsFile.TrySave(nameof(UserSettings.SortKind), value.ToString());
 
                 RefreshFolder();
             }
@@ -163,7 +162,7 @@ namespace ClipChopper.WinUIApp
 
         private readonly LaunchOptions _launchOptions;
 
-        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, User user)
+        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, UserSettings user)
         {
             _launchOptions = launchOptions;
             _settingsFile = settingsFile;

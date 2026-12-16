@@ -39,7 +39,7 @@ namespace ClipChopper.WinUIApp
                 }
 
                 settings.OutputExtension = extension;
-                settings.HasUnsavedOutput = !settingsFile.TrySave(nameof(User.OutputExtension), extension);
+                settings.HasUnsavedOutput = !settingsFile.TrySave(nameof(UserSettings.OutputExtension), extension);
                 ShowSaveStatus(settings.HasUnsavedOutput);
             };
         }

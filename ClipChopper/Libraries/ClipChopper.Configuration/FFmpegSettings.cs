@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace ClipChopper.Configuration
 {
-    public sealed record FFmpeg(
+    public sealed record FFmpegSettings(
         [property: Required] string UserFolder,
         [property: Required] string MachineFolder,
         [property: Required] Uri DownloadUrl,
@@ -14,7 +14,7 @@ namespace ClipChopper.Configuration
     {
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            return new FFmpegValidator().Validate(this).Errors
+            return new FFmpegSettingsValidator().Validate(this).Errors
                 .Select(error => new ValidationResult(error.ErrorMessage, [error.PropertyName]));
         }
     }

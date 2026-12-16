@@ -15,60 +15,60 @@ public sealed class SettingsValidationTests
     [Fact]
     public void RequiredFieldsAndCustomRulesRunThroughDataAnnotations()
     {
-        var media = new SettingsFile(null).Load().FFmpeg;
+        var media = new SettingsFile(null).Load().FFmpegSettings;
         Assert.NotNull(media);
         var required = media with { MachineFolder = "" };
         var errors = new List<ValidationResult>();
         Assert.False(Validator.TryValidateObject(required, new ValidationContext(required), errors, true));
-        Assert.Contains(nameof(FFmpeg.MachineFolder), Assert.Single(errors).MemberNames);
+        Assert.Contains(nameof(FFmpegSettings.MachineFolder), Assert.Single(errors).MemberNames);
 
         var invalid = media with { UserFolder = @"..\bin", DownloadUrl = new Uri("https://name@example.org/") };
         errors.Clear();
         Assert.False(Validator.TryValidateObject(invalid, new ValidationContext(invalid), errors, true));
         var fields = errors.SelectMany(error => error.MemberNames);
-        Assert.Contains(nameof(FFmpeg.UserFolder), fields);
-        Assert.Contains(nameof(FFmpeg.DownloadUrl), fields);
+        Assert.Contains(nameof(FFmpegSettings.UserFolder), fields);
+        Assert.Contains(nameof(FFmpegSettings.DownloadUrl), fields);
     }
 
     [Theory]
-    [InlineData("""{"FFmpeg":{"TestedVersion":"bad"}}""")]
-    [InlineData("""{"FFmpeg":{"TestedVersion":null}}""")]
-    [InlineData("""{"FFmpeg":{"MachineFolder":" "}}""")]
-    [InlineData("""{"FFmpeg":{"DownloadUrl":"https://name@example.org/"}}""")]
-    [InlineData("""{"FFmpeg":{"DownloadUrl":"https://["}}""")]
+    [InlineData("""{"FFmpegSettings":{"TestedVersion":"bad"}}""")]
+    [InlineData("""{"FFmpegSettings":{"TestedVersion":null}}""")]
+    [InlineData("""{"FFmpegSettings":{"MachineFolder":" "}}""")]
+    [InlineData("""{"FFmpegSettings":{"DownloadUrl":"https://name@example.org/"}}""")]
+    [InlineData("""{"FFmpegSettings":{"DownloadUrl":"https://["}}""")]
     public void InvalidOverrideRequiresRepairButCannotChangeAdministratorDefaults(string json)
     {
         using var folder = new TestSettingsFolder();
         var file = new SettingsFile(folder.Path);
-        var defaults = file.Load().FFmpeg;
+        var defaults = file.Load().FFmpegSettings;
         Assert.NotNull(defaults);
         File.WriteAllText(folder.FilePath, json);
-        Assert.Null(file.Load().FFmpeg);
-        Assert.Equal(defaults, file.Load(elevated: true).FFmpeg);
+        Assert.Null(file.Load().FFmpegSettings);
+        Assert.Equal(defaults, file.Load(elevated: true).FFmpegSettings);
         File.Delete(folder.FilePath);
-        Assert.Equal(defaults, file.Load().FFmpeg);
+        Assert.Equal(defaults, file.Load().FFmpegSettings);
     }
 
     [Fact]
     public void KeepsValidChoicesWhenOtherFieldsAreInvalid()
     {
         using var folder = new TestSettingsFolder();
-        const string json = """{"User":{"OutputExtension":".MKV","PreviousPath":"relative","SortKind":"Descending","SortAttribute":"unknown"}}""";
+        const string json = """{"UserSettings":{"OutputExtension":".MKV","PreviousPath":"relative","SortKind":"Descending","SortAttribute":"unknown"}}""";
         File.WriteAllText(folder.FilePath, json);
         var options = new SettingsFile(folder.Path).Load();
-        Assert.NotNull(options.FFmpeg);
-        Assert.Equal(".mkv", options.User.OutputExtension);
-        Assert.Null(options.User.PreviousPath);
-        Assert.Equal(SortKindEnum.Descending, options.User.Order);
-        Assert.Equal(SortAttributeEnum.Name, options.User.SortBy);
+        Assert.NotNull(options.FFmpegSettings);
+        Assert.Equal(".mkv", options.UserSettings.OutputExtension);
+        Assert.Null(options.UserSettings.PreviousPath);
+        Assert.Equal(SortKindEnum.Descending, options.UserSettings.Order);
+        Assert.Equal(SortAttributeEnum.Name, options.UserSettings.SortBy);
     }
 
     [Fact]
     public void RejectsUnsupportedTypesAndSortOrder()
     {
         using var folder = new TestSettingsFolder();
-        File.WriteAllText(folder.FilePath, """{"User":{"OutputExtension":".bad","SortKind":"99","SortAttribute":"Size"}}""");
-        var user = new SettingsFile(folder.Path).Load().User;
+        File.WriteAllText(folder.FilePath, """{"UserSettings":{"OutputExtension":".bad","SortKind":"99","SortAttribute":"Size"}}""");
+        var user = new SettingsFile(folder.Path).Load().UserSettings;
         Assert.Null(user.OutputExtension);
         Assert.Equal(SortKindEnum.Ascending, user.Order);
         Assert.Equal(SortAttributeEnum.Size, user.SortBy);
@@ -78,20 +78,20 @@ public sealed class SettingsValidationTests
     public void InvalidVersionDoesNotResetTheSortOrder()
     {
         using var folder = new TestSettingsFolder();
-        File.WriteAllText(folder.FilePath, """{"FFmpeg":{"TestedVersion":"bad"},"User":{"SortKind":"Descending"}}""");
+        File.WriteAllText(folder.FilePath, """{"FFmpegSettings":{"TestedVersion":"bad"},"UserSettings":{"SortKind":"Descending"}}""");
         var settings = new SettingsFile(folder.Path).Load();
-        Assert.Null(settings.FFmpeg);
-        Assert.Equal(SortKindEnum.Descending, settings.User.Order);
+        Assert.Null(settings.FFmpegSettings);
+        Assert.Equal(SortKindEnum.Descending, settings.UserSettings.Order);
     }
 
     [Fact]
-    public void AcceptsDefinedNumericSortValuesFromOlderSettings()
+    public void RequiresNamesForSortChoices()
     {
         using var folder = new TestSettingsFolder();
-        File.WriteAllText(folder.FilePath, """{"User":{"SortKind":"1","SortAttribute":"2"}}""");
+        File.WriteAllText(folder.FilePath, """{"UserSettings":{"SortKind":"1","SortAttribute":"2"}}""");
         var settings = new SettingsFile(folder.Path).Load();
-        Assert.Equal(SortKindEnum.Descending, settings.User.Order);
-        Assert.Equal(SortAttributeEnum.Size, settings.User.SortBy);
+        Assert.Equal(SortKindEnum.Ascending, settings.UserSettings.Order);
+        Assert.Equal(SortAttributeEnum.Name, settings.UserSettings.SortBy);
     }
 
     [Fact]

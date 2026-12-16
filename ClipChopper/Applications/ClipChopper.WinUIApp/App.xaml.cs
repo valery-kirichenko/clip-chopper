@@ -59,7 +59,7 @@ namespace ClipChopper.WinUIApp
             var paths = SettingsPaths.ForProcess(_launchOptions.UiTest, elevated);
             var settingsFile = new SettingsFile(paths.SettingsDirectory);
             var settings = settingsFile.Load(elevated);
-            var installation = settings.FFmpeg is { } ffmpeg
+            var installation = settings.FFmpegSettings is { } ffmpeg
                 ? FFmpegInstallation.ForProcess(ffmpeg, elevated, paths.FFmpegTestRoot)
                 : null;
             if (installation == null || installation.Find() is not { } folder)
@@ -91,7 +91,7 @@ namespace ClipChopper.WinUIApp
             }
 
             GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
-            var window = new MainWindow(_launchOptions, settingsFile, settings.User);
+            var window = new MainWindow(_launchOptions, settingsFile, settings.UserSettings);
             var setup = m_window;
             Show(window);
             setup?.Close();
@@ -102,7 +102,7 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        private void ShowSetup(FFmpeg? settings, string? folder, bool canRetry)
+        private void ShowSetup(FFmpegSettings? settings, string? folder, bool canRetry)
         {
             if (m_window is FFmpegSetupWindow setup)
             {

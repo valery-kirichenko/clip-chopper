@@ -47,7 +47,7 @@ public sealed class MainWindowTests
         Assert.Equal(0, state.Fragment.StartMs);
         Assert.InRange(state.Fragment.StopMs, state.SeekMaximum - 1, state.SeekMaximum + 1);
         using var saved = JsonDocument.Parse(File.ReadAllText(settings.FilePath));
-        Assert.Equal(settings.Path, saved.RootElement.GetProperty(nameof(User)).GetProperty(nameof(User.PreviousPath)).GetString());
+        Assert.Equal(settings.Path, saved.RootElement.GetProperty(nameof(UserSettings)).GetProperty(nameof(UserSettings.PreviousPath)).GetString());
     }
 
     [UiFact]
@@ -151,7 +151,7 @@ public sealed class MainWindowTests
 
     private static void SavePreviousFolder(TestSettingsFolder settings)
     {
-        var json = JsonSerializer.Serialize(new { User = new { PreviousPath = settings.Path } });
+        var json = JsonSerializer.Serialize(new { UserSettings = new { PreviousPath = settings.Path } });
         File.WriteAllText(settings.FilePath, json);
     }
 }

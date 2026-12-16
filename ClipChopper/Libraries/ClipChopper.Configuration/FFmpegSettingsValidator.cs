@@ -5,9 +5,9 @@ using FluentValidation;
 
 namespace ClipChopper.Configuration
 {
-    internal sealed class FFmpegValidator : AbstractValidator<FFmpeg>
+    internal sealed class FFmpegSettingsValidator : AbstractValidator<FFmpegSettings>
     {
-        public FFmpegValidator()
+        public FFmpegSettingsValidator()
         {
             RuleFor(options => options.UserFolder).Must(IsSubfolder);
             RuleFor(options => options.MachineFolder).Must(IsSubfolder);

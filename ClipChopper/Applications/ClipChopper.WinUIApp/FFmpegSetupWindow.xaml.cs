@@ -20,7 +20,7 @@ namespace ClipChopper.WinUIApp
             Retry.Click += (_, _) => retry();
         }
 
-        public void UpdateInstructions(FFmpeg? settings, string? folder, bool canRetry, bool retryAttempt)
+        public void UpdateInstructions(FFmpegSettings? settings, string? folder, bool canRetry, bool retryAttempt)
         {
             Retry.IsEnabled = canRetry;
             if (settings == null || folder == null)

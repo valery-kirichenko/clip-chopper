@@ -6,7 +6,7 @@ using ClipChopper.Configuration;
 namespace ClipChopper.WinUIApp
 {
     internal sealed record FFmpegInstallation(
-        FFmpeg Settings,
+        FFmpegSettings Settings,
         string? DeveloperFolder,
         string? UserFolder,
         string? MachineFolder)
@@ -19,7 +19,7 @@ namespace ClipChopper.WinUIApp
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
-        internal static FFmpegInstallation ForProcess(FFmpeg settings, bool elevated, string? testRoot)
+        internal static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot)
         {
             if (!elevated && testRoot != null)
             {

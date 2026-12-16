@@ -13,7 +13,7 @@ namespace ClipChopper.Configuration
         Descending,
     }
 
-    public sealed record User
+    public sealed record UserSettings
     {
         public string? OutputExtension { get; set; }
         public string? PreviousPath { get; set; }

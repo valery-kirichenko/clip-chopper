@@ -14,7 +14,7 @@ public sealed class FFmpegInstallationTests
     [Theory]
     [InlineData(null)]
     [InlineData("{}")]
-    [InlineData("""{"User":{"OutputExtension":".mkv"}}""")]
+    [InlineData("""{"UserSettings":{"OutputExtension":".mkv"}}""")]
     public void UsesBuiltInDefaultsWithoutOverrides(string? json)
     {
         using var folder = new FFmpegTestFolder();
@@ -23,17 +23,17 @@ public sealed class FFmpegInstallationTests
             File.WriteAllText(folder.ConfigPath, json);
         }
 
-        Assert.Equal(new SettingsFile(null).Load().FFmpeg, folder.Settings);
+        Assert.Equal(new SettingsFile(null).Load().FFmpegSettings, folder.Settings);
     }
 
     [Theory]
-    [InlineData("""{"FFmpeg":{"UserFolder":""}}""")]
-    [InlineData("""{"FFmpeg":{"UserFolder":"Media","userfolder":"Other"}}""")]
+    [InlineData("""{"FFmpegSettings":{"UserFolder":""}}""")]
+    [InlineData("""{"FFmpegSettings":{"UserFolder":"Media","userfolder":"Other"}}""")]
     public void RejectsInvalidSetupAndReadsTheRepair(string json)
     {
         using var folder = new FFmpegTestFolder();
         File.WriteAllText(folder.ConfigPath, json);
-        Assert.Null(folder.FileSettings.Load().FFmpeg);
+        Assert.Null(folder.FileSettings.Load().FFmpegSettings);
 
         folder.Configure("Repaired", FFmpegTestFolder.SampleVersion);
         Assert.Equal("Repaired", folder.Settings.UserFolder);
@@ -59,7 +59,7 @@ public sealed class FFmpegInstallationTests
         using var folder = new FFmpegTestFolder();
         folder.Configure(path, version, url);
 
-        Assert.Null(folder.FileSettings.Load().FFmpeg);
+        Assert.Null(folder.FileSettings.Load().FFmpegSettings);
     }
 
     [Fact]
@@ -68,13 +68,13 @@ public sealed class FFmpegInstallationTests
         using var folder = new FFmpegTestFolder();
         folder.Configure("User", FFmpegTestFolder.SampleVersion);
         var settings = folder.FileSettings.Load(elevated: true);
-        Assert.Equal(new SettingsFile(null).Load().FFmpeg, settings.FFmpeg);
-        Assert.NotNull(settings.FFmpeg);
-        var installation = FFmpegInstallation.ForProcess(settings.FFmpeg, elevated: true, testRoot: Path.GetTempPath());
+        Assert.Equal(new SettingsFile(null).Load().FFmpegSettings, settings.FFmpegSettings);
+        Assert.NotNull(settings.FFmpegSettings);
+        var installation = FFmpegInstallation.ForProcess(settings.FFmpegSettings, elevated: true, testRoot: Path.GetTempPath());
 
         Assert.Null(installation.UserFolder);
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        Assert.Equal(Path.Combine(programFiles, settings.FFmpeg.MachineFolder), installation.InstallFolder);
+        Assert.Equal(Path.Combine(programFiles, settings.FFmpegSettings.MachineFolder), installation.InstallFolder);
         Assert.Equal(installation.MachineFolder, installation.InstallFolder);
     }
 
