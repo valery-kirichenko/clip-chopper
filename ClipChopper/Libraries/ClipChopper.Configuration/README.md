@@ -4,7 +4,7 @@
 
 | Section | Keys and behavior |
 | --- | --- |
-| [FFmpegSettings](FFmpegSettings.cs) | `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` is an HTTPS link. `TestedVersion` is a version label. |
+| [FFmpegSettings](FFmpegSettings.cs) | `ExistingFolder` stores the absolute path you choose. `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` opens the manual download page. |
 | [UserSettings](UserSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. `OutputExtension` sets the initial file type. A null value keeps the source type. |
 
 ## Validation and writes
@@ -13,6 +13,8 @@
 - [User rules](UserSettingsValidator.cs) discard invalid choices individually. A write updates one key through a temporary file and preserves other values.
 
 ## Change a setting
+
+The [downloader](../../Applications/ClipChopper.WinUIApp/FFmpegDownload/FFmpegRelease.cs) uses the latest stable release by default. To request a specific tag, set `FFmpegSettings.DownloadVersion` to its numeric version string. Remove the key to follow the latest release again. `TestedVersion` only changes the label. These settings leave existing installations in place.
 
 For a local override, close the app and edit the relevant section. For example, `{"UserSettings":{"SortKind":"Descending"}}` reverses the order. Restart the app.
 

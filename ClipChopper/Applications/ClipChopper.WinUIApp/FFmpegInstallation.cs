@@ -19,10 +19,24 @@ namespace ClipChopper.WinUIApp
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
-        internal static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot)
+        internal static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot, string? selectedFolder = null)
         {
-            if (!elevated && testRoot != null)
+            if (selectedFolder != null)
             {
+                settings = settings with { ExistingFolder = selectedFolder };
+            }
+
+            if (elevated)
+            {
+                settings = settings with { ExistingFolder = null };
+            }
+            else if (testRoot != null)
+            {
+                if (settings.ExistingFolder is { } folder && !IsInsideTestRoot(testRoot, folder))
+                {
+                    settings = settings with { ExistingFolder = null };
+                }
+
                 return new FFmpegInstallation(settings, null, Path.Combine(testRoot, settings.UserFolder), null);
             }
 
@@ -39,7 +53,7 @@ namespace ClipChopper.WinUIApp
 
         public string? Find()
         {
-            foreach (var folder in new[] { DeveloperFolder, UserFolder, MachineFolder })
+            foreach (var folder in new[] { DeveloperFolder, Settings.ExistingFolder, UserFolder, MachineFolder })
             {
                 if (folder != null && Path.IsPathFullyQualified(folder) && FFmpegBinaries.IsCompatible(folder))
                 {
@@ -48,6 +62,14 @@ namespace ClipChopper.WinUIApp
             }
 
             return null;
+        }
+
+        private static bool IsInsideTestRoot(string testRoot, string folder)
+        {
+            var relative = Path.GetRelativePath(testRoot, folder);
+            return !Path.IsPathRooted(relative) &&
+                relative != ".." &&
+                !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
         }
     }
 }

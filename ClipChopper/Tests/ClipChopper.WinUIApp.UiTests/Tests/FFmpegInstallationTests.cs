@@ -23,7 +23,11 @@ public sealed class FFmpegInstallationTests
             File.WriteAllText(folder.ConfigPath, json);
         }
 
-        Assert.Equal(new SettingsFile(null).Load().FFmpegSettings, folder.Settings);
+        var defaults = new SettingsFile(null).Load().FFmpegSettings;
+        Assert.NotNull(defaults);
+        Assert.Null(defaults.DownloadVersion);
+        Assert.Null(defaults.ExistingFolder);
+        Assert.Equal(defaults, folder.Settings);
     }
 
     [Theory]
@@ -37,6 +41,14 @@ public sealed class FFmpegInstallationTests
 
         folder.Configure("Repaired", FFmpegTestFolder.SampleVersion);
         Assert.Equal("Repaired", folder.Settings.UserFolder);
+    }
+
+    [Fact]
+    public void DefaultsToTheSameReleaseSourceForManualAndAutomaticSetup()
+    {
+        using var folder = new FFmpegTestFolder();
+        Assert.Equal($"{AppConstants.FFmpegReleases}/latest", folder.Settings.DownloadUrl.AbsoluteUri);
+        Assert.Null(folder.Settings.DownloadVersion);
     }
 
     [Fact]
@@ -63,6 +75,56 @@ public sealed class FFmpegInstallationTests
     }
 
     [Fact]
+    public void UsesTheSelectedBuildAfterTheDeveloperBuildWithoutChangingTheInstallFolder()
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Install();
+        var selected = TestPaths.FFmpegDirectory;
+        var settings = folder.Settings with { ExistingFolder = selected };
+        var installation = new FFmpegInstallation(settings, null, folder.Bin, null);
+
+        Assert.Equal(selected, installation.Find());
+        Assert.Equal(folder.Bin, installation.InstallFolder);
+
+        var developer = installation with { DeveloperFolder = folder.Bin };
+        Assert.Equal(folder.Bin, developer.Find());
+
+        var unavailable = installation with { Settings = settings with { ExistingFolder = folder.ConfigPath } };
+        Assert.Equal(folder.Bin, unavailable.Find());
+    }
+
+    [Fact]
+    public void TryingAFolderDoesNotPersistItBeforeThePlayerStarts()
+    {
+        using var root = new TestSettingsFolder();
+        var file = new SettingsFile(root.Path);
+        var settings = file.Load().FFmpegSettings;
+        Assert.NotNull(settings);
+        var selection = Path.Combine(root.Path, "selected");
+        var candidate = FFmpegInstallation.ForProcess(settings, elevated: false, testRoot: root.Path, selectedFolder: selection);
+
+        Assert.Equal(selection, candidate.Settings.ExistingFolder);
+        Assert.Null(file.Load().FFmpegSettings?.ExistingFolder);
+        var elevated = FFmpegInstallation.ForProcess(settings, elevated: true, testRoot: root.Path, selectedFolder: selection);
+        Assert.Null(elevated.Settings.ExistingFolder);
+    }
+
+    [Fact]
+    public void IsolatedSetupOnlyUsesSelectedFoldersUnderTheTestRoot()
+    {
+        using var root = new TestSettingsFolder();
+        var settings = new SettingsFile(null).Load().FFmpegSettings;
+        Assert.NotNull(settings);
+        var external = settings with { ExistingFolder = TestPaths.FFmpegDirectory };
+        var isolated = FFmpegInstallation.ForProcess(external, elevated: false, testRoot: root.Path);
+        Assert.Null(isolated.Find());
+
+        var local = settings with { ExistingFolder = Path.Combine(root.Path, "selected") };
+        var allowed = FFmpegInstallation.ForProcess(local, elevated: false, testRoot: root.Path);
+        Assert.Equal(local.ExistingFolder, allowed.Settings.ExistingFolder);
+    }
+
+    [Fact]
     public void ElevatedProcessIgnoresBothUserAndTestFolders()
     {
         using var folder = new FFmpegTestFolder();
@@ -70,9 +132,11 @@ public sealed class FFmpegInstallationTests
         var settings = folder.FileSettings.Load(elevated: true);
         Assert.Equal(new SettingsFile(null).Load().FFmpegSettings, settings.FFmpegSettings);
         Assert.NotNull(settings.FFmpegSettings);
-        var installation = FFmpegInstallation.ForProcess(settings.FFmpegSettings, elevated: true, testRoot: Path.GetTempPath());
+        var selected = settings.FFmpegSettings with { ExistingFolder = TestPaths.FFmpegDirectory };
+        var installation = FFmpegInstallation.ForProcess(selected, elevated: true, testRoot: Path.GetTempPath());
 
         Assert.Null(installation.UserFolder);
+        Assert.Null(installation.Settings.ExistingFolder);
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         Assert.Equal(Path.Combine(programFiles, settings.FFmpegSettings.MachineFolder), installation.InstallFolder);
         Assert.Equal(installation.MachineFolder, installation.InstallFolder);

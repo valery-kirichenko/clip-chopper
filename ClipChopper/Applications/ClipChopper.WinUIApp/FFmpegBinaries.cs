@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -23,6 +24,9 @@ namespace ClipChopper.WinUIApp
             $"swresample-{Raw.LIBSWRESAMPLE_VERSION_MAJOR}.dll",
             $"swscale-{Raw.LIBSWSCALE_VERSION_MAJOR}.dll",
         ];
+
+        public static IReadOnlyList<string> RequiredFiles { get; } =
+            Array.AsReadOnly<string>([AppConstants.FFmpegExecutable, AppConstants.FFprobeExecutable, .. Libraries]);
 
         public static bool IsCompatible(string folder)
         {

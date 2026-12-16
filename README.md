@@ -80,11 +80,13 @@ If you redistribute FFmpeg, follow the [license terms for your build](https://ff
 
 ## Set up FFmpeg for v2.1
 
-The v2.0 installer includes FFmpeg. For v2.1, install it separately before you play or save a clip.
+The v2.1 installer leaves FFmpeg out. Start Clip Chopper without administrator rights. If the app cannot find FFmpeg, choose one of these options.
 
-1. In **Set up FFmpeg**, select **Get the latest FFmpeg release**. Choose the Windows x64 shared ZIP. On Gyan's page, look for `full_build-shared`.
-2. Extract the ZIP. Copy the contents of `bin` to the folder shown in the app.
-3. Select **Retry**. If the build is incompatible, try the tested version shown in the window. Leave PATH unchanged.
+- **Download and install** gets Gyan's latest stable Windows x64 shared build from GitHub. The app checks its size, SHA-256 and DLLs before installation. It leaves existing files alone.
+- **Choose folder** uses the `bin` folder of a shared build you trust.
+- **Download manually** opens the releases page. Copy the contents of `bin` from the `full_build-shared` ZIP to the path shown. Select **Retry**.
+
+If a new build is incompatible, try the tested version shown in the window. You can [select a release](ClipChopper/Libraries/ClipChopper.Configuration/README.md) in settings. The app does not update FFmpeg in the background.
 
 ## Settings and upgrades
 

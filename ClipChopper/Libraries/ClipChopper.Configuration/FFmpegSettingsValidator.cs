@@ -11,8 +11,14 @@ namespace ClipChopper.Configuration
         {
             RuleFor(options => options.UserFolder).Must(IsSubfolder);
             RuleFor(options => options.MachineFolder).Must(IsSubfolder);
+            RuleFor(options => options.ExistingFolder).Must(path => path == null || IsAbsoluteFolder(path));
             RuleFor(options => options.DownloadUrl)
                 .Must(url => url is { IsAbsoluteUri: true, Scheme: "https", UserInfo: "" });
+        }
+
+        internal static bool IsAbsoluteFolder(string path)
+        {
+            return Path.IsPathFullyQualified(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0;
         }
 
         private static bool IsSubfolder(string? path)

@@ -29,8 +29,8 @@ $ProgressPreference = 'SilentlyContinue'
 
 $build = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\Directory.Build.props') -Raw)).Project.PropertyGroup
 $version = $build.FFmpegVersion
-$archiveName = "ffmpeg-$version-full_build-shared.zip"
-$url = "https://github.com/GyanD/codexffmpeg/releases/download/$version/$archiveName"
+$archiveName = ($build.FFmpegBuildPattern -f $version) + '.zip'
+$url = "https://github.com/$($build.FFmpegRepository)/releases/download/$version/$archiveName"
 $expectedSha256 = $build.FFmpegSha256
 $markerName = $build.FFmpegMarkerName
 
