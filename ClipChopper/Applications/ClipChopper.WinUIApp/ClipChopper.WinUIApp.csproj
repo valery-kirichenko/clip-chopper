@@ -62,10 +62,19 @@
 		<GetFFmpegScript>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\Scripts\Get-FFmpeg.ps1'))</GetFFmpegScript>
 	</PropertyGroup>
 
+	<Target Name="WriteThirdPartyNotices" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+		<PropertyGroup>
+			<_NoticesScript>$(MSBuildProjectDirectory)\Installer\Write-ThirdPartyNotices.ps1</_NoticesScript>
+		</PropertyGroup>
+		<Delete Files="$(PublishDir)$(NoticesFileName)" />
+		<Exec Command="powershell.exe -NonInteractive -NoProfile -ExecutionPolicy Bypass -File &quot;$(_NoticesScript)&quot; -DepsFile &quot;$(PublishDir)$(AssemblyName).deps.json&quot; -AssetsFile &quot;$(ProjectAssetsFile)&quot; -OutputFile &quot;$(PublishDir)$(NoticesFileName)&quot;" />
+	</Target>
+
 	<Target Name="WriteInstallerConstants" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
 		<ItemGroup>
 			<_InstallerDefine Include="#define MyAppSetupName '$(Product)'" />
 			<_InstallerDefine Include="#define SettingsFileName '$(SettingsFileName)'" />
+			<_InstallerDefine Include="#define NoticesFileName '$(NoticesFileName)'" />
 			<_InstallerDefine Include="#define WindowsAppRuntimeVersion '$(ClipChopperWindowsAppSdkVersion)'" />
 			<_InstallerDefine Include="#define WindowsAppRuntimeMajor '$([System.Version]::Parse($(ClipChopperWindowsAppSdkVersion)).Major)'" />
 			<_InstallerDefine Include="#define WindowsAppRuntimeChannel '$([System.Version]::Parse($(ClipChopperWindowsAppSdkVersion)).ToString(2))'" />

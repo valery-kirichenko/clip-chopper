@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Product>ClipChopper</Product>
     <SettingsFileName>settings.json</SettingsFileName>
+    <NoticesFileName>ThirdPartyNotices.txt</NoticesFileName>
     <FFmpegVersion>9.0.2</FFmpegVersion>
     <FFmpegSha256>8D31E162F1616E37AAB3FA2DB991B97E1B8DBEB1C8465FD81A81BE16FF91B328</FFmpegSha256>
     <FFmpegMarkerName>ffmpeg-version.txt</FFmpegMarkerName>

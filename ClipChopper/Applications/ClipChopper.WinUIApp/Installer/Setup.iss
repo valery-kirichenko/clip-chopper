@@ -10,6 +10,9 @@
 #if FileExists(PublishPath + "ffmpeg.json") || FileExists(PublishPath + SettingsFileName) || FileExists(PublishPath + "config.json") || !FileExists(PublishPath + "LICENSE")
   #error Publish to a clean folder with LICENSE and no loose settings files.
 #endif
+#if !FileExists(PublishPath + NoticesFileName)
+  #error Publish the third-party notices before compiling setup.
+#endif
 #define AppExe PublishPath + MyAppSetupName + ".exe"
 #define ProductVersion GetFileProductVersion(AppExe)
 #define MyAppVersion Copy(ProductVersion, 1, Pos("+", ProductVersion + "+") - 1)

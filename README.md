@@ -58,6 +58,9 @@ To test upgrade decisions without running setup, compile [TestUpgrade.pas](ClipC
 The [MIT License](LICENSE) covers the original Clip Chopper source code.
 Third-party components retain their own licenses.
 
+The Windows installer includes `ThirdPartyNotices.txt`. Publish collects [package notices](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Write-ThirdPartyNotices.ps1) from the local NuGet cache and adds [license texts and source links](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Notices.txt).
+After a dependency update, review the notices against the published files. If a package lacks a license file, include its version and terms in the supplement.
+
 ### FFmpeg license
 
 The [Gyan shared build](https://www.gyan.dev/ffmpeg/builds/) used for development is under

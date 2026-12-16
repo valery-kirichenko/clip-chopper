@@ -29,6 +29,31 @@ if ($manifest.runtimeTarget.name -notlike '*/win-x64') {
     throw 'The published app must target win-x64.'
 }
 
+$notices = Join-Path $publish $build.NoticesFileName
+if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) {
+    throw "Missing $($build.NoticesFileName) in the Windows x64 publish folder."
+}
+$text = Get-Content -LiteralPath $notices -Raw -Encoding UTF8
+foreach ($library in $manifest.libraries.PSObject.Properties) {
+    if ($library.Value.type -eq 'package' -and !$text.Contains("Package: $($library.Name)`r`n")) {
+        throw "Missing notice for $($library.Name)."
+    }
+    if ($library.Value.type -eq 'runtimepack' -and !$text.Contains("`r`n$($library.Name)`r`n")) {
+        throw "Missing runtime pack notice for $($library.Name)."
+    }
+}
+$references = [regex]::Matches($text, '(?m)^See text (\d+) for ') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+if (!$references) { throw 'Missing license references from restored packages.' }
+foreach ($number in $references) {
+    if ($text -notmatch "(?m)^Text $number\r?\n\s*(?!Text \d+\r?$)\S") {
+        throw "Missing license text $number."
+    }
+}
+foreach ($required in 'UninsIS', 'InnoDependencyInstaller', 'libssh2', 'Brotli', 'OpenSSL',
+    'GNU LESSER GENERAL PUBLIC LICENSE', 'GNU GENERAL PUBLIC LICENSE', 'Apache License') {
+    if (!$text.Contains($required)) { throw "Missing third-party text for $required." }
+}
+
 $app = (Get-Item -LiteralPath (Join-Path $publish "$product.exe")).VersionInfo
 $version = $app.ProductVersion.Split('+')[0]
 if ($ExpectedVersion -and $version -cne $ExpectedVersion) {
