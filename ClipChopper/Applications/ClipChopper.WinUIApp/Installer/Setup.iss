@@ -45,9 +45,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2/ultra64
 
 [Messages]
-WizardLicense=Microsoft component terms
-LicenseLabel=The MIT license still covers the original {#MyAppSetupName} code.
-LicenseLabel3=Review the Windows App SDK and Windows ML terms. You can cancel without removing the previous version.
+WizardLicense=License terms
+LicenseLabel=The original {#MyAppSetupName} code is licensed under MIT.
+LicenseLabel3=Review the Microsoft terms before you continue. Cancel to keep your current version.
 LicenseAccepted=I &accept the Microsoft terms
 LicenseNotAccepted=I &do not accept the Microsoft terms
 
@@ -68,6 +68,48 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 Filename: "{app}\{#MyAppSetupName}.exe"; Description: "{cm:LaunchProgram,{#MyAppSetupName}}"; Flags: unchecked nowait postinstall skipifsilent
 
 [Code]
+const
+  ViewTerms = 'View full terms';
+  ViewSummary = 'Show summary';
+  TermsSummary =
+    'Windows App SDK and Windows ML'#13#10 +
+    'Choose "' + ViewTerms + '" to read the licenses included with these components.'#13#10#13#10 +
+    'Windows SDK'#13#10 +
+    'The Windows SDK terms apply to Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll:'#13#10 +
+    'https://learn.microsoft.com/en-us/legal/windows-sdk/license'#13#10#13#10 +
+    'Other licenses'#13#10 +
+    'See LICENSE and {#NoticesFileName} in the app folder after installation.';
+var
+  FullTerms: String;
+  TermsButton: TNewButton;
+
+procedure ToggleTerms(Sender: TObject);
+begin
+  if TermsButton.Caption = ViewTerms then begin
+    WizardForm.LicenseMemo.Lines.Text := FullTerms;
+    TermsButton.Caption := ViewSummary;
+  end else begin
+    WizardForm.LicenseMemo.Lines.Text := TermsSummary;
+    TermsButton.Caption := ViewTerms;
+  end;
+end;
+
+procedure InitializeWizard;
+begin
+  FullTerms := WizardForm.LicenseMemo.Lines.Text;
+  WizardForm.LicenseMemo.Lines.Text := TermsSummary;
+  TermsButton := TNewButton.Create(WizardForm);
+  TermsButton.Parent := WizardForm.LicenseMemo.Parent;
+  TermsButton.Caption := ViewTerms;
+  TermsButton.Width := WizardForm.CalculateButtonWidth([ViewTerms, ViewSummary]);
+  TermsButton.Height := WizardForm.NextButton.Height;
+  TermsButton.Left := WizardForm.LicenseMemo.Left + WizardForm.LicenseMemo.Width - TermsButton.Width;
+  WizardForm.LicenseAcceptedRadio.Width := WizardForm.LicenseMemo.Width - TermsButton.Width;
+  WizardForm.LicenseNotAcceptedRadio.Width := WizardForm.LicenseAcceptedRadio.Width;
+  TermsButton.Top := WizardForm.LicenseAcceptedRadio.Top;
+  TermsButton.OnClick := @ToggleTerms;
+end;
+
 function DLLIsISPackageInstalled(AppId: string;
   Is64BitInstallMode, IsAdminInstallMode: DWORD): DWORD;
   external 'IsISPackageInstalled@files:UninsIS.dll stdcall setuponly';

@@ -58,9 +58,10 @@ To test upgrade decisions without running setup, compile [TestUpgrade.pas](ClipC
 The [MIT License](LICENSE) covers the original Clip Chopper source code.
 Third-party components retain their own licenses.
 
-Setup shows the Windows App SDK and Windows ML terms before installation. You can cancel without removing the previous version.
-For silent setup, first review the terms in the wizard or in `Installer/bin/MicrosoftTerms.txt` after publishing.
-Pass `/AcceptMicrosoftTerms=yes` to accept them. Upgrades still ask before removal. With `/SUPPRESSMSGBOXES`, setup declines removal and stops.
+Setup summarizes the licenses before installation. **View full terms** opens the Windows App SDK and Windows ML licenses.
+The [Windows SDK terms](https://learn.microsoft.com/en-us/legal/windows-sdk/license) cover `Microsoft.Windows.SDK.NET.dll` and `WinRT.Runtime.dll`. You can cancel before removal.
+Before silent setup, read the Windows SDK terms at the link above. Publish writes the other Microsoft licenses to `Installer/bin/MicrosoftTerms.txt`.
+Pass `/AcceptMicrosoftTerms=yes` to accept them. Upgrades still ask before removal. During a silent upgrade, `/SUPPRESSMSGBOXES` declines removal and stops setup.
 
 The Windows installer includes `ThirdPartyNotices.txt`. Publish collects [package notices](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Write-ThirdPartyNotices.ps1) from the local NuGet cache and adds [license texts and source links](ClipChopper/Applications/ClipChopper.WinUIApp/Installer/Notices.txt).
 After a dependency update, review the notices against the published files. If a package lacks a license file, include its version and terms in the supplement.
