@@ -12,13 +12,17 @@ namespace ClipChopper.Configuration
         public const string DisplayName = "Clip Chopper";
 
         public const string FFmpegDirectoryName = "FFmpeg";
+        public static string FFmpegRepository { get; } = ReadMetadata(nameof(FFmpegRepository));
+        public static string FFmpegBuildPattern { get; } = ReadMetadata(nameof(FFmpegBuildPattern));
+        public static string FFmpegReleases => $"https://github.com/{FFmpegRepository}/releases";
+        public static TimeSpan FFmpegDownloadTimeout { get; } = TimeSpan.FromMinutes(10);
         public static string FFmpegMarkerName { get; } = ReadMetadata(nameof(FFmpegMarkerName));
         public const string FFmpegExecutable = "ffmpeg.exe";
         public const string FFprobeExecutable = "ffprobe.exe";
         public const string Architecture = "x64";
 
-        public const int FFmpegSetupWidth = 540;
-        public const int FFmpegSetupHeight = 500;
+        public const int FFmpegSetupWidth = 580;
+        public const int FFmpegSetupHeight = 540;
         public const int UIRefreshInterval = 8;
 
         public const string FFmpegTestRootVariable = "CLIPCHOPPER_UITEST_FFMPEG_ROOT";

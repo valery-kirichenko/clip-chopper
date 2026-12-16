@@ -30,6 +30,8 @@ namespace ClipChopper.Configuration
                 ?? throw new InvalidOperationException($"The application is missing the embedded {FileName} resource.");
             using var configuration = new ConfigurationManager();
             configuration.AddJsonStream(defaults);
+            configuration[ConfigurationPath.Combine(nameof(FFmpegSettings), nameof(FFmpegSettings.DownloadUrl))] =
+                $"{AppConstants.FFmpegReleases}/latest";
 
             // An administrator must use trusted paths even after the user file loads.
             var trusted = elevated ? ReadFFmpegSettings(configuration) : null;
@@ -70,6 +72,17 @@ namespace ClipChopper.Configuration
 
         public bool TrySave(string key, string? value)
         {
+            return TrySave(nameof(UserSettings), key, value);
+        }
+
+        public bool TrySaveFFmpegFolder(string folder)
+        {
+            return FFmpegSettingsValidator.IsAbsoluteFolder(folder) &&
+                TrySave(nameof(FFmpegSettings), nameof(FFmpegSettings.ExistingFolder), folder);
+        }
+
+        private bool TrySave(string section, string key, string? value)
+        {
             if (_directory == null)
             {
                 return false;
@@ -86,20 +99,24 @@ namespace ClipChopper.Configuration
                         new JsonNodeOptions { PropertyNameCaseInsensitive = true },
                         new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }
                     )
-                    : new JsonObject { [nameof(FFmpegSettings)] = new JsonObject() };
+                    : new JsonObject
+                    {
+                        [nameof(FFmpegSettings)] = new JsonObject(),
+                        [nameof(UserSettings)] = new JsonObject(),
+                    };
                 if (root is not JsonObject settings)
                 {
                     return false;
                 }
 
-                settings[nameof(UserSettings)] ??= new JsonObject();
-                if (settings[nameof(UserSettings)] is not JsonObject user)
+                settings[section] ??= new JsonObject();
+                if (settings[section] is not JsonObject options)
                 {
                     return false;
                 }
 
-                settings.Remove(ConfigurationPath.Combine(nameof(UserSettings), key));
-                user[key] = value;
+                settings.Remove(ConfigurationPath.Combine(section, key));
+                options[key] = value;
 
                 try
                 {

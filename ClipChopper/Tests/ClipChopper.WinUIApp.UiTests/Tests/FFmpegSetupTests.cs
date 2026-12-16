@@ -17,6 +17,37 @@ public sealed class FFmpegSetupTests
     }
 
     [UiFact]
+    public void DownloadRespectsTheConfiguredVersionAndKeepsExistingFiles()
+    {
+        using var folder = new FFmpegTestFolder();
+        File.WriteAllText(folder.ConfigPath, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            FFmpegSettings = new { DownloadVersion = FFmpegTestFolder.SampleVersion },
+        }));
+        Directory.CreateDirectory(folder.Bin);
+        var existing = Path.Combine(folder.Bin, "keep.txt");
+        File.WriteAllText(existing, "keep");
+        using var app = folder.LaunchSetup(_clip);
+        var source = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Source));
+        Assert.NotNull(source);
+        Assert.Contains(FFmpegTestFolder.SampleVersion, source.Name);
+        var choose = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Choose));
+        var install = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Install));
+        Assert.NotNull(choose);
+        Assert.NotNull(install);
+        install.Patterns.Invoke.Pattern.Invoke();
+        var message = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Failure)),
+            UiTiming.Timeout,
+            UiTiming.PollInterval
+        );
+        Assert.NotNull(message.Result);
+        Assert.Equal("keep", File.ReadAllText(existing));
+        Assert.True(choose.IsEnabled);
+        Assert.True(install.IsEnabled);
+    }
+
+    [UiFact]
     public void SetupAndRetryUseTheConfiguredFolderAndTestedVersion()
     {
         const string relativeFolder = @"Video tools\shared\bin";
@@ -25,15 +56,15 @@ public sealed class FFmpegSetupTests
         folder.Configure(relativeFolder, testedVersion);
         using var app = folder.LaunchSetup(_clip);
 
-        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegPath"));
+        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
         Assert.NotNull(path);
         Assert.Equal(folder.Bin, path.Name);
-        var version = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegTestedVersion"));
+        var version = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.TestedVersion));
         Assert.NotNull(version);
         Assert.Contains(testedVersion, version.Name);
 
         folder.Install();
-        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Retry));
         Assert.NotNull(retry);
         retry.Patterns.Invoke.Pattern.Invoke();
         var editor = app.WaitForEditorAfterSetup();
@@ -47,17 +78,17 @@ public sealed class FFmpegSetupTests
         using var folder = new FFmpegTestFolder();
         File.WriteAllText(folder.ConfigPath, "{");
         using var app = folder.LaunchSetup(_clip);
-        var error = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegFailure"));
+        var error = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Failure));
         Assert.NotNull(error);
         Assert.Contains(SettingsPaths.DefaultFileHint, error.Name);
 
         folder.Configure(@"Media\bin", FFmpegTestFolder.SampleVersion);
-        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Retry));
         Assert.NotNull(retry);
         retry.Patterns.Invoke.Pattern.Invoke();
 
         var path = Retry.WhileNull(
-            () => app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegPath")),
+            () => app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path)),
             UiTiming.Timeout,
             UiTiming.PollInterval
         );
@@ -69,17 +100,17 @@ public sealed class FFmpegSetupTests
     {
         using var folder = new FFmpegTestFolder();
         using var app = folder.LaunchSetup(_clip);
-        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegRetry"));
+        var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Retry));
         Assert.NotNull(retry);
         Assert.True(app.HasNoActivateStyle);
-        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegPath"));
+        var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
         Assert.NotNull(path);
         Assert.Equal(folder.Bin, path.Name);
         app.Capture("ffmpeg-setup").Dispose();
 
         retry.Patterns.Invoke.Pattern.Invoke();
         var message = Retry.WhileNull(
-            () => app.Window.FindFirstDescendant(cf => cf.ByAutomationId("FFmpegFailure")),
+            () => app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Failure)),
             UiTiming.Timeout,
             UiTiming.PollInterval
         );

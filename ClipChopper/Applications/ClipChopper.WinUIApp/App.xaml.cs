@@ -53,18 +53,18 @@ namespace ClipChopper.WinUIApp
             StartPlayer();
         }
 
-        private void StartPlayer()
+        private void StartPlayer(string? selectedFolder = null)
         {
             var elevated = FFmpegInstallation.IsElevated();
             var paths = SettingsPaths.ForProcess(_launchOptions.UiTest, elevated);
             var settingsFile = new SettingsFile(paths.SettingsDirectory);
             var settings = settingsFile.Load(elevated);
             var installation = settings.FFmpegSettings is { } ffmpeg
-                ? FFmpegInstallation.ForProcess(ffmpeg, elevated, paths.FFmpegTestRoot)
+                ? FFmpegInstallation.ForProcess(ffmpeg, elevated, paths.FFmpegTestRoot, selectedFolder)
                 : null;
             if (installation == null || installation.Find() is not { } folder)
             {
-                ShowSetup(installation?.Settings, installation?.InstallFolder, canRetry: true);
+                ShowSetup(installation);
                 return;
             }
 
@@ -86,8 +86,14 @@ namespace ClipChopper.WinUIApp
             catch (Exception)
             {
                 // Flyleaf wraps native load failures in Exception and cannot start twice.
-                ShowSetup(installation.Settings, folder, canRetry: false);
+                ShowSetup(installation, folder);
                 return;
+            }
+
+            // A build can pass the file checks but fail to load a native dependency.
+            if (selectedFolder != null && selectedFolder == folder && !elevated)
+            {
+                settingsFile.TrySaveFFmpegFolder(folder);
             }
 
             GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
@@ -102,16 +108,16 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        private void ShowSetup(FFmpegSettings? settings, string? folder, bool canRetry)
+        private void ShowSetup(FFmpegInstallation? installation, string? failedFolder = null)
         {
             if (m_window is FFmpegSetupWindow setup)
             {
-                setup.UpdateInstructions(settings, folder, canRetry, retryAttempt: true);
+                setup.UpdateInstructions(installation, failedFolder, retryAttempt: true);
                 return;
             }
 
             setup = new FFmpegSetupWindow(StartPlayer);
-            setup.UpdateInstructions(settings, folder, canRetry, retryAttempt: false);
+            setup.UpdateInstructions(installation, failedFolder, retryAttempt: false);
             Show(setup);
         }
 

@@ -9,7 +9,9 @@ namespace ClipChopper.Configuration
         [property: Required] string UserFolder,
         [property: Required] string MachineFolder,
         [property: Required] Uri DownloadUrl,
-        [property: Required] Version TestedVersion
+        [property: Required] Version TestedVersion,
+        Version? DownloadVersion = null,
+        string? ExistingFolder = null
     ) : IValidatableObject
     {
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

@@ -32,6 +32,9 @@ public sealed class SettingsValidationTests
 
     [Theory]
     [InlineData("""{"FFmpegSettings":{"TestedVersion":"bad"}}""")]
+    [InlineData("""{"FFmpegSettings":{"DownloadVersion":"bad"}}""")]
+    [InlineData("""{"FFmpegSettings":{"ExistingFolder":"relative"}}""")]
+    [InlineData("""{"FFmpegSettings":{"ExistingFolder":"C:relative"}}""")]
     [InlineData("""{"FFmpegSettings":{"TestedVersion":null}}""")]
     [InlineData("""{"FFmpegSettings":{"MachineFolder":" "}}""")]
     [InlineData("""{"FFmpegSettings":{"DownloadUrl":"https://name@example.org/"}}""")]

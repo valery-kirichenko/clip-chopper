@@ -31,6 +31,37 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void PersistsTheSelectedFolderWithoutChangingTheReleaseOrUserSettings()
+    {
+        var settings = new
+        {
+            ffmpegsettings = new { Other = true, DownloadVersion = FFmpegTestFolder.SampleVersion },
+            UserSettings = new { OutputExtension = ".mov" },
+        };
+        File.WriteAllText(_folder.FilePath, JsonSerializer.Serialize(settings));
+        var original = _file.Load().FFmpegSettings;
+        Assert.NotNull(original);
+        Assert.Equal(Version.Parse(FFmpegTestFolder.SampleVersion), original.DownloadVersion);
+
+        Assert.True(_file.TrySaveFFmpegFolder(_folder.Path));
+        var restarted = new SettingsFile(_folder.Path).Load();
+        Assert.Equal(original with { ExistingFolder = _folder.Path }, restarted.FFmpegSettings);
+        Assert.Equal(".mov", restarted.UserSettings.OutputExtension);
+        using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
+        Assert.True(saved.RootElement.GetProperty("ffmpegsettings").GetProperty("Other").GetBoolean());
+        Assert.Null(_file.Load(elevated: true).FFmpegSettings?.ExistingFolder);
+    }
+
+    [Fact]
+    public void RejectsRelativeFolderBeforeWritingTheFirstFile()
+    {
+        Assert.False(_file.TrySaveFFmpegFolder("relative"));
+        Assert.False(File.Exists(_folder.FilePath));
+        Assert.True(_file.TrySaveFFmpegFolder(_folder.Path));
+        Assert.Equal(_folder.Path, _file.Load().FFmpegSettings?.ExistingFolder);
+    }
+
+    [Fact]
     public void WritesOnlyTheTwoNamedSectionsOnFirstChange()
     {
         Assert.True(_file.TrySave(nameof(UserSettings.OutputExtension), ".mkv"));

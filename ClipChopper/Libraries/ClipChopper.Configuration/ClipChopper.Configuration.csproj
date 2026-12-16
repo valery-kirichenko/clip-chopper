@@ -24,6 +24,8 @@
     <PackageReference Include="MinVer" PrivateAssets="all" />
     <EmbeddedResource Include="$(SettingsFileName)" />
     <AssemblyMetadata Include="SettingsFileName" Value="$(SettingsFileName)" />
+    <AssemblyMetadata Include="FFmpegRepository" Value="$(FFmpegRepository)" />
+    <AssemblyMetadata Include="FFmpegBuildPattern" Value="$(FFmpegBuildPattern)" />
     <AssemblyMetadata Include="FFmpegMarkerName" Value="$(FFmpegMarkerName)" />
   </ItemGroup>
 
