@@ -18,6 +18,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     public FFmpegReleaseStub()
     {
         _client = new HttpClient(this, disposeHandler: false);
+        Downloader = new FFmpegDownloader(_client);
         Destination = Path.Combine(_root.FullName, "bin");
     }
 
@@ -30,7 +31,8 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     public string Destination { get; }
     public List<string> Requests { get; } = [];
     public List<FFmpegDownloadProgress> Progress { get; } = [];
-    public CancellationTokenSource Cancellation { get; } = new();
+    public FFmpegDownloader Downloader { get; }
+    public TaskCompletionSource ReadPending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool CancelOnTransfer { get; init; }
     public bool? Prerelease { get; init; } = false;
     public bool? Draft { get; init; } = false;
@@ -74,7 +76,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
 
     public Task<Version> InstallAsync(Version? version = null)
     {
-        return new FFmpegDownloader(_client).InstallAsync(version, Destination, this, Cancellation.Token);
+        return Downloader.InstallAsync(version, Destination, this);
     }
 
     public IEnumerable<string> LocalFiles => Directory.EnumerateFileSystemEntries(_root.FullName).Except([ArchivePath]);
@@ -84,7 +86,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         Progress.Add(value);
         if (CancelOnTransfer && value.Received > 0)
         {
-            Cancellation.Cancel();
+            Downloader.Cancel();
         }
     }
 
@@ -133,7 +135,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         if (disposing)
         {
             _client.Dispose();
-            Cancellation.Dispose();
+            Downloader.Dispose();
             _heldFile?.Dispose();
             _root.Delete(recursive: true);
         }
@@ -169,7 +171,9 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
             }
 
             // Fail the test instead of blocking it when nothing abandons the stalled read.
-            await Task.Delay(UiTiming.Timeout, cancellationToken);
+            var pending = Task.Delay(UiTiming.Timeout, cancellationToken);
+            release.ReadPending.TrySetResult();
+            await pending;
             throw new TimeoutException("The download still waited for a stalled response body at the test limit.");
         }
     }

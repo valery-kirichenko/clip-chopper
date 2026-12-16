@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace ClipChopper.WinUIApp
 {
-    internal sealed class FFmpegDownloader
+    internal sealed class FFmpegDownloader : IDisposable
     {
         private const int MaxExtractedBytes = 512 * 1024 * 1024;
         private const int BufferSize = 64 * 1024;
@@ -17,19 +17,26 @@ namespace ClipChopper.WinUIApp
         private const string BinFolder = "bin";
         private const string SizeMismatch = "The FFmpeg download size does not match the release. Try again.";
         private readonly HttpClient _client;
+        private readonly CancellationTokenSource _cancel = new();
 
         public FFmpegDownloader(HttpClient httpClient)
         {
             _client = httpClient;
         }
 
+        public bool IsCancellationRequested => _cancel.IsCancellationRequested;
+
+        public void Cancel() => _cancel.Cancel();
+
+        public void Dispose() => _cancel.Dispose();
+
         public async Task<Version> InstallAsync(
             Version? downloadVersion,
             string destination,
-            IProgress<FFmpegDownloadProgress> progress,
-            CancellationToken cancellationToken
+            IProgress<FFmpegDownloadProgress> progress
         )
         {
+            var cancellationToken = _cancel.Token;
             cancellationToken.ThrowIfCancellationRequested();
             var target = new DirectoryInfo(destination);
             if (!Path.IsPathFullyQualified(destination) || target.Parent is not { } parent)

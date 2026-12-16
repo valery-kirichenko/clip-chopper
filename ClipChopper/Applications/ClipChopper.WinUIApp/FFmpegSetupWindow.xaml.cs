@@ -6,17 +6,16 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
-using System.Threading;
 using Windows.Graphics;
 
 namespace ClipChopper.WinUIApp
 {
     internal sealed partial class FFmpegSetupWindow : Window
     {
-        private static readonly FFmpegDownloader Downloader = new(CreateClient());
+        private static readonly HttpClient Client = CreateClient();
         private readonly Action<string?> _retry;
         private FFmpegInstallation? _installation;
-        private CancellationTokenSource? _download;
+        private FFmpegDownloader? _download;
         private bool _closeRequested;
 
         public FFmpegSetupWindow(Action<string?> retry)
@@ -78,19 +77,32 @@ namespace ClipChopper.WinUIApp
             SourceDetail.Text = $"From {AppConstants.FFmpegRepository} on GitHub";
             Instructions.Visibility = Visibility.Visible;
             Actions.Visibility = installation.UserFolder != null && failedFolder == null ? Visibility.Visible : Visibility.Collapsed;
-            // Retry stays off after a load failure because the player cannot start twice.
-            var nextStep = failedFolder == null ? "Then select Retry." : $"Replace the files that have the same names. Then restart {Title}.";
-            CopyInstructions.Text = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above. {nextStep}";
-            // A folder that the user selected can belong to another program. Do not ask to change its files.
-            var selectedFailed = failedFolder != null && failedFolder == settings.ExistingFolder;
-            CopyInstructions.Visibility = selectedFailed ? Visibility.Collapsed : Visibility.Visible;
+            var copy = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above.";
+            CopyInstructions.Visibility = Visibility.Visible;
             if (failedFolder != null)
             {
-                ShowError(selectedFailed
-                    ? $"Could not load this folder. Restart {Title} and choose another build. If the problem persists, clear {nameof(FFmpegSettings.ExistingFolder)} in {SettingsPaths.DefaultFileHint}."
-                    : $"{Title} could not load FFmpeg from the folder below. Replace its FFmpeg files, then restart {Title}.");
+                // Flyleaf can leave DLLs in use until the process exits.
+                if (failedFolder == settings.ExistingFolder)
+                {
+                    CopyInstructions.Visibility = Visibility.Collapsed;
+                    ShowError($"Could not load FFmpeg. Close {Title}. If {nameof(FFmpegSettings.ExistingFolder)} in {SettingsPaths.DefaultFileHint} points to this folder, remove that setting. Restart {Title} to try another build.");
+                }
+                else if (failedFolder == installation.MachineFolder)
+                {
+                    CopyInstructions.Visibility = Visibility.Collapsed;
+                    ShowError($"Could not load FFmpeg. Close {Title}. Ask an administrator to repair the shared build, then restart {Title}.");
+                }
+                else
+                {
+                    ShowError($"Could not load FFmpeg. Close {Title}, replace the FFmpeg files in the folder below, then restart {Title}.");
+                    CopyInstructions.Text = $"Close {Title}. {copy} Restart {Title}.";
+                }
+
+                return;
             }
-            else if (installation.UserFolder == null)
+
+            CopyInstructions.Text = $"{copy} Then select Retry.";
+            if (installation.UserFolder == null)
             {
                 ShowError("For automatic setup, restart without administrator rights.");
             }
@@ -107,15 +119,15 @@ namespace ClipChopper.WinUIApp
                 return;
             }
 
-            using var cancel = new CancellationTokenSource();
-            _download = cancel;
+            using var download = new FFmpegDownloader(Client);
+            _download = download;
             SetDownloading(true);
             Failure.Visibility = Visibility.Collapsed;
             Status.Text = "Checking the release on GitHub…";
             Status.Visibility = Visibility.Visible;
             var progress = new Progress<FFmpegDownloadProgress>(update =>
             {
-                if (_download != cancel || cancel.IsCancellationRequested)
+                if (_download != download || download.IsCancellationRequested)
                 {
                     return;
                 }
@@ -131,11 +143,11 @@ namespace ClipChopper.WinUIApp
             Version? installed = null;
             try
             {
-                installed = await Downloader.InstallAsync(_installation.Settings.DownloadVersion, folder, progress, cancel.Token);
+                installed = await download.InstallAsync(_installation.Settings.DownloadVersion, folder, progress);
             }
             catch (OperationCanceledException)
             {
-                Status.Text = cancel.IsCancellationRequested ? "Download canceled." : "Download timed out. Try again.";
+                Status.Text = download.IsCancellationRequested ? "Download canceled." : "Download timed out. Try again.";
             }
             catch (InvalidDataException error)
             {

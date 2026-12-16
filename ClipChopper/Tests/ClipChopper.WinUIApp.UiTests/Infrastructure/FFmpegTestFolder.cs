@@ -46,9 +46,16 @@ internal sealed class FFmpegTestFolder : IDisposable
         }
     }
 
-    public void SelectBin()
+    public string SelectExternalBuild()
     {
-        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new { FFmpegSettings = new { ExistingFolder = Bin } }));
+        var selected = Path.Combine(_root.FullName, "External build");
+        Directory.Move(Bin, selected);
+        if (!FileSettings.TrySaveFFmpegFolder(selected))
+        {
+            throw new InvalidOperationException("Could not save the test folder.");
+        }
+
+        return selected;
     }
 
     /// <summary>

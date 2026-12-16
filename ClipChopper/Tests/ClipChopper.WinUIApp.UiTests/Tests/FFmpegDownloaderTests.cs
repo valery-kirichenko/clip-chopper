@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using ClipChopper.Configuration;
+using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -141,10 +142,17 @@ public sealed class FFmpegDownloaderTests
     [InlineData(true)]
     public async Task CancellingDuringTransferLeavesNoPartialFiles(bool stalled)
     {
-        using var release = new FFmpegReleaseStub { CancelOnTransfer = true, StallArchive = stalled };
+        using var release = new FFmpegReleaseStub { CancelOnTransfer = !stalled, StallArchive = stalled };
         release.PrepareArchive();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
+        var transfer = release.InstallAsync();
+        if (stalled)
+        {
+            await release.ReadPending.Task.WaitAsync(UiTiming.Timeout);
+            release.Downloader.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => transfer);
 
         Assert.True(release.Progress.Last().Received > 0);
         Assert.Empty(release.LocalFiles);
@@ -174,7 +182,7 @@ public sealed class FFmpegDownloaderTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
 
-        Assert.False(release.Cancellation.IsCancellationRequested);
+        Assert.False(release.Downloader.IsCancellationRequested);
         Assert.Equal(archive, release.Requests.Contains(FFmpegReleaseStub.DownloadUrl));
         Assert.Empty(release.LocalFiles);
     }
