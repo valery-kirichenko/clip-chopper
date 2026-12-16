@@ -1,4 +1,5 @@
 using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -8,6 +9,29 @@ public sealed class FFmpegInstallationTests
 {
     public FFmpegInstallationTests()
     {
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{}")]
+    [InlineData("{\"UserFolder\":\"Media\"}")]
+    [InlineData("{\"UserFolder\":\"Media\",\"userfolder\":\"Other\"}")]
+    public void RejectsMissingOrIncompleteSetupAndReadsTheRepair(string? json)
+    {
+        using var folder = new FFmpegTestFolder();
+        if (json == null)
+        {
+            File.Delete(folder.ConfigPath);
+        }
+        else
+        {
+            File.WriteAllText(folder.ConfigPath, json);
+        }
+
+        Assert.Null(FFmpegSettings.Load(Path.GetDirectoryName(folder.ConfigPath)!));
+
+        folder.Configure("Repaired", "9.1");
+        Assert.Equal("Repaired", folder.Settings.UserFolder);
     }
 
     [Fact]

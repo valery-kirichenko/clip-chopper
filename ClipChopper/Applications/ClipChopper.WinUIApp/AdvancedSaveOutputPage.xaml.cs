@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ClipChopper.WinUIApp
@@ -11,7 +13,7 @@ namespace ClipChopper.WinUIApp
             InitializeComponent();
         }
 
-        internal void SetFileTypes(AdvancedSaveSettings settings, IReadOnlyList<string> extensions)
+        internal void SetFileTypes(AdvancedSaveSettings settings, IReadOnlyList<string> extensions, UserSettingsFile? userSettings)
         {
             FileTypes.Items.Add("Same as source");
             FileTypes.SelectedIndex = 0;
@@ -24,11 +26,26 @@ namespace ClipChopper.WinUIApp
                 }
             }
 
+            ShowSaveStatus(settings.HasUnsavedOutput);
             FileTypes.SelectionChanged += (_, _) =>
             {
                 var index = FileTypes.SelectedIndex;
-                settings.OutputExtension = index > 0 ? extensions[index - 1] : null;
+                var extension = index > 0 ? extensions[index - 1] : null;
+                if (index < 0 || extension == settings.OutputExtension)
+                {
+                    return;
+                }
+
+                settings.OutputExtension = extension;
+                settings.HasUnsavedOutput = userSettings?.TrySaveOutputExtension(extension) == false;
+                ShowSaveStatus(settings.HasUnsavedOutput);
             };
+        }
+
+        private void ShowSaveStatus(bool failed)
+        {
+            SaveError.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+            SaveHint.Visibility = failed ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 }

@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.Configuration
 {
-    internal sealed record FFmpegSettings(string UserFolder, string MachineFolder, Uri DownloadUrl, string TestedVersion)
+    public sealed record FFmpegSettings(string UserFolder, string MachineFolder, Uri DownloadUrl, string TestedVersion)
     {
         public const string FileName = "ffmpeg.json";
 
@@ -13,8 +13,9 @@ namespace ClipChopper.WinUIApp
         {
             try
             {
-                var json = File.ReadAllText(Path.Combine(directory, FileName));
-                var settings = JsonSerializer.Deserialize<FFmpegSettings>(json);
+                using var configuration = new ConfigurationManager();
+                configuration.AddJsonFile(Path.Combine(directory, FileName));
+                var settings = configuration.Get<FFmpegSettings>();
                 if (settings?.DownloadUrl is not { IsAbsoluteUri: true, Scheme: "https", UserInfo: "" } ||
                     !Version.TryParse(settings.TestedVersion, out _) ||
                     !IsSubfolder(settings.UserFolder) || !IsSubfolder(settings.MachineFolder))
@@ -24,7 +25,7 @@ namespace ClipChopper.WinUIApp
 
                 return settings;
             }
-            catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
                 return null;
             }

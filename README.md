@@ -79,3 +79,12 @@ The v2.0 installer includes FFmpeg. For v2.1, install it separately before you p
 To change the link, tested version or folders, edit [ffmpeg.json](ClipChopper/Applications/ClipChopper.WinUIApp/ffmpeg.json) next to the executable and restart or select **Retry**.
 Folders are relative to `%LOCALAPPDATA%` and `%ProgramFiles%`. An administrator launch skips the user folder.
 Changing the version label does not change the DLLs that the player supports.
+
+## Remember the output file type
+
+In **Advanced Save > Output**, choose the default file type. **Same as source** uses the type of the current clip.
+The Save dialog can override this choice for one clip. Video and Audio choices still have no effect on Save.
+
+On the first change, the app creates `%LOCALAPPDATA%\ClipChopper\settings.json`. It reads [OutputExtension](ClipChopper/Libraries/ClipChopper.Configuration/UserSettings.cs) at startup.
+If the value is missing or unsupported, the app uses **Same as source**. If the file is invalid, repair it before you save a new default.
+User settings cannot override [FFmpeg setup](ClipChopper/Applications/ClipChopper.WinUIApp/FFmpegInstallation.cs). The player tries the development build, then the user folder and then the machine folder.

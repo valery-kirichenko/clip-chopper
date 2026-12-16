@@ -1,4 +1,5 @@
 using ClipChopper.Domain;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.Automation;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.Interop;
@@ -49,6 +50,7 @@ namespace ClipChopper.WinUIApp
     {
         private static readonly string[] AllowedExtensions = [".mp4", ".mkv", ".webm", ".mov"];
         private readonly AdvancedSaveSettings _saveSettings = new();
+        private readonly UserSettingsFile? _userSettings;
         private Window? _advancedSaveWindow;
 
         private static bool IsAllowedExtension(string extension)
@@ -185,6 +187,16 @@ namespace ClipChopper.WinUIApp
         public MainWindow(LaunchOptions launchOptions)
         {
             _launchOptions = launchOptions;
+            var directory = GetSettingsDirectory(launchOptions.UiTest);
+            if (directory != null && Path.IsPathFullyQualified(directory))
+            {
+                _userSettings = new UserSettingsFile(directory);
+                var extension = _userSettings.Load().OutputExtension;
+                _saveSettings.OutputExtension = AllowedExtensions.FirstOrDefault(item =>
+                    string.Equals(item, extension, StringComparison.OrdinalIgnoreCase)
+                );
+            }
+
             Config config = new Config();
             Color color = ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
             config.Video.BackColor = (System.Windows.Media.Color)ColorConverter.ConvertFromString(color.ToHex());
@@ -747,11 +759,21 @@ namespace ClipChopper.WinUIApp
             e.DragUIOverride.Caption = "Open";
         }
 
+        private static string? GetSettingsDirectory(bool uiTest)
+        {
+            if (uiTest)
+            {
+                return FFmpegInstallation.IsElevated() ? null : Environment.GetEnvironmentVariable("CLIPCHOPPER_UITEST_SETTINGS_ROOT");
+            }
+
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipChopper");
+        }
+
         private void AdvancedSave_Click(object sender, RoutedEventArgs e)
         {
             if (_advancedSaveWindow == null)
             {
-                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks);
+                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks, _userSettings);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
                 var scale = RootGrid.XamlRoot.RasterizationScale;
                 _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32((int) (520 * scale), (int) (600 * scale)));

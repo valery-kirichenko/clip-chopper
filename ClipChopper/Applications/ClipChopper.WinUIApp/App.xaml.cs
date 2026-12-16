@@ -1,4 +1,5 @@
 ﻿using ClipChopper.WinUIApp.CommandLine;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.Interop;
 using FFMpegCore;
 using FlyleafLib;

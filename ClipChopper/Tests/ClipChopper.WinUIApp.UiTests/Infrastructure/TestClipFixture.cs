@@ -73,6 +73,21 @@ public sealed class TestClipFixture : IDisposable
         }
     }
 
+    internal ClipChopperApp OpenInAppWithSettings(string directory)
+    {
+        const string variable = "CLIPCHOPPER_UITEST_SETTINGS_ROOT";
+        var previous = Environment.GetEnvironmentVariable(variable);
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, directory);
+            return OpenInApp();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, previous);
+        }
+    }
+
     /// <summary>
     /// Copies the test clip to the same folder under another file name and returns the new path.
     /// </summary>
