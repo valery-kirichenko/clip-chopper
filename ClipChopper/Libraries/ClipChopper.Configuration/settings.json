@@ -1,0 +1,9 @@
+{
+  "FFmpeg": {
+    "UserFolder": "ClipChopper\\FFmpeg\\bin",
+    "MachineFolder": "FFmpeg\\bin",
+    "DownloadUrl": "https://github.com/GyanD/codexffmpeg/releases/latest",
+    "TestedVersion": "9.1"
+  },
+  "User": {}
+}

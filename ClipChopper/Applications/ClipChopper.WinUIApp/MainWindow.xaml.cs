@@ -28,7 +28,6 @@ using System.Drawing;
 using FFMpegCore;
 using Windows.ApplicationModel.DataTransfer;
 using System.IO;
-using Microsoft.Win32;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 using System.Threading.Tasks;
@@ -50,7 +49,7 @@ namespace ClipChopper.WinUIApp
     {
         private static readonly string[] AllowedExtensions = [".mp4", ".mkv", ".webm", ".mov"];
         private readonly AdvancedSaveSettings _saveSettings = new();
-        private readonly UserSettingsFile? _userSettings;
+        private readonly SettingsFile _settingsFile;
         private Window? _advancedSaveWindow;
 
         private static bool IsAllowedExtension(string extension)
@@ -77,10 +76,7 @@ namespace ClipChopper.WinUIApp
                 _selectedFolder = value;
                 if (_selectedFolder != null)
                 {
-                    using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\ClipChopper"))
-                    {
-                        key.SetValue("PreviousPath", _selectedFolder.FullName);
-                    }
+                    _settingsFile.TrySave(nameof(UserSettings.PreviousPath), _selectedFolder.FullName);
 
                     RefreshFolder();
                 }
@@ -101,11 +97,9 @@ namespace ClipChopper.WinUIApp
             get { return _sortAttribute; }
             set
             {
+                if (_sortAttribute == value) return;
                 _sortAttribute = value;
-                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\ClipChopper"))
-                {
-                    key.SetValue("SortAttribute", _sortAttribute);
-                }
+                _settingsFile.TrySave(nameof(UserSettings.SortAttribute), value.ToString());
 
                 RefreshFolder();
             }
@@ -151,11 +145,9 @@ namespace ClipChopper.WinUIApp
             get { return _sortKind; }
             set
             {
+                if (_sortKind == value) return;
                 _sortKind = value;
-                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\ClipChopper"))
-                {
-                    key.SetValue("SortKind", _sortKind);
-                }
+                _settingsFile.TrySave(nameof(UserSettings.SortKind), value.ToString());
 
                 RefreshFolder();
             }
@@ -184,17 +176,20 @@ namespace ClipChopper.WinUIApp
 
         private readonly LaunchOptions _launchOptions;
 
-        public MainWindow(LaunchOptions launchOptions)
+        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, UserSettings user)
         {
             _launchOptions = launchOptions;
-            var directory = GetSettingsDirectory(launchOptions.UiTest);
-            if (directory != null && Path.IsPathFullyQualified(directory))
+            _settingsFile = settingsFile;
+            _saveSettings.OutputExtension = AllowedExtensions.FirstOrDefault(item =>
+                string.Equals(item, user.OutputExtension, StringComparison.OrdinalIgnoreCase)
+            );
+            if (Enum.TryParse<SortAttributeEnum>(user.SortAttribute, out var attribute) && Enum.IsDefined(attribute))
             {
-                _userSettings = new UserSettingsFile(directory);
-                var extension = _userSettings.Load().OutputExtension;
-                _saveSettings.OutputExtension = AllowedExtensions.FirstOrDefault(item =>
-                    string.Equals(item, extension, StringComparison.OrdinalIgnoreCase)
-                );
+                _sortAttribute = attribute;
+            }
+            if (Enum.TryParse<SortKindEnum>(user.SortKind, out var kind) && Enum.IsDefined(kind))
+            {
+                _sortKind = kind;
             }
 
             Config config = new Config();
@@ -246,32 +241,10 @@ namespace ClipChopper.WinUIApp
             SeekFrameForwardButton.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
             SeekFrameForwardButton.KeyboardAccelerators.Add(ka2);
 
-            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\ClipChopper"))
+            if (user.PreviousPath != null && Path.IsPathFullyQualified(user.PreviousPath) && Directory.Exists(user.PreviousPath))
             {
-                if (key.GetValue("SortKind") is string sortKindValue)
-                {
-                    SortKindEnum sortKind;
-                    if (Enum.TryParse(sortKindValue, out sortKind) &&
-                        Enum.IsDefined(sortKind))
-                    {
-                        SortKind = sortKind;
-                    }
-                }
-
-                if (key.GetValue("SortAttribute") is string sortAttributeValue)
-                {
-                    SortAttributeEnum sortAttribute;
-                    if (Enum.TryParse(sortAttributeValue, out sortAttribute) &&
-                        Enum.IsDefined(sortAttribute))
-                    {
-                        SortAttribute = sortAttribute;
-                    }
-                }
-
-                if (key.GetValue("PreviousPath") is string previousPath && Directory.Exists(previousPath))
-                {
-                    SelectedFolder = new DirectoryInfo(previousPath);
-                }
+                _selectedFolder = new DirectoryInfo(user.PreviousPath);
+                RefreshFolder();
             }
         }
 
@@ -759,21 +732,12 @@ namespace ClipChopper.WinUIApp
             e.DragUIOverride.Caption = "Open";
         }
 
-        private static string? GetSettingsDirectory(bool uiTest)
-        {
-            if (uiTest)
-            {
-                return FFmpegInstallation.IsElevated() ? null : Environment.GetEnvironmentVariable("CLIPCHOPPER_UITEST_SETTINGS_ROOT");
-            }
-
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipChopper");
-        }
 
         private void AdvancedSave_Click(object sender, RoutedEventArgs e)
         {
             if (_advancedSaveWindow == null)
             {
-                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks, _userSettings);
+                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AllowedExtensions, AudioTracks, _settingsFile);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
                 var scale = RootGrid.XamlRoot.RasterizationScale;
                 _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32((int) (520 * scale), (int) (600 * scale)));

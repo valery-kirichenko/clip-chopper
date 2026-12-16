@@ -12,7 +12,7 @@ namespace ClipChopper.WinUIApp
             AdvancedSaveSettings settings,
             IReadOnlyList<string> extensions,
             IEnumerable audioTracks,
-            UserSettingsFile? userSettings
+            SettingsFile settingsFile
         )
         {
             InitializeComponent();
@@ -20,7 +20,7 @@ namespace ClipChopper.WinUIApp
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(WindowTitleBar);
             AudioPage.DataContext = audioTracks;
-            OutputPage.SetFileTypes(settings, extensions, userSettings);
+            OutputPage.SetFileTypes(settings, extensions, settingsFile);
         }
     }
 }

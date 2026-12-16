@@ -10,7 +10,6 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,7 +55,16 @@ namespace ClipChopper.WinUIApp
 
         private void StartPlayer()
         {
-            var installation = FFmpegInstallation.ForCurrentProcess(_launchOptions.UiTest);
+            var elevated = FFmpegInstallation.IsElevated();
+            var testRoot = _launchOptions.UiTest && !elevated
+                ? Environment.GetEnvironmentVariable(FFmpegInstallation.TestRootVariable)
+                : null;
+            var directory = _launchOptions.UiTest
+                ? testRoot ?? Environment.GetEnvironmentVariable("CLIPCHOPPER_UITEST_SETTINGS_ROOT")
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipChopper");
+            var settingsFile = new SettingsFile(_launchOptions.UiTest && elevated ? null : directory);
+            var (ffmpeg, user) = settingsFile.Load(elevated);
+            var installation = ffmpeg == null ? null : FFmpegInstallation.ForProcess(ffmpeg, elevated, testRoot);
             if (installation == null || installation.Find() is not { } folder)
             {
                 ShowSetup(installation?.Settings, installation?.InstallFolder, canRetry: true);
@@ -86,7 +94,7 @@ namespace ClipChopper.WinUIApp
             }
 
             GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
-            var window = new MainWindow(_launchOptions);
+            var window = new MainWindow(_launchOptions, settingsFile, user);
             var setup = m_window;
             Show(window);
             setup?.Close();

@@ -76,15 +76,26 @@ The v2.0 installer includes FFmpeg. For v2.1, install it separately before you p
 2. Extract the ZIP. Copy the contents of `bin` to the folder shown in the app.
 3. Select **Retry**. If the build is incompatible, try the tested version shown in the window. Leave PATH unchanged.
 
-To change the link, tested version or folders, edit [ffmpeg.json](ClipChopper/Applications/ClipChopper.WinUIApp/ffmpeg.json) next to the executable and restart or select **Retry**.
-Folders are relative to `%LOCALAPPDATA%` and `%ProgramFiles%`. An administrator launch skips the user folder.
-Changing the version label does not change the DLLs that the player supports.
+## Settings and upgrades
 
-## Remember the output file type
+Clip Chopper reads one file, `%LOCALAPPDATA%\ClipChopper\settings.json`. The app creates it on the first change.
+The [built-in defaults](ClipChopper/Libraries/ClipChopper.Configuration/settings.json) apply to missing values.
 
-In **Advanced Save > Output**, choose the default file type. **Same as source** uses the type of the current clip.
-The Save dialog can override this choice for one clip. Video and Audio choices still have no effect on Save.
+- `FFmpeg` overrides the download link, tested version and folders. Move any custom entries from the old `ffmpeg.json` into this section.
+  The [player](ClipChopper/Applications/ClipChopper.WinUIApp/FFmpegInstallation.cs) tries the development build, then the user folder under `%LOCALAPPDATA%` and the machine folder under `%ProgramFiles%`.
+  With administrator rights, the player ignores FFmpeg overrides and skips the user folder. The version label does not change DLL compatibility.
+- [User](ClipChopper/Libraries/ClipChopper.Configuration/UserSettings.cs) stores the last folder, sort order and default file type.
+  In **Advanced Save > Output**, choose **Same as source** to keep the type of the current clip. The Save dialog can override it for one clip.
+  Video and Audio choices still have no effect on Save.
 
-On the first change, the app creates `%LOCALAPPDATA%\ClipChopper\settings.json`. It reads [OutputExtension](ClipChopper/Libraries/ClipChopper.Configuration/UserSettings.cs) at startup.
-If the value is missing or unsupported, the app uses **Same as source**. If the file is invalid, repair it before you save a new default.
-User settings cannot override [FFmpeg setup](ClipChopper/Applications/ClipChopper.WinUIApp/FFmpegInstallation.cs). The player tries the development build, then the user folder and then the machine folder.
+After an edit, restart the app or select **Retry** in setup. If the file contains invalid JSON, repair it first.
+
+### Import settings from v1.5 or v2.0
+
+Close the app. From the repository root, run the [one-time import](ClipChopper/Scripts/Copy-RegistrySettings.ps1) with PowerShell 7.4 or later.
+
+```powershell
+pwsh -NoProfile -File .\ClipChopper\Scripts\Copy-RegistrySettings.ps1
+```
+
+The script copies missing folder and sort values. It keeps existing settings and leaves the registry unchanged.

@@ -8,7 +8,12 @@ $ErrorActionPreference = 'Stop'
 $installer = Join-Path $PSScriptRoot '..\..\Applications\ClipChopper.WinUIApp\Installer'
 $publish = Join-Path $installer 'publish'
 
-foreach ($name in 'ClipChopper.exe', 'ClipChopper.deps.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'libmediainfo.dll', 'Assets\icon.ico', 'ffmpeg.json', 'LICENSE') {
+foreach ($name in 'settings.json', 'ffmpeg.json', 'config.json') {
+    if (Test-Path -LiteralPath (Join-Path $publish $name)) {
+        throw "The installer must not ship $name."
+    }
+}
+foreach ($name in 'ClipChopper.exe', 'ClipChopper.deps.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'libmediainfo.dll', 'Assets\icon.ico', 'ClipChopper.Configuration.dll', 'LICENSE') {
     if (-not (Test-Path -LiteralPath (Join-Path $publish $name) -PathType Leaf)) {
         throw "Missing $name in the Windows x64 publish folder."
     }

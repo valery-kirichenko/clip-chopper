@@ -10,26 +10,14 @@ internal sealed class FFmpegTestFolder : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("ClipChopper-FFmpeg-");
 
-    public string ConfigPath => Path.Combine(_root.FullName, FFmpegSettings.FileName);
+    public string ConfigPath => Path.Combine(_root.FullName, SettingsFile.FileName);
 
-    public FFmpegSettings Settings => FFmpegSettings.Load(_root.FullName)
+    public SettingsFile FileSettings => new(_root.FullName);
+
+    public FFmpegSettings Settings => FileSettings.Load().FFmpeg
         ?? throw new InvalidOperationException("The test configuration is invalid.");
 
     public string Bin => Path.Combine(_root.FullName, Settings.UserFolder);
-
-    public FFmpegTestFolder()
-    {
-        try
-        {
-            var source = Path.Combine(Path.GetDirectoryName(TestPaths.AppExePath)!, FFmpegSettings.FileName);
-            File.Copy(source, ConfigPath);
-        }
-        catch
-        {
-            _root.Delete(recursive: true);
-            throw;
-        }
-    }
 
     public void Configure(string relativeFolder, string testedVersion, string downloadUrl = "https://example.org/releases/latest")
     {
@@ -40,7 +28,7 @@ internal sealed class FFmpegTestFolder : IDisposable
             DownloadUrl = downloadUrl,
             TestedVersion = testedVersion,
         };
-        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(settings));
+        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new { FFmpeg = settings }));
     }
 
     public void Install()

@@ -1,0 +1,58 @@
+#Requires -Version 7.4
+<#
+.SYNOPSIS
+Copies the last folder and sort order from the old Clip Chopper registry key.
+.EXAMPLE
+Close Clip Chopper. From the repository root, run:
+pwsh -NoProfile -File .\ClipChopper\Scripts\Copy-RegistrySettings.ps1
+The script keeps existing settings and leaves the registry unchanged.
+#>
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$key = 'HKCU:\Software\ClipChopper'
+try {
+    $old = Get-ItemProperty -LiteralPath $key
+} catch [System.Management.Automation.ItemNotFoundException] {
+    Write-Output "No settings found at $key."
+    return
+}
+
+$directory = Join-Path $env:LOCALAPPDATA 'ClipChopper'
+$path = Join-Path $directory 'settings.json'
+$options = [System.Text.Json.Nodes.JsonNodeOptions]@{ PropertyNameCaseInsensitive = $true }
+$documentOptions = [System.Text.Json.JsonDocumentOptions]@{ AllowTrailingCommas = $true; CommentHandling = 'Skip' }
+$root = [System.Text.Json.Nodes.JsonObject]::new($options)
+if (Test-Path -LiteralPath $path) {
+    $root = [System.Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText($path), $options, $documentOptions)
+    if ($root -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected a JSON object in $path." }
+} else {
+    $root['FFmpeg'] = [System.Text.Json.Nodes.JsonObject]::new($options)
+}
+if ($null -eq $root['User']) { $root['User'] = [System.Text.Json.Nodes.JsonObject]::new($options) }
+$user = $root['User']
+if ($user -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected an object for User in $path." }
+
+$copied = foreach ($name in 'PreviousPath', 'SortAttribute', 'SortKind') {
+    if ($old.$name -isnot [string] -or [string]::IsNullOrWhiteSpace($old.$name)) {
+        Write-Information "No text value for $name." -InformationAction Continue
+    } elseif ($user.ContainsKey($name) -or $root.ContainsKey("User:$name")) {
+        Write-Information "Kept User.$name." -InformationAction Continue
+    } else {
+        $user[$name] = [System.Text.Json.Nodes.JsonValue]::Create([string]$old.$name)
+        $name
+    }
+}
+if (!$copied) { return }
+
+$null = [IO.Directory]::CreateDirectory($directory)
+$temp = Join-Path $directory ([IO.Path]::GetRandomFileName())
+try {
+    $json = $root.ToJsonString([System.Text.Json.JsonSerializerOptions]@{ WriteIndented = $true })
+    [IO.File]::WriteAllText($temp, $json)
+    [IO.File]::Move($temp, $path, $true)
+} finally {
+    [IO.File]::Delete($temp)
+}
+Write-Output "Copied $($copied -join ', ') to $path."

@@ -42,6 +42,8 @@ public sealed class MainWindowPage
 
     public AutomationElement OpenFolderButton => FindByName("Open Folder", ControlType.Button);
 
+    public AutomationElement SortButton => FindByName("Sort", ControlType.Button);
+
     public AutomationElement TakeSnapshotButton => Find("TakeSnapshotButton");
 
     public AutomationElement SaveButton => Find("SaveButton");
@@ -111,6 +113,27 @@ public sealed class MainWindowPage
         MarkStart(startMs);
         SeekTo(endMs);
         MarkEnd(endMs);
+    }
+
+    public void WaitForFileOrder(params string[] expected)
+    {
+        var files = _automation.ConditionFactory.ByControlType(ControlType.ListItem);
+        string[] actual = [];
+        var ready = Retry.WhileFalse(
+            () =>
+            {
+                actual = DirectoryList.FindAllDescendants(files).Select(item => item.Name).ToArray();
+                return actual.SequenceEqual(expected);
+            },
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        );
+        if (!ready.Result)
+        {
+            throw new TimeoutException($"Expected {string.Join(", ", expected)}. The list showed {string.Join(", ", actual)}.", ready.LastException);
+        }
     }
 
     public MainWindowState ReadState()

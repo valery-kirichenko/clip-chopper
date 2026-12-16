@@ -104,8 +104,8 @@ public sealed class AdvancedSaveTests
     {
         const string invalid = "{";
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, invalid);
         using var app = _clip.OpenInAppWithSettings(settings.Path);
+        File.WriteAllText(settings.FilePath, invalid);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
         advanced.SelectOption("MKV");

@@ -21,7 +21,7 @@ namespace ClipChopper.WinUIApp
             if (settings == null || folder == null)
             {
                 Instructions.Visibility = Visibility.Collapsed;
-                Failure.Text = $"Cannot read the FFmpeg settings. Check {FFmpegSettings.FileName} next to ClipChopper.exe and select Retry.";
+                Failure.Text = $@"Cannot read the settings. Check %LOCALAPPDATA%\ClipChopper\{SettingsFile.FileName} and select Retry.";
                 Failure.Visibility = Visibility.Visible;
                 return;
             }

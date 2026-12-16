@@ -3,6 +3,7 @@ using System.Drawing;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Conditions;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 
@@ -108,20 +109,32 @@ public sealed class ClipChopperApp : IDisposable
         return new PickerDialog(handle, _automation.FromHandle(handle).AsWindow(), invoke);
     }
 
-    public AdvancedSavePage OpenAdvancedSave()
+    public void SelectSortOption(string name)
     {
-        Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
+        Page.SortButton.Patterns.Invoke.Pattern.Invoke();
+        var item = FindMenuItem(_automation.ConditionFactory.ByName(name));
+        item.Patterns.Toggle.Pattern.Toggle();
+    }
+
+    private AutomationElement FindMenuItem(ConditionBase condition)
+    {
         var item = Retry.WhileNull(
             () => DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
                 .Where(handle => DesktopWindows.ReadClassName(handle) == "Microsoft.UI.Content.PopupWindowSiteBridge")
-                .Select(handle => _automation.FromHandle(handle).FindFirstDescendant(factory => factory.ByAutomationId("AdvancedSaveMenuItem")))
+                .Select(handle => _automation.FromHandle(handle).FindFirstDescendant(condition))
                 .FirstOrDefault(element => element != null),
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,
             ignoreException: true
         );
-        var menuItem = item.Result ?? throw new TimeoutException("The Save menu did not open.", item.LastException);
+        return item.Result ?? throw new TimeoutException("The menu item did not appear.", item.LastException);
+    }
+
+    public AdvancedSavePage OpenAdvancedSave()
+    {
+        Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
+        var menuItem = FindMenuItem(_automation.ConditionFactory.ByAutomationId("AdvancedSaveMenuItem"));
         menuItem.Patterns.Invoke.Pattern.Invoke();
         var found = Retry.WhileNull(
             () => DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
