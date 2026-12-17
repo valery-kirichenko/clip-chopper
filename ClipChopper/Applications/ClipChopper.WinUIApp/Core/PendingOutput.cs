@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ClipChopper.Domain;
 
 namespace ClipChopper.WinUIApp
 {
@@ -10,15 +11,17 @@ namespace ClipChopper.WinUIApp
         private bool _published;
         private bool _disposed;
 
-        public PendingOutput(string trimPath, string extension)
+        public PendingOutput(string trimPath, VideoExtension extension)
         {
             _trimPath = trimPath;
             _replaceTrim = File.Exists(trimPath);
             var directory = Path.GetDirectoryName(trimPath) ?? throw new ArgumentException("Missing output folder.", nameof(trimPath));
-            TemporaryPath = Path.Combine(directory, Path.GetRandomFileName() + extension);
+            Extension = extension;
+            TemporaryPath = Path.Combine(directory, Path.GetRandomFileName() + extension.Suffix);
             using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
         }
 
+        public VideoExtension Extension { get; }
         public string TemporaryPath { get; }
 
         public void PublishPicked()
@@ -37,7 +40,13 @@ namespace ClipChopper.WinUIApp
 
         public void PublishShare()
         {
-            PublishUnique(index => Path.ChangeExtension(_trimPath, index == 0 ? ".share.mp4" : $".share_{index}.mp4"));
+            PublishUnique(index => SharePath(_trimPath, index));
+        }
+
+        public static string SharePath(string path, int index = 0)
+        {
+            var suffix = index == 0 ? ".share" : $".share_{index}";
+            return Path.ChangeExtension(path, suffix + VideoExtension.Mp4.Suffix);
         }
 
         private string PublishUnique(Func<int, string> pathFor)

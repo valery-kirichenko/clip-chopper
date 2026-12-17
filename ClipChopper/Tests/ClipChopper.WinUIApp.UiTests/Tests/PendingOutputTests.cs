@@ -1,3 +1,4 @@
+using ClipChopper.Domain;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -17,7 +18,7 @@ public sealed class PendingOutputTests
         const string previous = "Earlier export";
         File.WriteAllText(path, previous);
 
-        using (var output = new PendingOutput(path, ".mp4"))
+        using (var output = new PendingOutput(path, VideoExtension.Mp4))
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             File.WriteAllText(output.TemporaryPath, "New trim");
@@ -36,7 +37,7 @@ public sealed class PendingOutputTests
         var path = Path.Combine(folder.Path, "Trimmed part.1.mp4");
         var taken = Path.Combine(folder.Path, "Trimmed part.1 (1).mp4");
         Directory.CreateDirectory(path);
-        using var output = new PendingOutput(path, ".mp4");
+        using var output = new PendingOutput(path, VideoExtension.Mp4);
         File.WriteAllText(output.TemporaryPath, "New clip");
         File.WriteAllText(taken, "Concurrent clip");
 
@@ -56,7 +57,7 @@ public sealed class PendingOutputTests
         const string original = "completed trim";
         File.WriteAllText(path, original);
 
-        using (var output = new PendingOutput(path, ".mp4"))
+        using (var output = new PendingOutput(path, VideoExtension.Mp4))
         {
             File.WriteAllText(output.TemporaryPath, "partial copy");
         }
@@ -69,7 +70,7 @@ public sealed class PendingOutputTests
     public void RepeatedDisposalLeavesAReplacementAtTheFormerTemporaryPath()
     {
         using var folder = new TestSettingsFolder();
-        var output = new PendingOutput(Path.Combine(folder.Path, "clip.mp4"), ".mp4");
+        var output = new PendingOutput(Path.Combine(folder.Path, "clip.mp4"), VideoExtension.Mp4);
         output.Dispose();
         Assert.False(File.Exists(output.TemporaryPath));
 
@@ -84,7 +85,7 @@ public sealed class PendingOutputTests
     public void LockedTemporaryFileDoesNotHideTheEncodeFailure()
     {
         using var folder = new TestSettingsFolder();
-        var output = new PendingOutput(Path.Combine(folder.Path, "clip.mp4"), ".mp4");
+        var output = new PendingOutput(Path.Combine(folder.Path, "clip.mp4"), VideoExtension.Mp4);
         var failure = new InvalidOperationException("Encode failed.");
         using (File.Open(output.TemporaryPath, FileMode.Open, FileAccess.Read, FileShare.None))
         {
@@ -111,7 +112,7 @@ public sealed class PendingOutputTests
         var path = Path.Combine(folder.Path, "clip.mp4");
         const string original = "completed trim";
         File.WriteAllText(path, original);
-        using (var output = new PendingOutput(path, ".mp4"))
+        using (var output = new PendingOutput(path, VideoExtension.Mp4))
         {
             File.Delete(output.TemporaryPath);
         }
@@ -125,7 +126,7 @@ public sealed class PendingOutputTests
         using var folder = new TestSettingsFolder();
         var path = Path.Combine(folder.Path, "clip.mp4");
         const string other = "another save";
-        using (var output = new PendingOutput(path, ".mp4"))
+        using (var output = new PendingOutput(path, VideoExtension.Mp4))
         {
             File.WriteAllText(output.TemporaryPath, "trim");
             File.WriteAllText(path, other);

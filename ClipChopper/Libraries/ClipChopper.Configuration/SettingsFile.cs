@@ -49,7 +49,7 @@ namespace ClipChopper.Configuration
                 }
 
                 var media = elevated ? trusted : ReadFFmpegSettings(configuration);
-                var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettings>() ?? new UserSettings();
+                var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettingsInput>() ?? new UserSettingsInput();
                 var window = ReadValidated(() => configuration.GetSection(nameof(WindowSettings)).Get<WindowSettings>());
                 var presets = ReadPresets(configuration) ?? basePresets;
                 return new AppSettings(
@@ -119,16 +119,22 @@ namespace ClipChopper.Configuration
                 : null;
         }
 
-        public bool TrySave(string key, string? value)
+        public bool TrySavePreviousPath(string path) => TrySave(nameof(UserSettings.PreviousPath), path);
+
+        public bool TrySaveSortAttribute(SortAttributeEnum attribute) => TrySave(nameof(UserSettings.SortAttribute), attribute.ToString());
+
+        public bool TrySaveSortKind(SortKindEnum kind) => TrySave(nameof(UserSettings.SortKind), kind.ToString());
+
+        private bool TrySave(string key, string? value)
         {
             return TrySave(nameof(UserSettings), new JsonObject { [key] = value });
         }
 
-        public bool TrySaveOutput(string? extension, string? folder)
+        public bool TrySaveOutput(VideoExtension? extension, string? folder)
         {
             return TrySave(nameof(UserSettings), new JsonObject
             {
-                [nameof(UserSettings.OutputExtension)] = extension,
+                [nameof(UserSettings.OutputExtension)] = extension?.Suffix,
                 [nameof(UserSettings.OutputFolder)] = folder,
             });
         }

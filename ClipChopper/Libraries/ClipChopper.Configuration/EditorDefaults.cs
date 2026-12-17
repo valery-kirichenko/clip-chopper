@@ -1,11 +1,7 @@
-using System.Collections.Generic;
-
 namespace ClipChopper.Configuration
 {
     public static class EditorDefaults
     {
-        public static IReadOnlyList<string> FileTypes { get; } = [".mp4", ".mkv", ".webm", ".mov"];
-
         public const int WindowWidth = 1280;
         public const int WindowHeight = 720;
         public const int MinimumWindowWidth = 320;

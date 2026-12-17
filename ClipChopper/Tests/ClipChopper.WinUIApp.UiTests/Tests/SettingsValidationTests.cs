@@ -1,3 +1,4 @@
+using ClipChopper.Domain;
 using System.ComponentModel.DataAnnotations;
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -69,7 +70,7 @@ public sealed class SettingsValidationTests
         File.WriteAllText(folder.FilePath, json);
         var options = new SettingsFile(folder.Path).Load();
         Assert.NotNull(options.FFmpegSettings);
-        Assert.Equal(".mkv", options.UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mkv, options.UserSettings.OutputExtension);
         Assert.Null(options.UserSettings.OutputFolder);
         Assert.Null(options.UserSettings.PreviousPath);
         Assert.Equal(SortKindEnum.Descending, options.UserSettings.Order);
