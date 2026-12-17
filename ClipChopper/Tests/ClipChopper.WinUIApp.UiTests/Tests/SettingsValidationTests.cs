@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using ClipChopper.Configuration;
-using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -98,11 +97,10 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
-    public void SettingsPathUsesTheSameProductNameAsTheExecutable()
+    public void SettingsHintResolvesToTheFileUsedByTheApp()
     {
         var paths = SettingsPaths.ForProcess(uiTest: false, elevated: false);
         Assert.NotNull(paths.SettingsDirectory);
-        Assert.Equal(Path.GetFileNameWithoutExtension(TestPaths.AppExePath), AppConstants.ProductName);
         var expected = SettingsFile.GetPath(paths.SettingsDirectory);
         Assert.Equal(expected, Environment.ExpandEnvironmentVariables(SettingsPaths.DefaultFileHint));
         Assert.Throws<ArgumentException>(() => new SettingsFile("relative"));

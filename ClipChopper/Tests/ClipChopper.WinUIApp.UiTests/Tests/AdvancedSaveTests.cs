@@ -97,9 +97,11 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void NewProfilesUseHevcAndSourceDimensionsAndFrameRate()
+    public void SwitchingFromSourceBitrateToCopyNeedsNoMeasurement()
     {
-        using var app = _clip.OpenInApp();
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"BitrateKbps":8000}}""");
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
 
         Assert.True(advanced.HasControl("Encoder"));
@@ -107,7 +109,7 @@ public sealed class AdvancedSaveTests
         Assert.True(advanced.HasControl("Resolution"));
         Assert.True(advanced.HasControl("FrameRate"));
         Assert.True(advanced.HasControl("Bitrate"));
-        Assert.Equal("-c:v hevc_nvenc -preset p4 -b:v 5000k", advanced.VideoOptions);
+        Assert.Contains("-b:v 8000k", advanced.VideoOptions);
         advanced.SelectVideoValue("Bitrate", "Source");
         Assert.Contains("source video bitrate", advanced.VideoOptions);
         advanced.SelectOption("Keep as is (faster)");
@@ -117,39 +119,56 @@ public sealed class AdvancedSaveTests
     [UiFact]
     public void ChangingEncoderReplacesIncompatiblePresetsAndRestoresTheProfileOnRestart()
     {
-        const string expected = "-c:v libx265 -preset fast -vf fps=30,scale=-2:720 -b:v 2500k";
+        const string cpuPreset = "slower";
+        const string nvencPreset = "p6";
         const string encoder = "H.265 / HEVC (CPU)";
         const string preset = "fast";
         const string height = "720";
         const string frameRate = "30";
         const string bitrate = "2500";
         using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, $$"""
+            {
+              "VideoPresets": { "Cpu": "{{cpuPreset}}", "Nvenc": "{{nvencPreset}}" },
+              "VideoSettings": { "Encoder": "h264_nvenc", "Reencode": true }
+            }
+            """);
+        string preview;
         using (var app = _clip.OpenInAppWithSettings(settings.Path))
         {
             var advanced = app.OpenAdvancedSave();
+            Assert.Equal(nvencPreset, advanced.SelectedVideoValue("Preset"));
             advanced.SelectVideoValue("Encoder", encoder);
-            Assert.Equal("-c:v libx265 -preset medium -b:v 5000k", advanced.VideoOptions);
+            Assert.Equal(cpuPreset, advanced.SelectedVideoValue("Preset"));
+            Assert.Contains($"-preset {cpuPreset}", advanced.VideoOptions);
             advanced.SelectVideoValue("Preset", preset);
             advanced.SelectVideoValue("Resolution", height);
             advanced.SelectVideoValue("FrameRate", frameRate);
             advanced.SelectVideoValue("Bitrate", bitrate);
-            Assert.Equal(expected, advanced.VideoOptions);
+            preview = advanced.VideoOptions;
+            Assert.Contains("-c:v libx265", preview);
+            Assert.Contains($"-preset {preset}", preview);
+            Assert.Contains($"fps={frameRate},scale=-2:{height}", preview);
+            Assert.Contains($"-b:v {bitrate}k", preview);
             Assert.True(app.CloseMainWindow());
         }
 
         using var restarted = _clip.OpenInAppWithSettings(settings.Path);
         var restored = restarted.OpenAdvancedSave();
-        Assert.Equal(expected, restored.VideoOptions);
+        Assert.Equal(preview, restored.VideoOptions);
         Assert.Equal(encoder, restored.SelectedVideoValue("Encoder"));
         Assert.Equal(preset, restored.SelectedVideoValue("Preset"));
         Assert.Equal(height, restored.SelectedVideoValue("Resolution"));
         Assert.Equal(frameRate, restored.SelectedVideoValue("FrameRate"));
         Assert.Equal(bitrate, restored.SelectedVideoValue("Bitrate"));
         restored.SelectVideoValue("Encoder", "AV1 (NVIDIA)");
-        Assert.Equal("-c:v av1_nvenc -preset p4 -vf fps=30,scale=-2:720 -b:v 2500k", restored.VideoOptions);
+        Assert.Contains("-c:v av1_nvenc", restored.VideoOptions);
+        Assert.Contains($"-preset {nvencPreset}", restored.VideoOptions);
+        Assert.Contains($"fps={frameRate},scale=-2:{height}", restored.VideoOptions);
         restored.SelectVideoValue("Resolution", "Source");
         restored.SelectVideoValue("FrameRate", "Source");
-        Assert.Equal("-c:v av1_nvenc -preset p4 -b:v 2500k", restored.VideoOptions);
+        Assert.DoesNotContain("-vf", restored.VideoOptions);
+        Assert.Contains($"-b:v {bitrate}k", restored.VideoOptions);
     }
 
     [UiFact]

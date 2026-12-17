@@ -6,6 +6,7 @@ namespace ClipChopper.Configuration
         FFmpegSettings? FFmpegSettings,
         UserSettings UserSettings,
         WindowSettings? WindowSettings,
-        VideoSettings VideoSettings
+        VideoSettings VideoSettings,
+        VideoPresets VideoPresets
     );
 }

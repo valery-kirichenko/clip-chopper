@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClipChopper.Domain;
@@ -36,6 +37,8 @@ namespace ClipChopper.Configuration
 
             // An administrator must use trusted paths even after the user file loads.
             var trusted = elevated ? ReadFFmpegSettings(configuration) : null;
+            var basePresets = ReadPresets(configuration) ?? throw new InvalidOperationException("Invalid embedded video presets.");
+            var baseVideo = ReadVideo(configuration, basePresets) ?? throw new InvalidOperationException("Invalid embedded video profile.");
             try
             {
                 if (_directory != null)
@@ -46,18 +49,37 @@ namespace ClipChopper.Configuration
                 var media = elevated ? trusted : ReadFFmpegSettings(configuration);
                 var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettings>() ?? new UserSettings();
                 var window = ReadValidated(() => configuration.GetSection(nameof(WindowSettings)).Get<WindowSettings>());
-                var video = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettings>());
+                var presets = ReadPresets(configuration) ?? basePresets;
                 return new AppSettings(
                     media,
                     new UserSettingsValidator().ApplyDefaults(user),
                     window,
-                    video?.IsValid() == true ? video : new VideoSettings()
+                    ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
+                    presets
                 );
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new UserSettings(), null, new VideoSettings());
+                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets);
             }
+        }
+
+        private static VideoPresets? ReadPresets(IConfiguration configuration)
+        {
+            var presets = ReadValidated(() => configuration.GetSection(nameof(VideoPresets)).Get<VideoPresets>());
+            return presets?.IsValid() == true ? presets : null;
+        }
+
+        private static VideoSettings? ReadVideo(IConfiguration configuration, VideoPresets presets)
+        {
+            var video = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettings>());
+            if (video == null || !VideoSettings.Encoders.Contains(video.Encoder))
+            {
+                return null;
+            }
+
+            video.Preset ??= presets.For(video.Encoder);
+            return video.IsValid() ? video : null;
         }
 
         private static FFmpegSettings? ReadFFmpegSettings(IConfiguration configuration)

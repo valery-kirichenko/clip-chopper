@@ -47,7 +47,7 @@ namespace ClipChopper.WinUIApp
                 var encoder = VideoSettings.Encoders[Encoder.SelectedIndex];
                 var preset = VideoSettings.PresetsFor(encoder).Contains(settings.Video.Preset)
                     ? settings.Video.Preset
-                    : VideoSettings.DefaultPresetFor(encoder);
+                    : settings.Presets.For(encoder);
                 Save(settings.Video with { Encoder = encoder, Preset = preset });
                 SetPresets(settings.Video);
             };
