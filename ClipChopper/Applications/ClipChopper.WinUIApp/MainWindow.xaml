@@ -19,7 +19,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="DefaultTitleBar" Subtitle="Preview" Grid.Row="0" IsPaneToggleButtonVisible="True" PaneToggleRequested="DefaultTitleBar_PaneToggleRequested">
+        <TitleBar x:Name="DefaultTitleBar" Grid.Row="0" IsPaneToggleButtonVisible="True" PaneToggleRequested="DefaultTitleBar_PaneToggleRequested">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="/Assets/icon.ico"/>
             </TitleBar.IconSource>
@@ -27,6 +27,9 @@
 
         <Grid x:Name="RootGrid" Grid.Row="1">
             <Grid.Resources>
+                <x:String x:Key="ClipStartLabel">Set clip start</x:String>
+                <x:String x:Key="ClipEndLabel">Set clip end</x:String>
+                <x:String x:Key="CropLabel">Crop video</x:String>
                 <flyleaf:TicksToTimeConverter x:Key="TicksToTime"/>
                 <flyleaf:TicksToMilliSecondsConverter x:Key="TicksToMilliSeconds"/>
                 <local:IntToBooleanConverter x:Key="IntToBooleanConverter"/>
@@ -214,14 +217,20 @@
                                 </Button.KeyboardAccelerators>
                                 <FontIcon Glyph="&#xE847;" />
                             </Button>
-                            <Button x:Name="StartFragmentButton" Click="StartFragmentButton_Click" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}" Margin="4,0,0,0">
+                            <Button x:Name="StartFragmentButton"
+                                    ToolTipService.ToolTip="{StaticResource ClipStartLabel}" AutomationProperties.Name="{StaticResource ClipStartLabel}"
+                                    Click="StartFragmentButton_Click" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}" Margin="4,0,0,0">
                                 <FontIcon Glyph="&#xE819;" />
                             </Button>
-                            <Button x:Name="EndFragmentButton" Click="EndFragmentButton_Click" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}">
+                            <Button x:Name="EndFragmentButton"
+                                    ToolTipService.ToolTip="{StaticResource ClipEndLabel}" AutomationProperties.Name="{StaticResource ClipEndLabel}"
+                                    Click="EndFragmentButton_Click" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}">
                                 <FontIcon Glyph="&#xE81A;" />
                             </Button>
 
-                            <ToggleButton x:Name="CropButton" Click="CropButton_Click" Margin="4,0,0,0" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}">
+                            <ToggleButton x:Name="CropButton"
+                                    ToolTipService.ToolTip="{StaticResource CropLabel}" AutomationProperties.Name="{StaticResource CropLabel}"
+                                    Click="CropButton_Click" Margin="4,0,0,0" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}">
                                 <FontIcon Glyph="&#xE7A8;" />
                             </ToggleButton>
                             <Button x:Name="TakeSnapshotButton" Click="TakeSnapshotButton_Click" ToolTipService.ToolTip="Save Current Frame (Ctrl+Alt+S)" IsTabStop="False" IsEnabled="{Binding Player.CanPlay, Mode=OneWay}" Margin="4,0,0,0">
