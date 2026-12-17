@@ -14,10 +14,11 @@ namespace ClipChopper.WinUIApp
             InitializeComponent();
         }
 
-        internal void SetTracks(AdvancedSaveSettings settings, ObservableCollection<AudioTrack> tracks, SettingsFile file)
+        internal void SetTracks(AdvancedSavePreferences preferences, ObservableCollection<AudioTrack> tracks)
         {
+            var audio = preferences.Settings.Audio;
             Tracks.ItemsSource = tracks;
-            foreach (var track in tracks.Where(track => settings.Audio.StreamIndices.Contains(track.StreamIndex)))
+            foreach (var track in tracks.Where(track => audio.StreamIndices.Contains(track.StreamIndex)))
             {
                 Tracks.SelectedItems.Add(track);
             }
@@ -26,15 +27,15 @@ namespace ClipChopper.WinUIApp
             Tracks.SelectionChanged += (_, _) =>
             {
                 var indices = Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
-                settings.Audio = settings.Audio with { StreamIndices = indices };
+                preferences.SelectTracks(indices);
                 UpdateSelectAll();
             };
 
-            CopyTracks.IsChecked = settings.Audio.Mode == AudioMode.Copy;
-            MixTracks.IsChecked = settings.Audio.Mode == AudioMode.Mix;
-            ChooseTracks.IsChecked = settings.Audio.Mode == AudioMode.Selected;
+            CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
+            MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
+            ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
             AudioError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
-            AudioError.Visibility = settings.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
+            AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
 
             CopyTracks.Checked += (_, _) => Save(AudioMode.Copy);
             MixTracks.Checked += (_, _) => Save(AudioMode.Mix);
@@ -42,9 +43,8 @@ namespace ClipChopper.WinUIApp
 
             void Save(AudioMode mode)
             {
-                settings.Audio = settings.Audio with { Mode = mode };
-                settings.HasUnsavedAudio = !file.TrySaveAudio(mode);
-                AudioError.Visibility = settings.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
+                preferences.SetAudioMode(mode);
+                AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 

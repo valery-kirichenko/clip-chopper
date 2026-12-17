@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using ClipChopper.Editing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -17,9 +18,9 @@ namespace ClipChopper.WinUIApp
             VideoError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This profile applies only until you exit.";
         }
 
-        internal void SetProfile(AdvancedSaveSettings settings, SettingsFile file)
+        internal void SetProfile(AdvancedSavePreferences preferences)
         {
-            var profile = settings.Video;
+            var profile = preferences.Settings.Video;
             Encode.IsChecked = profile.Reencode;
             CopyVideo.IsChecked = !profile.Reencode;
             foreach (var encoder in VideoSettings.Encoders)
@@ -34,10 +35,10 @@ namespace ClipChopper.WinUIApp
             SetValues(Resolution, VideoSettings.Heights, profile.Height);
             SetValues(FrameRate, VideoSettings.FrameRates, profile.FrameRate);
             SetValues(Bitrate, VideoSettings.BitratesKbps, profile.BitrateKbps);
-            ShowProfile(settings);
+            ShowProfile(preferences);
 
-            Encode.Checked += (_, _) => Save(settings.Video with { Reencode = true });
-            CopyVideo.Checked += (_, _) => Save(settings.Video with { Reencode = false });
+            Encode.Checked += (_, _) => Save(preferences.Settings.Video with { Reencode = true });
+            CopyVideo.Checked += (_, _) => Save(preferences.Settings.Video with { Reencode = false });
             Encoder.SelectionChanged += (_, _) =>
             {
                 if (Encoder.SelectedIndex < 0)
@@ -45,34 +46,25 @@ namespace ClipChopper.WinUIApp
                     return;
                 }
 
-                var encoder = VideoSettings.Encoders[Encoder.SelectedIndex];
-                var preset = VideoSettings.PresetsFor(encoder).Contains(settings.Video.Preset)
-                    ? settings.Video.Preset
-                    : settings.Presets.For(encoder);
-                Save(settings.Video with { Encoder = encoder, Preset = preset });
-                SetPresets(settings.Video);
+                preferences.SetEncoder(VideoSettings.Encoders[Encoder.SelectedIndex]);
+                ShowProfile(preferences);
+                SetPresets(preferences.Settings.Video);
             };
             Preset.SelectionChanged += (_, _) =>
             {
                 if (Preset.SelectedItem is string preset)
                 {
-                    Save(settings.Video with { Preset = preset });
+                    Save(preferences.Settings.Video with { Preset = preset });
                 }
             };
-            Resolution.SelectionChanged += (_, _) => Save(settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
-            FrameRate.SelectionChanged += (_, _) => Save(settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
-            Bitrate.SelectionChanged += (_, _) => Save(settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
+            Resolution.SelectionChanged += (_, _) => Save(preferences.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
+            FrameRate.SelectionChanged += (_, _) => Save(preferences.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
+            Bitrate.SelectionChanged += (_, _) => Save(preferences.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
 
             void Save(VideoSettings video)
             {
-                if (video == settings.Video)
-                {
-                    return;
-                }
-
-                settings.Video = video;
-                settings.HasUnsavedVideo = !file.TrySaveVideo(video);
-                ShowProfile(settings);
+                preferences.SetVideo(video);
+                ShowProfile(preferences);
             }
         }
 
@@ -137,12 +129,13 @@ namespace ClipChopper.WinUIApp
             return box.SelectedIndex > 0 ? values[box.SelectedIndex - 1] : null;
         }
 
-        private void ShowProfile(AdvancedSaveSettings settings)
+        private void ShowProfile(AdvancedSavePreferences preferences)
         {
-            VideoError.Visibility = settings.HasUnsavedVideo ? Visibility.Visible : Visibility.Collapsed;
-            VideoOptions.Text = settings.Video is { Reencode: true, BitrateKbps: null }
+            var video = preferences.Settings.Video;
+            VideoError.Visibility = preferences.HasUnsavedVideo ? Visibility.Visible : Visibility.Collapsed;
+            VideoOptions.Text = video.NeedsSourceBitrate()
                 ? "FFmpeg needs the source video bitrate to build these options."
-                : VideoArguments.Build(settings.Video);
+                : VideoArguments.Build(video);
         }
     }
 }

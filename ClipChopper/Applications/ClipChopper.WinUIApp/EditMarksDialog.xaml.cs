@@ -1,4 +1,5 @@
 using System;
+using ClipChopper.Domain;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 

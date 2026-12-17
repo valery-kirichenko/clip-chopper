@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.Editing
 {
     internal class CropArgument : IVideoFilterArgument
     {

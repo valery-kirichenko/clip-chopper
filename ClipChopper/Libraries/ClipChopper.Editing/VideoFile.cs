@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ClipChopper.Configuration;
+using ClipChopper.Domain;
+
+namespace ClipChopper.Editing
+{
+    public sealed class VideoFile
+    {
+        private VideoFile(FileInfo file, VideoExtension extension)
+        {
+            File = file;
+            Extension = extension;
+        }
+
+        public FileInfo File { get; }
+        public VideoExtension Extension { get; }
+        public string Name => File.Name;
+
+        public static IEnumerable<VideoFile> InFolder(DirectoryInfo folder, SortAttributeEnum sort, SortKindEnum order)
+        {
+            var files = folder.EnumerateFiles().Select(FromFile).OfType<VideoFile>();
+            var descending = order == SortKindEnum.Descending;
+            return sort switch
+            {
+                SortAttributeEnum.Name => descending
+                    ? files.OrderByDescending(video => video.Name, StringComparer.Ordinal)
+                    : files.OrderBy(video => video.Name, StringComparer.Ordinal),
+                SortAttributeEnum.Date => descending
+                    ? files.OrderByDescending(video => video.File.LastWriteTime)
+                    : files.OrderBy(video => video.File.LastWriteTime),
+                SortAttributeEnum.Size => descending
+                    ? files.OrderByDescending(video => video.File.Length)
+                    : files.OrderBy(video => video.File.Length),
+                _ => throw new ArgumentOutOfRangeException(nameof(sort)),
+            };
+        }
+
+        public static VideoFile? FromFile(FileInfo file)
+        {
+            return VideoExtension.FromSuffix(file.Extension) is { } extension
+                ? new VideoFile(file, extension)
+                : null;
+        }
+    }
+}

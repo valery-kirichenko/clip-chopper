@@ -1,21 +1,25 @@
 namespace ClipChopper.Domain
 {
-    public sealed class AdvancedSaveSettings
+    public sealed record AdvancedSaveSettings
     {
-        public required VideoSettings Video { get; set; }
+        public required VideoSettings Video { get; init; }
         public required VideoPresets Presets { get; init; }
-        public bool HasUnsavedVideo { get; set; }
-        public required AudioSelection Audio { get; set; }
-        public bool HasUnsavedAudio { get; set; }
-        public required ShareSettings Share { get; set; }
-        public bool HasUnsavedShare { get; set; }
+        public required AudioSelection Audio { get; init; }
+        public required ShareSettings Share { get; init; }
 
         /// <summary>
         /// The file type for Save and the initial type for Save as. Null keeps the source type.
         /// </summary>
-        public VideoExtension? OutputExtension { get; set; }
-        public string? OutputFolder { get; set; }
+        public VideoExtension? OutputExtension { get; init; }
+        public string? OutputFolder { get; init; }
 
-        public bool HasUnsavedOutput { get; set; }
+        public SaveMode Mode(bool crop) => Share switch
+        {
+            _ when crop => SaveMode.Crop,
+            _ when !Video.Reencode => SaveMode.Trim,
+            { SeparateFile: false } => SaveMode.ShareOnly,
+            { UseTrimmedFile: true } => SaveMode.ShareFromTrim,
+            _ => SaveMode.TrimAndShare,
+        };
     }
 }

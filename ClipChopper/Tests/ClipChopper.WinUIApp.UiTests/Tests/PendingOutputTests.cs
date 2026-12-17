@@ -1,4 +1,5 @@
 using ClipChopper.Domain;
+using ClipChopper.Editing;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
