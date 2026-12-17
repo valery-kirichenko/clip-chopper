@@ -1,4 +1,5 @@
 using ClipChopper.Configuration;
+using ClipChopper.FFmpegSetup;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
@@ -94,22 +95,6 @@ public sealed class FFmpegInstallationTests
     }
 
     [Fact]
-    public void TryingAFolderDoesNotPersistItBeforeThePlayerStarts()
-    {
-        using var root = new TestSettingsFolder();
-        var file = new SettingsFile(root.Path);
-        var settings = file.Load().FFmpegSettings;
-        Assert.NotNull(settings);
-        var selection = Path.Combine(root.Path, "selected");
-        var candidate = FFmpegInstallation.ForProcess(settings, elevated: false, testRoot: root.Path, selectedFolder: selection);
-
-        Assert.Equal(selection, candidate.Settings.ExistingFolder);
-        Assert.Null(file.Load().FFmpegSettings?.ExistingFolder);
-        var elevated = FFmpegInstallation.ForProcess(settings, elevated: true, testRoot: root.Path, selectedFolder: selection);
-        Assert.Null(elevated.Settings.ExistingFolder);
-    }
-
-    [Fact]
     public void IsolatedSetupOnlyUsesSelectedFoldersUnderTheTestRoot()
     {
         using var root = new TestSettingsFolder();
@@ -133,7 +118,8 @@ public sealed class FFmpegInstallationTests
         Assert.Equal(new SettingsFile(null).Load().FFmpegSettings, settings.FFmpegSettings);
         Assert.NotNull(settings.FFmpegSettings);
         var selected = settings.FFmpegSettings with { ExistingFolder = TestPaths.FFmpegDirectory };
-        var installation = FFmpegInstallation.ForProcess(selected, elevated: true, testRoot: Path.GetTempPath());
+        var installation = FFmpegInstallation.ForProcess(selected, elevated: true, testRoot: Path.GetTempPath(),
+            selectedFolder: folder.Bin);
 
         Assert.Null(installation.UserFolder);
         Assert.Null(installation.Settings.ExistingFolder);

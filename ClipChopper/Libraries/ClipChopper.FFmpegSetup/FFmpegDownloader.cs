@@ -6,10 +6,11 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using ClipChopper.Configuration;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.FFmpegSetup
 {
-    internal sealed class FFmpegDownloader : IDisposable
+    public sealed class FFmpegDownloader : IDisposable
     {
         private const int MaxExtractedBytes = 512 * 1024 * 1024;
         private const int BufferSize = 64 * 1024;
@@ -22,6 +23,13 @@ namespace ClipChopper.WinUIApp
         public FFmpegDownloader(HttpClient httpClient)
         {
             _client = httpClient;
+        }
+
+        public static HttpClient CreateClient()
+        {
+            var client = new HttpClient { Timeout = AppConstants.FFmpegDownloadIdleTimeout };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(AppConstants.ProductName);
+            return client;
         }
 
         public bool IsCancellationRequested => _cancel.IsCancellationRequested;

@@ -1,4 +1,5 @@
 using ClipChopper.Configuration;
+using ClipChopper.FFmpegSetup;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FlaUI.Core.Definitions;

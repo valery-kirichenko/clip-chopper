@@ -1,24 +1,12 @@
 ﻿using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.Configuration;
+using ClipChopper.FFmpegSetup;
 using ClipChopper.WinUIApp.Interop;
 using FFMpegCore;
 using FlyleafLib;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using Windows.ApplicationModel;
-using Windows.ApplicationModel.Activation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
@@ -37,7 +25,7 @@ namespace ClipChopper.WinUIApp
         public App()
         {
             _launchOptions = LaunchOptionsParser.Parse(Environment.GetCommandLineArgs()[1..]);
-            _elevated = FFmpegInstallation.IsElevated();
+            _elevated = FFmpegStartup.IsElevated();
             _paths = SettingsPaths.ForProcess(_launchOptions.UiTest, _elevated);
             if (_paths.SettingsDirectory is { } directory)
             {
@@ -72,48 +60,23 @@ namespace ClipChopper.WinUIApp
 
         private void StartPlayer(string? selectedFolder = null)
         {
-            var settingsFile = new SettingsFile(_paths.SettingsDirectory);
-            var settings = settingsFile.Load(_elevated);
-            var installation = settings.FFmpegSettings is { } ffmpeg
-                ? FFmpegInstallation.ForProcess(ffmpeg, _elevated, _paths.FFmpegTestRoot, selectedFolder)
-                : null;
-            if (installation == null || installation.Find() is not { } folder)
+            var setup = m_window as FFmpegSetupWindow;
+            var result = FFmpegStartup.Start(_paths, _elevated, StartEngine, retry: setup != null, selectedFolder: selectedFolder);
+            if (result is FFmpegStartup.Setup request)
             {
-                ShowSetup(installation);
-                return;
-            }
-
-            try
-            {
-                Engine.Start(new EngineConfig
+                var dialog = setup ?? new FFmpegSetupWindow(StartPlayer);
+                dialog.UpdateInstructions(request);
+                if (setup == null)
                 {
-#if DEBUG
-                    LogOutput = @"C:\Flyleaf\log.txt",
-                    LogLevel = LogLevel.Debug,
-                    FFmpegLogLevel = Flyleaf.FFmpeg.LogLevel.Debug,
-#endif
-                    UIRefresh = true,
-                    UIRefreshInterval = AppConstants.UIRefreshInterval,
-                    FFmpegPath = folder,
-                    FFmpegLoadProfile = Flyleaf.FFmpeg.LoadProfile.Filters,
-                });
-            }
-            catch (Exception)
-            {
-                // Flyleaf wraps native load failures in Exception and cannot start twice.
-                ShowSetup(installation, folder);
+                    Show(dialog);
+                }
+
                 return;
             }
 
-            // A build can pass the file checks but fail to load a native dependency.
-            if (selectedFolder != null && selectedFolder == folder && !_elevated)
-            {
-                settingsFile.TrySaveFFmpegFolder(folder);
-            }
-
-            GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
-            var window = new MainWindow(_launchOptions, settingsFile, settings, folder);
-            var setup = m_window;
+            var ready = (FFmpegStartup.Ready)result;
+            GlobalFFOptions.Configure(new FFOptions { BinaryFolder = ready.Folder });
+            var window = new MainWindow(_launchOptions, ready.File, ready.Settings, ready.Folder);
             Show(window);
             setup?.Close();
 
@@ -123,17 +86,20 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        private void ShowSetup(FFmpegInstallation? installation, string? failedFolder = null)
+        private static void StartEngine(string folder)
         {
-            if (m_window is FFmpegSetupWindow setup)
+            Engine.Start(new EngineConfig
             {
-                setup.UpdateInstructions(installation, failedFolder, retryAttempt: true);
-                return;
-            }
-
-            setup = new FFmpegSetupWindow(StartPlayer);
-            setup.UpdateInstructions(installation, failedFolder, retryAttempt: false);
-            Show(setup);
+#if DEBUG
+                LogOutput = @"C:\Flyleaf\log.txt",
+                LogLevel = LogLevel.Debug,
+                FFmpegLogLevel = Flyleaf.FFmpeg.LogLevel.Debug,
+#endif
+                UIRefresh = true,
+                UIRefreshInterval = AppConstants.UIRefreshInterval,
+                FFmpegPath = folder,
+                FFmpegLoadProfile = Flyleaf.FFmpeg.LoadProfile.Filters,
+            });
         }
 
         private void Show(Window window)

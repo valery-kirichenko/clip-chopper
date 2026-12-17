@@ -7,9 +7,9 @@ using System.Reflection.PortableExecutable;
 using ClipChopper.Configuration;
 using Raw = Flyleaf.FFmpeg.Raw;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.FFmpegSetup
 {
-    internal static class FFmpegBinaries
+    public static class FFmpegBinaries
     {
         // The player bindings determine the native ABI, independently of the tested release.
         private static readonly string FormatLibrary = $"avformat-{Raw.LIBAVFORMAT_VERSION_MAJOR}.dll";
@@ -25,7 +25,7 @@ namespace ClipChopper.WinUIApp
             $"swscale-{Raw.LIBSWSCALE_VERSION_MAJOR}.dll",
         ];
 
-        public static IReadOnlyList<string> RequiredFiles { get; } =
+        internal static IReadOnlyList<string> RequiredFiles { get; } =
             Array.AsReadOnly<string>([AppConstants.FFmpegExecutable, AppConstants.FFprobeExecutable, .. Libraries]);
 
         public static bool IsCompatible(string folder)
