@@ -4,6 +4,7 @@
 
 | Section | Keys and behavior |
 | --- | --- |
+| [NamingSettings](../ClipChopper.Domain/NamingSettings.cs) | `TrimTemplate` and `ShareTemplate` omit the extension. `Suffix` accepts `Parentheses` or `Underscore`. See [file names and preview](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#file-names-and-preview-from-version-22). |
 | [FFmpegSettings](FFmpegSettings.cs) | `ExistingFolder` stores the absolute path you choose. `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` opens the manual download page. |
 | [UserSettings](UserSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. `OutputExtension` sets the default file type. `OutputFolder` sets an absolute folder for Save. A null value uses the source type or folder. |
 | [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |

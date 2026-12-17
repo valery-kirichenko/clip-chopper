@@ -25,7 +25,8 @@ public sealed class QuickSaveTests
         var existing = clip.CopyClipAs($"Trimmed {clip.FileName}");
         var source = File.ReadAllBytes(clip.ClipPath);
         var trim = Path.ChangeExtension(existing, null) + " (1).mp4";
-        var copy = Path.ChangeExtension(trim, ".share.mp4");
+        var created = File.GetCreationTime(clip.ClipPath);
+        var copy = Path.Combine(Path.GetDirectoryName(trim)!, $"Converted_{created:HHmm_dd_MM_yyyy}.mp4");
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.Page.MarkRange(StartMs, EndMs);
 
@@ -125,11 +126,12 @@ public sealed class QuickSaveTests
             {
               "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "ultrafast", "Height": 480 },
               "UserSettings": { "OutputExtension": ".webm" },
+              "NamingSettings": { "ShareTemplate": "<FILENAME>.share", "Suffix": "Underscore" },
               "ShareSettings": { "SeparateFile": false, "UseTrimmedFile": true }
             }
             """);
         var earlier = clip.CopyClipAs(Path.ChangeExtension(clip.FileName, ".share.mp4"));
-        var next = Path.ChangeExtension(earlier, null) + " (1).mp4";
+        var next = Path.ChangeExtension(earlier, null) + "_1.mp4";
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.Page.MarkRange(StartMs, EndMs);
 
@@ -144,6 +146,45 @@ public sealed class QuickSaveTests
         Assert.Equal(480, video.GetProperty("height").GetInt32());
         AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
         AssertAudioTones(next, includeFirstTrack: true);
+    }
+
+    [UiFact]
+    public void PreviewShowsTheNamesThatSaveUsesAfterRestartWithoutWritingFiles()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}""");
+        var existing = clip.CopyClipAs("game.mp4");
+        var directory = Path.GetDirectoryName(clip.ClipPath)!;
+        using (var app = clip.OpenInAppWithSettings(settings.Path))
+        {
+            var output = app.OpenAdvancedSave();
+            output.SelectTab("Output");
+            output.SelectVideoValue("DuplicateSuffixBox", "name_1");
+            output.SetTemplate("TrimTemplate", "<unknown>");
+            Assert.Contains("Trim", output.WaitForText("NamingError"));
+            output.SetTemplate("TrimTemplate", "game");
+            output.SetTemplate("ShareTemplate", "game");
+            output.Close();
+        }
+
+        using var restarted = clip.OpenInAppWithSettings(settings.Path);
+        restarted.Page.MarkRange(StartMs, EndMs);
+        var preview = restarted.OpenAdvancedSave();
+        preview.SelectTab("Preview");
+        var trim = preview.WaitForText("TrimName");
+        var share = preview.WaitForText("ShareName");
+        Assert.Equal("game_1.mp4", trim);
+        Assert.Equal("game_2.mp4", share);
+        Assert.Contains("libx264", preview.WaitForText("ShareOptions"));
+        preview.ShowCommands();
+        Assert.Contains(clip.FileName, preview.WaitForText("Commands"));
+        Assert.Empty(Directory.GetFiles(directory).Except([clip.ClipPath, existing]));
+        preview.Close();
+
+        SaveAndWait(restarted, Path.Combine(directory, share));
+        Assert.True(File.Exists(Path.Combine(directory, trim)));
+        Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(existing));
     }
 
     private static void SaveAndWait(ClipChopperApp app, string output)

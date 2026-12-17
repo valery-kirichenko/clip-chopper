@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ClipChopper.Domain\ClipChopper.Domain.csproj" />
     <ProjectReference Include="..\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />

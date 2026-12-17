@@ -25,8 +25,22 @@ namespace ClipChopper.Editing
             CropRegion? crop
         )
         {
-            var arguments = FFMpegArguments
-                .FromFileInput(source, false, options =>
+            var arguments = Build(source, destination, start, stop, streams, crop).NotifyOnPercentageProgress(progress, stop - start);
+            Debug.WriteLine(arguments.Arguments);
+            await arguments.ProcessAsynchronously(throwOnError: true);
+        }
+
+        internal static FFMpegArgumentProcessor Build(
+            string source,
+            string destination,
+            TimeSpan start,
+            TimeSpan stop,
+            IEnumerable<int> streams,
+            CropRegion? crop
+        )
+        {
+            return FFMpegArguments
+                .FromFileInput(source, verifyExists: false, options =>
                 {
                     if (crop != null)
                     {
@@ -52,10 +66,7 @@ namespace ClipChopper.Editing
                     }
 
                     options.WithAudioCodec(EditorDefaults.CopyCodec).WithMap(0, StreamType.All, streams);
-                })
-                .NotifyOnPercentageProgress(progress, stop - start);
-            Debug.WriteLine(arguments.Arguments);
-            await arguments.ProcessAsynchronously(throwOnError: true);
+                });
         }
 
         private static void ConfigureCrop(FFMpegOutputOptions options, CropRegion area)

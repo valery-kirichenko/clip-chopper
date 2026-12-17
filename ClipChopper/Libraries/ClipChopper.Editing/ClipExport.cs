@@ -17,11 +17,19 @@ namespace ClipChopper.Editing
         string? Error = null,
         string? UnavailableEncoder = null);
 
+    public sealed record ExportPreview(
+        SaveMode Mode, EncodingRange Range, VideoSettings Video, AudioSelection Audio, CropRegion? Crop,
+        string? TrimPath, string? SharePath, long? TrimBytes, long? ShareBytes,
+        bool UsedCreationTime, string Commands, string? Warning);
+
     public sealed class ClipExport
     {
         private readonly VideoFile _source;
         private readonly AdvancedSaveSettings _settings;
         private readonly EncoderCheck _encoders;
+        // A preview can describe the actual FFmpeg destinations without creating either file.
+        private readonly string _firstToken = Path.GetRandomFileName();
+        private readonly string _secondToken = Path.GetRandomFileName();
 
         public ClipExport(VideoFile source, AdvancedSaveSettings settings, bool crop, EncoderCheck encoders)
         {
@@ -41,9 +49,18 @@ namespace ClipChopper.Editing
             ? [VideoExtension.Mp4]
             : VideoExtension.All.OrderByDescending(extension => extension == InitialType);
 
-        public string SuggestedName => Mode == SaveMode.ShareOnly
-            ? PendingOutput.SharePath(_source.Name)
-            : "Chopped " + (InitialType == _source.Extension ? _source.Name : Path.ChangeExtension(_source.Name, InitialType.Suffix));
+        public string SuggestedName
+        {
+            get
+            {
+                var naming = _settings.Naming;
+                var template = Mode == SaveMode.ShareOnly ? naming.ShareTemplate : naming.TrimTemplate;
+                return OutputName.Render(template, _source.Name, _source.File.CreationTime).FileName(InitialType, naming.Suffix);
+            }
+        }
+
+        public bool Matches(VideoFile source, AdvancedSaveSettings settings, bool crop) =>
+            _source == source && _settings == settings && Mode == settings.Mode(crop);
 
         public async Task<string?> UnavailableEncoderAsync()
         {
@@ -56,79 +73,72 @@ namespace ClipChopper.Editing
             return encoder != null && !(await _encoders.Current).Contains(encoder) ? encoder : null;
         }
 
-        private readonly record struct OutputDestination(string Path, VideoExtension Extension);
-
-        private OutputDestination Destination(string? pickedPath)
+        private OutputPlan Plan(EncodingRange range, CropRegion? crop, PickedFile? pickedFile)
         {
-            if (pickedPath != null)
+            if (range.Stop <= range.Start)
             {
-                var extension = VideoExtension.FromSuffix(Path.GetExtension(pickedPath))
-                    ?? throw new InvalidOperationException("Choose a supported video file type.");
-                if (Mode == SaveMode.ShareOnly && extension != VideoExtension.Mp4)
-                {
-                    throw new InvalidOperationException("Choose an MP4 file for the compressed video.");
-                }
-
-                return new OutputDestination(pickedPath, extension);
+                throw new InvalidOperationException("The end mark must be after the start mark.");
             }
 
-            var folder = _settings.OutputFolder ?? _source.File.DirectoryName
-                ?? throw new InvalidOperationException("Choose an output folder in Advanced Save.");
-            var name = Mode == SaveMode.ShareOnly
-                ? PendingOutput.SharePath(_source.Name)
-                : "Trimmed " + Path.ChangeExtension(_source.Name, _settings.OutputExtension?.Suffix ?? _source.File.Extension);
-            return new OutputDestination(Path.Combine(folder, name), InitialType);
+            if (range.Start < TimeSpan.Zero || range.Stop > range.Duration)
+            {
+                throw new InvalidOperationException("Both marks must fit within the video.");
+            }
+
+            if (Mode == SaveMode.Crop && (crop == null || !crop.HasPixels))
+            {
+                throw new InvalidOperationException("Choose a crop area before saving.");
+            }
+
+            return OutputPlan.Create(_source, _settings, Mode, pickedFile, _firstToken, _secondToken);
+        }
+
+        public async Task<ExportPreview> PreviewAsync(EncodingRange range, ClipStreams streams, CropRegion? crop)
+        {
+            var plan = Plan(range, crop, null);
+            if (await UnavailableEncoderAsync() is { } missing)
+            {
+                throw new InvalidOperationException($"The encoder {missing} is unavailable. Check the Video tab.");
+            }
+
+            var details = await ExportDetails.DescribeAsync(_source, _settings, Mode, range, streams, crop, plan);
+            var trim = Mode == SaveMode.ShareOnly ? null : plan.First;
+            var share = Mode == SaveMode.ShareOnly ? plan.First : plan.Second;
+            return new ExportPreview(Mode, range, _settings.Video, _settings.Audio, crop,
+                trim?.FullPath, share?.FullPath, details.TrimBytes, details.ShareBytes,
+                plan.UsedCreationTime, details.Commands, details.Warning);
         }
 
         public async Task<ExportResult> SaveAsync(
             EncodingRange range,
             ClipStreams streams,
             CropRegion? crop,
-            string? pickedPath,
+            PickedFile? pickedFile,
             Action<ExportStage, double?> progress)
         {
             string? trim = null;
             try
             {
-                var (path, extension) = Destination(pickedPath);
+                var plan = Plan(range, crop, pickedFile);
                 var source = _source.File.FullName;
-                if (string.Equals(source, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("Choose a different file from the source recording.");
-                }
-
-                if (range.Stop <= range.Start)
-                {
-                    throw new InvalidOperationException("The end mark must be after the start mark.");
-                }
-
-                if (range.Start < TimeSpan.Zero || range.Stop > range.Duration)
-                {
-                    throw new InvalidOperationException("Both marks must fit within the video.");
-                }
-
-                if (Mode == SaveMode.Crop && (crop == null || !crop.HasPixels))
-                {
-                    throw new InvalidOperationException("Choose a crop area before saving.");
-                }
 
                 if (await UnavailableEncoderAsync() is { } missing)
                 {
                     return new ExportResult(UnavailableEncoder: missing);
                 }
 
-                using var output = new PendingOutput(path, extension);
+                using var output = new PendingOutput(plan.First);
                 if (Mode == SaveMode.ShareOnly)
                 {
                     await EncodeAsync(source, output, _settings.Audio, range);
-                    return new ExportResult(SharePath: Publish(output));
+                    return new ExportResult(SharePath: output.Publish());
                 }
 
                 await ClipTrimmer.TrimAsync(source, output.TemporaryPath, range.Start, range.Stop,
-                    streams.ForTrim(extension), value => progress(ExportStage.Trimming, value),
+                    streams.ForTrim(plan.First.Extension), value => progress(ExportStage.Trimming, value),
                     Mode == SaveMode.Crop ? crop : null);
-                trim = Publish(output);
-                if (Mode is SaveMode.Trim or SaveMode.Crop)
+                trim = output.Publish();
+                if (plan.Second == null)
                 {
                     return new ExportResult(TrimPath: trim);
                 }
@@ -139,7 +149,7 @@ namespace ClipChopper.Editing
                     return new ExportResult(TrimPath: trim, UnavailableEncoder: unavailable);
                 }
 
-                using var copy = new PendingOutput(trim, VideoExtension.Mp4);
+                using var copy = new PendingOutput(plan.Second);
                 if (Mode == SaveMode.ShareFromTrim)
                 {
                     await EncodeAsync(trim, copy, streams.AudioInTrim(_settings.Audio), null);
@@ -149,18 +159,7 @@ namespace ClipChopper.Editing
                     await EncodeAsync(source, copy, _settings.Audio, range);
                 }
 
-                return new ExportResult(trim, copy.PublishShare());
-
-                string Publish(PendingOutput file)
-                {
-                    if (pickedPath == null)
-                    {
-                        return file.PublishQuick();
-                    }
-
-                    file.PublishPicked();
-                    return pickedPath;
-                }
+                return new ExportResult(trim, copy.Publish());
             }
             catch (Exception exception)
             {

@@ -51,6 +51,7 @@ namespace ClipChopper.WinUIApp
         private readonly SemaphoreSlim _dialogGate = new(1, 1);
         private readonly SettingsFile _settingsFile;
         private AdvancedSaveWindow? _advancedSaveWindow;
+        private ClipExport? _previewExport;
 
         public Player Player { get; set; }
         UISettings settings = new();
@@ -310,6 +311,7 @@ namespace ClipChopper.WinUIApp
 
         private void Fragment_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            _advancedSaveWindow?.InvalidatePreview();
             UpdateFragmentRange();
         }
 
@@ -497,6 +499,8 @@ namespace ClipChopper.WinUIApp
 
         private void SelectFile(VideoFile? source)
         {
+            _previewExport = null;
+            _advancedSaveWindow?.InvalidatePreview();
             _clip.Select(source);
             _selectionRectangle = null;
             SelectionRectangle.Width = 0;
@@ -625,7 +629,7 @@ namespace ClipChopper.WinUIApp
             return ShowDialogAsync(dialog);
         }
 
-        private async Task<string?> PickSavePathAsync(VideoFile source, ClipExport export)
+        private async Task<PickedFile?> PickSaveFileAsync(VideoFile source, ClipExport export)
         {
             var picker = new FileSavePicker(AppWindow.Id)
             {
@@ -638,12 +642,24 @@ namespace ClipChopper.WinUIApp
                 picker.FileTypeChoices.Add(same ? "Keep as is" : $"{extension.Label} video", [extension.Suffix]);
             }
 
-            return (await picker.PickSaveFileAsync())?.Path;
+            var result = await picker.PickSaveFileAsync();
+            return result == null ? null : new PickedFile(result.Path);
         }
 
         private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: false);
 
         private async void SaveAs_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: true);
+
+        private Task<ExportPreview> PreviewAsync()
+        {
+            if (!SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
+            {
+                throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
+            }
+
+            _previewExport = new ClipExport(video, _preferences.Settings, CropButton.IsChecked == true, _encoders);
+            return _previewExport.PreviewAsync(EncodingRange.FromSelection(fragment), ReadStreams(), ReadCrop());
+        }
 
         private async Task SaveAsync(bool saveAs)
         {
@@ -654,7 +670,10 @@ namespace ClipChopper.WinUIApp
 
             var settings = _preferences.Settings;
             var cropping = CropButton.IsChecked == true;
-            var export = new ClipExport(video, settings, cropping, _encoders);
+            var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
+                ? _previewExport
+                : new ClipExport(video, settings, cropping, _encoders);
+            _previewExport = null;
 
             SaveAction.IsEnabled = false;
             SaveAsMenuItem.IsEnabled = false;
@@ -681,7 +700,7 @@ namespace ClipChopper.WinUIApp
                     return false;
                 }
 
-                string? path = null;
+                PickedFile? selection = null;
                 if (saveAs)
                 {
                     if (!await CanSaveAsync())
@@ -689,8 +708,8 @@ namespace ClipChopper.WinUIApp
                         return;
                     }
 
-                    path = await PickSavePathAsync(video, export);
-                    if (path == null)
+                    selection = await PickSaveFileAsync(video, export);
+                    if (selection == null)
                     {
                         return;
                     }
@@ -700,7 +719,8 @@ namespace ClipChopper.WinUIApp
                     return;
                 }
 
-                var result = await export.SaveAsync(range, ReadStreams(), crop, path, ShowSaveProgress);
+                var result = await export.SaveAsync(range, ReadStreams(), crop, selection, ShowSaveProgress);
+                _advancedSaveWindow?.InvalidatePreview();
                 if (result.UnavailableEncoder is { } encoder)
                 {
                     await ShowEncoderErrorAsync(encoder, result.TrimPath != null);
@@ -829,7 +849,7 @@ namespace ClipChopper.WinUIApp
         {
             if (_advancedSaveWindow == null)
             {
-                _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders);
+                _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders, PreviewAsync);
                 _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
             }
@@ -1013,6 +1033,7 @@ namespace ClipChopper.WinUIApp
 
         private void SelectionRectangle_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            _advancedSaveWindow?.InvalidatePreview();
             RenderSelectionRectangle();
         }
 

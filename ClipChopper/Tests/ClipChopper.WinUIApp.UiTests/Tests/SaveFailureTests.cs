@@ -42,6 +42,7 @@ public sealed class SaveFailureTests
         File.WriteAllText(settings.FilePath, """
             {
               "VideoSettings": { "Reencode": true, "Encoder": "libx264" },
+              "NamingSettings": { "ShareTemplate": "test.share" },
               "AudioSettings": { "Mode": "Copy" }
             }
             """);

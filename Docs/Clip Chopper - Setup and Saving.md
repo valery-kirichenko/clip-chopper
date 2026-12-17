@@ -67,6 +67,26 @@ For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the ne
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
   In earlier versions, **Save** opens this dialog.
 
+### File names and preview from version 2.2
+
+Open **Advanced Save → Output** to set both names. Leave off the extension. Save adds it for the selected file type.
+
+| Template | Example result |
+| --- | --- |
+| `Trimmed <FILENAME>` | `Trimmed game.mkv` |
+| `Converted_<START:HHmm_dd_MM_yyyy>` | `Converted_2116_17_12_2026.mp4` |
+
+`<FILENAME>` keeps the source name up to its last extension.
+`<START:format>` uses the recording time in a ShadowPlay or OBS name. For example, `Replay 2026-12-17 21-16-18.mkv` gives the time in the second row.
+If the name has no timestamp, the app uses the file creation time and shows a note in Preview.
+Use a date format without colons or slashes. For duplicate names, choose `name (1)` or `name_1`.
+
+Open **Advanced Save → Preview** to see the names, settings and estimated sizes without writing any output.
+Select **Show FFmpeg commands** to inspect the temporary paths. A trim can start at an earlier keyframe, so sizes are estimates.
+If you use the bitrate of a future trim, choose a fixed bitrate to see the MP4 command and size in advance.
+After a change to the marks, select **Refresh**. Save checks names again in case another file took one.
+**Save as** overrides the first path. A separate MP4 still uses its template in the chosen folder.
+
 ### Share copies from version 2.2
 
 Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/valery-kirichenko/clip-chopper/milestone/9) for the scope of this feature.
@@ -76,8 +96,8 @@ Open the menu next to Save and choose **Advanced Save → Video**. With the defa
 
 | Choice | Files for a source named `game.mkv` with Save |
 | --- | --- |
-| Re-encode with **Write the compressed file separately** on | `Trimmed game.mkv` and `Trimmed game.share.mp4` |
-| Re-encode with the checkbox off | `game.share.mp4` |
+| Re-encode with **Write the compressed file separately** on | `Trimmed game.mkv` and the MP4 from the compressed file template |
+| Re-encode with the checkbox off | Only the MP4 from the compressed file template |
 | Keep as is with either choice | `Trimmed game.mkv` |
 | Crop on | Only the cropped `Trimmed game.mkv` |
 

@@ -25,7 +25,7 @@ public sealed class ShareSaveTests
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
         const int height = 480;
-        var profile = new { VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "ultrafast", Height = height } };
+        var profile = new { NamingSettings = new { ShareTemplate = "my clip.share" }, VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "ultrafast", Height = height } };
         File.WriteAllText(settings.FilePath, JsonSerializer.Serialize(profile));
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.Page.MarkRange(StartMs, EndMs);
@@ -43,7 +43,7 @@ public sealed class ShareSaveTests
         // Stream copy can include two reordered frames past the end mark.
         AssertMarkedDuration(trimVideo, 3 * MainWindowPage.FrameToleranceMs);
 
-        var copyPath = Path.ChangeExtension(trim, ".share_1.mp4");
+        var copyPath = Path.Combine(settings.Path, "my clip.share (1).mp4");
         using var share = Probe(copyPath);
         var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
         var audio = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
@@ -75,7 +75,7 @@ public sealed class ShareSaveTests
         var streams = original.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
 
-        var copyPath = Path.ChangeExtension(trim, ".share.mp4");
+        var copyPath = Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4"));
         using var share = Probe(copyPath);
         var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
@@ -108,7 +108,7 @@ public sealed class ShareSaveTests
         restored.Close();
 
         var trim = Save(restarted, settings);
-        using var share = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = share.RootElement.GetProperty("streams").EnumerateArray();
         Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "audio");
     }
@@ -126,7 +126,7 @@ public sealed class ShareSaveTests
         advanced.Close();
 
         var trim = Save(app, settings);
-        using var share = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = share.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
     }
@@ -139,7 +139,7 @@ public sealed class ShareSaveTests
         WriteCpuProfile(settings);
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var trim = Save(app, settings, "clip.mkv");
-        using var share = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = share.RootElement.GetProperty("streams").EnumerateArray();
         var audio = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "audio");
         Assert.Equal("aac", audio.GetProperty("codec_name").GetString());
@@ -166,7 +166,7 @@ public sealed class ShareSaveTests
         const int offset = 500;
         app.Page.MarkRange(StartMs + offset, EndMs);
         var trim = Save(app, settings, "clip.mkv");
-        using var copy = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        using var copy = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = copy.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
         AssertMarkedDuration(video, 4 * MainWindowPage.FrameToleranceMs, fromTrim ? StartMs : StartMs + offset);
@@ -207,7 +207,7 @@ public sealed class ShareSaveTests
         advanced.Close();
 
         var trim = Save(app, settings, "selected.mkv");
-        AssertAudioTones(Path.ChangeExtension(trim, ".share.mp4"), includeFirstTrack: false);
+        AssertAudioTones(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")), includeFirstTrack: false);
     }
 
     [UiFact]

@@ -95,6 +95,22 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
+    public void SetTemplate(string id, string text) => VideoControl(id).Patterns.Value.Pattern.SetValue(text);
+
+    public void ShowCommands() => VideoControl("ShowCommands").Patterns.Toggle.Pattern.Toggle();
+
+    public string WaitForText(string id)
+    {
+        return Retry.WhileNull(
+            () =>
+            {
+                var name = Window.FindFirstDescendant(factory => factory.ByAutomationId(id))?.Name;
+                return string.IsNullOrWhiteSpace(name) ? null : name;
+            },
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true
+        ).Result!;
+    }
+
     public void SelectVideoValue(string automationId, string value)
     {
         var box = VideoControl(automationId);
