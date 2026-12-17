@@ -11,14 +11,14 @@ dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64
 ```
 
 - Specify x64. The [solution](ClipChopper/ClipChopper.sln) defaults to ARM64. Do not add a platform to the projects.
-- Run UI tests on the hidden desktop, one suite at a time. Review skipped cases. The [CI workflow](.github/workflows/codeql-analysis.yml) builds the solution but does not run UI tests.
+- Run UI tests on the hidden desktop, one suite at a time. Review skipped cases. [CI](.github/workflows/unit-tests.yml) runs compression tests and plain WinUI tests. Keep desktop tests local.
 - Fix new warnings. Do not suppress them. See the [shared build settings](ClipChopper/Directory.Build.props).
 
 ## Project rules
 
 - Keep [Domain](ClipChopper/Libraries/ClipChopper.Domain/) free of project references and packages for WinUI, FFmpeg, ExifTool or logging.
 - Set NuGet versions in [Directory.Packages.props](ClipChopper/Directory.Packages.props). Omit `Version` from each `PackageReference`.
-- For an FFmpeg update, change the version and SHA-256 together in [Directory.Build.props](ClipChopper/Directory.Build.props). The downloader and project read this file. The [CI cache key](.github/workflows/codeql-analysis.yml) uses its hash. Update any versioned links in the [README](README.md#ffmpeg). For a manual download in Windows PowerShell, always pass `-Destination`.
+- For an FFmpeg update, change the version and SHA-256 together in [Directory.Build.props](ClipChopper/Directory.Build.props). The downloader and project read this file. Both [CI workflows](.github/workflows/) use its hash in the cache key. Update any versioned links in the [README](README.md#ffmpeg). For a manual download in Windows PowerShell, always pass `-Destination`.
 - Keep FFmpeg binaries, `artifacts/`, `bin/`, `obj/`, `.vs/`, `Installer/publish/` and `.claude/settings.local.json` out of Git.
 - Keep guides short. Link to the code for exact behavior, package versions and test cases.
 

@@ -1,8 +1,10 @@
 using Xunit;
+using Xunit.Sdk;
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 
-public sealed class UiTheoryAttribute : TheoryAttribute
+[TraitDiscoverer(DesktopTraitDiscoverer.TypeName, DesktopTraitDiscoverer.AssemblyName)]
+public sealed class UiTheoryAttribute : TheoryAttribute, ITraitAttribute
 {
     public UiTheoryAttribute()
     {

@@ -1,0 +1,45 @@
+name: Unit tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests (x64)
+    runs-on: windows-2025
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Cache FFmpeg
+      uses: actions/cache@v6
+      with:
+        path: ClipChopper/Applications/ClipChopper.WinUIApp/FFmpeg
+        key: ffmpeg-${{ runner.os }}-${{ hashFiles('ClipChopper/Directory.Build.props') }}
+
+    - name: Build
+      run: dotnet build ClipChopper/ClipChopper.sln -c Release -p:Platform=x64
+
+    - name: Test compression
+      run: >-
+        dotnet test ClipChopper/Tests/ClipChopper.Compression.Tests
+        -c Release -p:Platform=x64 --no-build
+        -- RunConfiguration.TreatNoTestsAsError=true
+
+    - name: Run plain tests in the WinUI test project
+      run: >-
+        dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests
+        -c Release -p:Platform=x64 --no-build --filter "RequiresDesktop!=true"
+        -- RunConfiguration.TreatNoTestsAsError=true
