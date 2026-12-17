@@ -618,27 +618,19 @@ namespace ClipChopper.WinUIApp
                 return true;
             }
 
-            SaveAction.IsEnabled = false;
-            try
+            var available = await _encoders.Current;
+            if (RequiredEncoder != encoder || Content.XamlRoot == null)
             {
-                var available = await _encoders.Current;
-                if (RequiredEncoder != encoder || Content.XamlRoot == null)
-                {
-                    return false;
-                }
-
-                if (available.Contains(encoder))
-                {
-                    return true;
-                }
-
-                await ShowEncoderErrorAsync(encoder, trimmed: false);
                 return false;
             }
-            finally
+
+            if (available.Contains(encoder))
             {
-                SaveAction.IsEnabled = true;
+                return true;
             }
+
+            await ShowEncoderErrorAsync(encoder, trimmed: false);
+            return false;
         }
 
         private async Task ShowEncoderErrorAsync(string encoder, bool trimmed)
@@ -661,18 +653,8 @@ namespace ClipChopper.WinUIApp
             await dialog.ShowAsync();
         }
 
-        private async void SaveButton_Click(object sender, RoutedEventArgs e)
+        private async Task<string?> PickSavePathAsync(FileInfo source)
         {
-            if (!SaveAction.IsEnabled || SelectedFile is not { } source || _clip.Range is not { } fragment)
-            {
-                return;
-            }
-
-            if (!await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
-            {
-                return;
-            }
-
             var savePicker = new FileSavePicker(AppWindow.Id);
             savePicker.SuggestedStartLocation = PickerLocationId.VideosLibrary;
             var sourceExtension = source.Extension.ToLowerInvariant();
@@ -684,22 +666,39 @@ namespace ClipChopper.WinUIApp
                 var label = extension == sourceExtension ? "Keep as is" : $"{extension[1..].ToUpperInvariant()} video";
                 savePicker.FileTypeChoices.Add(label, new List<string> { extension });
             }
+
             var file = await savePicker.PickSaveFileAsync();
-            if (file == null || !SaveAction.IsEnabled || !await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
+            return file?.Path;
+        }
+
+        private async void SaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!SaveAction.IsEnabled || SelectedFile is not { } source || _clip.Range is not { } fragment)
             {
                 return;
             }
 
-            var start = TimeSpan.FromTicks(fragment.Start);
-            var stop = TimeSpan.FromTicks(fragment.Stop);
-            var profile = _saveSettings.Video;
-            var audio = _saveSettings.Audio;
-            var share = profile.Reencode && CropButton.IsChecked != true;
             var trimmed = false;
             SaveAction.IsEnabled = false;
             try
             {
-                if (string.Equals(source.FullName, Path.GetFullPath(file.Path), StringComparison.OrdinalIgnoreCase))
+                if (!await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
+                {
+                    return;
+                }
+
+                var path = await PickSavePathAsync(source);
+                if (path == null || !await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
+                {
+                    return;
+                }
+
+                var start = TimeSpan.FromTicks(fragment.Start);
+                var stop = TimeSpan.FromTicks(fragment.Stop);
+                var profile = _saveSettings.Video;
+                var audio = _saveSettings.Audio;
+                var share = profile.Reencode && CropButton.IsChecked != true;
+                if (string.Equals(source.FullName, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException("Choose a different file from the source recording.");
                 }
@@ -709,7 +708,7 @@ namespace ClipChopper.WinUIApp
                     throw new InvalidOperationException("The end mark must be after the start mark.");
                 }
 
-                using var output = new PendingOutput(file.Path, Path.GetExtension(file.Path));
+                using var output = new PendingOutput(path, Path.GetExtension(path));
                 await TrimAsync(source.FullName, output.TemporaryPath, start, stop);
                 output.PublishTrim();
                 trimmed = true;
@@ -725,7 +724,7 @@ namespace ClipChopper.WinUIApp
                     SaveButtonText.Text = "Encoding...";
                     await ShareEncoder.EncodeAsync(
                         source.FullName,
-                        file.Path,
+                        path,
                         start,
                         stop,
                         profile,
@@ -736,16 +735,22 @@ namespace ClipChopper.WinUIApp
             }
             catch (Exception exception)
             {
+                if (Content.XamlRoot is not { } root)
+                {
+                    return;
+                }
+
                 var dialog = new EncodingErrorContentDialog
                 {
                     ViewModel =
                     {
                         ErrorText = trimmed ? "The trim is safe. The share copy failed." : "Could not save the trim.",
                         Log = exception is FFMpegProcessException processError
-                            ? string.Join(Environment.NewLine, processError.Result.StandardError)
+                            ? $"FFmpeg exit code {processError.Result.ExitCode}.{Environment.NewLine}" +
+                                string.Join(Environment.NewLine, processError.Result.StandardError)
                             : exception.Message,
                     },
-                    XamlRoot = Content.XamlRoot,
+                    XamlRoot = root,
                 };
                 await dialog.ShowAsync();
             }

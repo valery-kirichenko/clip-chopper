@@ -10,6 +10,25 @@ public sealed class PendingOutputTests
     }
 
     [Fact]
+    public void LockedDestinationKeepsItsContentsAndLeavesNoTemporaryTrim()
+    {
+        using var folder = new TestSettingsFolder();
+        var path = Path.Combine(folder.Path, "clip.mp4");
+        const string previous = "Earlier export";
+        File.WriteAllText(path, previous);
+
+        using (var output = new PendingOutput(path, ".mp4"))
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            File.WriteAllText(output.TemporaryPath, "New trim");
+            Assert.Throws<IOException>(output.PublishTrim);
+        }
+
+        Assert.Equal(previous, File.ReadAllText(path));
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));
+    }
+
+    [Fact]
     public void FailedEncodeLeavesTheFinishedTrimAndNoPartialCopy()
     {
         using var folder = new TestSettingsFolder();

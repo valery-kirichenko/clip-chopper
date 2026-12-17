@@ -27,7 +27,7 @@ public sealed class TestClipFixture : IDisposable
     {
     }
 
-    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string? extension = null)
+    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string? extension = null, string audioCodec = "aac")
     {
         if (ffmpegPath == null)
         {
@@ -40,7 +40,7 @@ public sealed class TestClipFixture : IDisposable
         ClipPath = Path.Combine(_folder, "test-clip" + (extension ?? ".mp4"));
         try
         {
-            MakeClip(ffmpegPath, ClipPath, twoAudioTracks);
+            MakeClip(ffmpegPath, ClipPath, twoAudioTracks, audioCodec);
         }
         catch
         {
@@ -128,7 +128,7 @@ public sealed class TestClipFixture : IDisposable
         }
     }
 
-    private static void MakeClip(string ffmpegPath, string path, bool twoAudioTracks)
+    private static void MakeClip(string ffmpegPath, string path, bool twoAudioTracks, string audioCodec)
     {
         var startInfo = new ProcessStartInfo(ffmpegPath)
         {
@@ -146,7 +146,7 @@ public sealed class TestClipFixture : IDisposable
             "-f", "lavfi", "-i", "sine=frequency=440:duration=10",
             .. extraTrack,
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30",
-            "-c:a", "aac", "-shortest", path,
+            "-c:a", audioCodec, "-shortest", path,
         ];
         foreach (var argument in arguments)
         {
