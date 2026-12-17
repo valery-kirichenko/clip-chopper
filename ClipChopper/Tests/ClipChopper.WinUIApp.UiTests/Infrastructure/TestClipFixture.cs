@@ -15,11 +15,16 @@ public sealed class TestClipFixture : IDisposable
     private readonly string? _folder;
 
     public TestClipFixture()
-        : this(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable))
+        : this(twoAudioTracks: false)
     {
     }
 
-    internal TestClipFixture(string ffmpegPath)
+    internal TestClipFixture(bool twoAudioTracks)
+        : this(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable), twoAudioTracks)
+    {
+    }
+
+    internal TestClipFixture(string ffmpegPath, bool twoAudioTracks = false)
     {
         if (UiEnvironment.NoUiTestRuns)
         {
@@ -32,7 +37,7 @@ public sealed class TestClipFixture : IDisposable
         ClipPath = Path.Combine(_folder, "test-clip.mp4");
         try
         {
-            MakeClip(ffmpegPath, ClipPath);
+            MakeClip(ffmpegPath, ClipPath, twoAudioTracks);
         }
         catch
         {
@@ -114,7 +119,7 @@ public sealed class TestClipFixture : IDisposable
         }
     }
 
-    private static void MakeClip(string ffmpegPath, string path)
+    private static void MakeClip(string ffmpegPath, string path, bool twoAudioTracks)
     {
         var startInfo = new ProcessStartInfo(ffmpegPath)
         {
@@ -122,11 +127,15 @@ public sealed class TestClipFixture : IDisposable
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        string[] extraTrack = twoAudioTracks
+            ? ["-f", "lavfi", "-i", "sine=frequency=880:duration=10", "-map", "0:v", "-map", "1:a", "-map", "2:a"]
+            : [];
         string[] arguments =
         [
             "-hide_banner", "-loglevel", "error", "-y",
             "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=10",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=10",
+            .. extraTrack,
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30",
             "-c:a", "aac", "-shortest", path,
         ];

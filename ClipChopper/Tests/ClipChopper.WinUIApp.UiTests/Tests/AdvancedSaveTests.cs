@@ -84,7 +84,7 @@ public sealed class AdvancedSaveTests
         Assert.True(advanced.ShowsOnlyHeading(audioHeading, videoHeading));
 
         advanced.SelectTab("Output");
-        Assert.True(advanced.IsFileTypeSelected("Same as source"));
+        Assert.True(advanced.IsOptionSelected("Same as source"));
         Assert.True(advanced.ShowsOnlyHeading("Output file", audioHeading));
         Assert.False(advanced.HasSaveButton);
 
@@ -190,21 +190,15 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void AudioOffersMixingAndTrackSelection()
+    public void AudioDoesNotOfferToExcludeTracksFromAnAllTrackMix()
     {
         using var app = _clip.OpenInApp();
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
 
-        advanced.SelectOption("Mix all tracks together");
-        advanced.SelectOption("Keep only selected tracks...");
-
-        Assert.True(advanced.HasControl("SelectAllTracks"));
-        Assert.True(advanced.HasControl("Tracks"));
-        advanced.ToggleAllTracks();
-        Assert.True(advanced.IsFirstTrackSelected());
-        advanced.ToggleAllTracks();
-        Assert.False(advanced.IsFirstTrackSelected());
+        Assert.True(advanced.IsOptionSelected("Mix all tracks together"));
+        Assert.False(advanced.IsOptionEnabled("Keep only selected tracks..."));
+        Assert.False(advanced.IsOptionEnabled("Keep as is"));
     }
 
     [UiFact]
@@ -216,7 +210,7 @@ public sealed class AdvancedSaveTests
         {
             var advanced = app.OpenAdvancedSave();
             advanced.SelectTab("Output");
-            Assert.True(advanced.IsFileTypeSelected("Same as source"));
+            Assert.True(advanced.IsOptionSelected("Same as source"));
             Assert.False(File.Exists(settings.FilePath));
             advanced.SelectOption(fileType);
             Assert.True(app.CloseMainWindow(), "Closing the main window must exit the app.");
@@ -230,7 +224,7 @@ public sealed class AdvancedSaveTests
 
         var restored = restarted.OpenAdvancedSave();
         restored.SelectTab("Output");
-        Assert.True(restored.IsFileTypeSelected(fileType));
+        Assert.True(restored.IsOptionSelected(fileType));
     }
 
     [UiFact]
@@ -250,7 +244,7 @@ public sealed class AdvancedSaveTests
 
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Output");
-        Assert.True(reopened.IsFileTypeSelected("MKV"));
+        Assert.True(reopened.IsOptionSelected("MKV"));
         Assert.True(reopened.HasControl("SaveError"));
         Assert.False(File.Exists(settings.FilePath));
         reopened.SelectOption("MOV");
@@ -280,7 +274,7 @@ public sealed class AdvancedSaveTests
         Assert.Equal(currentType, selectedType);
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Output");
-        Assert.True(reopened.IsFileTypeSelected(fileType));
+        Assert.True(reopened.IsOptionSelected(fileType));
     }
 
     private static void MoveEditor(ClipChopperApp app, Screen screen)

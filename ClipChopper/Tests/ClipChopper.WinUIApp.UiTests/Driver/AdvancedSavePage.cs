@@ -49,18 +49,9 @@ public sealed class AdvancedSavePage
         return !heading.IsOffscreen && Window.FindFirstDescendant(factory => factory.ByName(previous)) == null;
     }
 
-    public void ToggleAllTracks()
+    public bool IsOptionEnabled(string name)
     {
-        Find("Select all", ControlType.CheckBox).Patterns.Toggle.Pattern.Toggle();
-    }
-
-    public bool IsFirstTrackSelected()
-    {
-        var tracks = Window.FindFirstDescendant(factory => factory.ByAutomationId("Tracks"))
-            ?? throw new InvalidOperationException("The audio track list is missing.");
-        var track = tracks.FindFirstDescendant(factory => factory.ByControlType(ControlType.ListItem))
-            ?? throw new InvalidOperationException("The audio track list is empty.");
-        return track.Patterns.SelectionItem.Pattern.IsSelected.Value;
+        return Find(name, ControlType.RadioButton).IsEnabled;
     }
 
     public bool HasControl(string automationId)
@@ -104,7 +95,7 @@ public sealed class AdvancedSavePage
         Find(name, ControlType.RadioButton).Patterns.SelectionItem.Pattern.Select();
     }
 
-    public bool IsFileTypeSelected(string name)
+    public bool IsOptionSelected(string name)
     {
         return Find(name, ControlType.RadioButton).Patterns.SelectionItem.Pattern.IsSelected.Value;
     }

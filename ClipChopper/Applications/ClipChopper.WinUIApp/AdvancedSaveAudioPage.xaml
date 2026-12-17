@@ -12,16 +12,16 @@
     <StackPanel Spacing="16">
         <TextBlock Text="Audio tracks" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
-            <RadioButton GroupName="Audio" Content="Keep as is" IsChecked="True"/>
-            <RadioButton GroupName="Audio" Content="Mix all tracks together"/>
-            <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..."/>
+            <RadioButton GroupName="Audio" Content="Keep as is" IsEnabled="False"/>
+            <RadioButton GroupName="Audio" Content="Mix all tracks together" IsChecked="True"/>
+            <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..." IsEnabled="False"/>
             <StackPanel Visibility="{Binding IsChecked, ElementName=ChooseTracks, Converter={StaticResource ShowWhenChecked}}">
                 <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
                 <ListView x:Name="Tracks" ItemsSource="{Binding}" DisplayMemberPath="Item2"
                           SelectionMode="Multiple" SelectionChanged="Tracks_SelectionChanged"/>
             </StackPanel>
         </StackPanel>
-        <TextBlock Text="Save still copies all audio tracks. These choices do not affect playback."
+        <TextBlock Text="The trim keeps all audio tracks. The share copy mixes every track, including any microphone audio, into one AAC track."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>
