@@ -19,6 +19,18 @@ For the same plain tests as [CI](../../../.github/workflows/unit-tests.yml), app
 To run one class, append `--filter "FullyQualifiedName~ClassName"` to the command above. Replace `ClassName` with a class from [Tests](Tests/).
 Use `--list-tests` to see which cases the filter selects.
 
+## Test a real cut and share copy
+
+The [integration tests](Tests/SaveIntegrationTests.cs) use the FFmpeg tools from the build. They run without a desktop.
+From the repository root, run the following command.
+
+```powershell
+dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~SaveIntegrationTests"
+```
+
+Both cases cut a generated clip and inspect the output with ffprobe. One uses the CPU.
+If FFmpeg reports that the NVIDIA device or driver cannot encode a test frame, only the case with the default profile skips.
+
 ## Skips and debugging
 
 Without an interactive desktop, UI tests skip. A normal run skips the administrator cases. With administrator rights, the runner skips the normal UI cases. See the [session rules](Infrastructure/UiEnvironment.cs).

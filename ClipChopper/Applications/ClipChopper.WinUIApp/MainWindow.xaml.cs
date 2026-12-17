@@ -12,7 +12,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using System;
-using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -33,7 +32,6 @@ using System.IO;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 using System.Threading.Tasks;
-using FFMpegCore.Enums;
 using CommunityToolkit.WinUI.Controls;
 using FFMpegCore.Exceptions;
 using Point = Windows.Foundation.Point;
@@ -697,62 +695,48 @@ namespace ClipChopper.WinUIApp
             });
         }
 
-        private async Task TrimAsync(string source, string destination, TimeSpan start, TimeSpan stop)
+        private Task TrimAsync(string source, string destination, TimeSpan start, TimeSpan stop)
         {
-            var arguments = FFMpegArguments
-                .FromFileInput(source, false, options => options
-                    .WithHardwareAcceleration()
-                    .WithCustomArgument("-init_hw_device opencl=ocl")
-                    .WithCustomArgument("-filter_hw_device ocl")
-                    .WithCustomArgument("-extra_hw_frames 3")
-                    .WithStartTime(start)
-                    .WithStopTime(stop)
-                )
-                .OutputToFile(destination, true, options =>
-                {
-                    options.WithMapMetadata(0);
-                    if (CropButton.IsChecked == true && _selectionRectangle != null)
-                    {
-                        options
-                            .WithVideoCodec(EditorDefaults.CropEncoder)
-                            .WithCustomArgument($"-preset {EditorDefaults.CropPreset}")
-                            .WithVideoBitrate(EditorDefaults.CropBitrateKbps)
-                            .WithVideoFilters(filterOptions =>
-                                {
-                                    filterOptions.WithFilter(
-                                        new CropArgument(
-                                            (int)Math.Round(_selectionRectangle.Width),
-                                            (int)Math.Round(_selectionRectangle.Height),
-                                            (int)Math.Round(_selectionRectangle.TopLeft.X),
-                                            (int)Math.Round(_selectionRectangle.TopLeft.Y)
-                                        )
-                                    );
-                                    if (Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
-                                    {
-                                        filterOptions.WithFilter(new FormatArgument());
-                                        filterOptions.WithFilter(new HwUploadArgument());
-                                        filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: EditorDefaults.ToneMapFormat));
-                                        filterOptions.WithFilter(new HwDownloadArgument());
-                                        filterOptions.WithFilter(new FormatArgument(EditorDefaults.ToneMapFormat));
-                                    }
-                                }
-                            );
-                    }
-                    else
-                    {
-                        options.WithVideoCodec(EditorDefaults.CopyCodec);
-                    }
+            var streams = Player.Video.Streams.Select(stream => stream.StreamIndex)
+                .Concat(Player.Audio.Streams.Select(stream => stream.StreamIndex))
+                .Concat(Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
+                .Concat(Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
+            return ClipTrimmer.TrimAsync(
+                source,
+                destination,
+                start,
+                stop,
+                streams,
+                progress => ShowSaveProgress("Trimming", progress),
+                CropButton.IsChecked == true && _selectionRectangle is { } area ? options => ConfigureCrop(options, area) : null
+            );
+        }
 
-                    options
-                        .WithAudioCodec(EditorDefaults.CopyCodec)
-                        .WithMap(0, StreamType.All, Player.Video.Streams.Select(stream => stream.StreamIndex))
-                        .WithMap(0, StreamType.All, Player.Audio.Streams.Select(stream => stream.StreamIndex))
-                        .WithMap(0, StreamType.All, Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
-                        .WithMap(0, StreamType.All, Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
-                })
-                .NotifyOnPercentageProgress(progress => ShowSaveProgress("Trimming", progress), stop - start);
-            Debug.WriteLine(arguments.Arguments);
-            await arguments.ProcessAsynchronously();
+        private void ConfigureCrop(FFMpegOutputOptions options, SelectionRectangle area)
+        {
+            options
+                .WithVideoCodec(EditorDefaults.CropEncoder)
+                .WithCustomArgument($"-preset {EditorDefaults.CropPreset}")
+                .WithVideoBitrate(EditorDefaults.CropBitrateKbps)
+                .WithVideoFilters(filterOptions =>
+                {
+                    filterOptions.WithFilter(
+                        new CropArgument(
+                            (int)Math.Round(area.Width),
+                            (int)Math.Round(area.Height),
+                            (int)Math.Round(area.TopLeft.X),
+                            (int)Math.Round(area.TopLeft.Y)
+                        )
+                    );
+                    if (Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
+                    {
+                        filterOptions.WithFilter(new FormatArgument());
+                        filterOptions.WithFilter(new HwUploadArgument());
+                        filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: EditorDefaults.ToneMapFormat));
+                        filterOptions.WithFilter(new HwDownloadArgument());
+                        filterOptions.WithFilter(new FormatArgument(EditorDefaults.ToneMapFormat));
+                    }
+                });
         }
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
