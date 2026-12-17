@@ -21,6 +21,7 @@ public sealed class ClipChopperApp : IDisposable
     private readonly KillOnCloseJob _job;
     private readonly HiddenDesktop? _desktop;
     private readonly IntPtr _windowHandle;
+    private bool _disposed;
 
     private ClipChopperApp(Process process, UIA3Automation automation, KillOnCloseJob job, HiddenDesktop? desktop, IntPtr windowHandle, Window window)
     {
@@ -210,6 +211,12 @@ public sealed class ClipChopperApp : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         Cleanup(_process, _automation, _job, _desktop);
     }
 

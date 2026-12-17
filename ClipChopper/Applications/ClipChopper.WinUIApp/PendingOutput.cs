@@ -8,6 +8,7 @@ namespace ClipChopper.WinUIApp
         private readonly string _trimPath;
         private readonly bool _replaceTrim;
         private bool _published;
+        private bool _disposed;
 
         public PendingOutput(string trimPath, string extension)
         {
@@ -48,9 +49,24 @@ namespace ClipChopper.WinUIApp
 
         public void Dispose()
         {
-            if (!_published)
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            if (_published || !File.Exists(TemporaryPath))
+            {
+                return;
+            }
+
+            try
             {
                 File.Delete(TemporaryPath);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // A failed cleanup must not hide the original save error.
             }
         }
     }
