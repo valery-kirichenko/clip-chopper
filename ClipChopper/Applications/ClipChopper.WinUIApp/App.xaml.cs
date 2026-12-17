@@ -42,6 +42,8 @@ namespace ClipChopper.WinUIApp
             if (_paths.SettingsDirectory is { } directory)
             {
                 var log = new CrashLog(directory);
+                var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new CrashLoggingContext(queue, log));
                 UnhandledException += (_, args) => log.Write(args.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (_, args) =>
                 {
