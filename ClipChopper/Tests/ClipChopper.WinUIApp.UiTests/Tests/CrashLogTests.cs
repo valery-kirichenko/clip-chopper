@@ -15,16 +15,27 @@ public sealed class CrashLogTests
         using var folder = new TestSettingsFolder();
         var directory = Path.Combine(folder.Path, "profile");
         var log = new CrashLog(directory);
-        var first = new InvalidOperationException("Cannot open the source.");
+        var cause = new FileNotFoundException("Missing recording.");
+        var first = new InvalidOperationException("Cannot open the source.", cause);
         var second = new IOException("Cannot write the clip.");
 
-        log.Write(first);
+        try
+        {
+            throw first;
+        }
+        catch (InvalidOperationException failure)
+        {
+            log.Write(failure);
+        }
+
         var path = Assert.Single(Directory.GetFiles(directory));
         Assert.Contains(first.Message, File.ReadAllText(path));
         log.Write(second);
 
         var report = File.ReadAllText(path);
         Assert.Contains(first.Message, report);
+        Assert.Contains(cause.Message, report);
+        Assert.Contains(nameof(FirstCrashCreatesTheFolderAndLaterCrashesKeepTheEarlierReport), report);
         Assert.Contains(second.Message, report);
         Assert.Contains(nameof(IOException), report);
     }

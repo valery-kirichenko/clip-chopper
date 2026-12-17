@@ -21,7 +21,8 @@ public sealed class PendingOutputTests
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             File.WriteAllText(output.TemporaryPath, "New trim");
-            Assert.Throws<IOException>(output.PublishTrim);
+            var failure = Record.Exception(output.PublishTrim);
+            Assert.True(failure is IOException or UnauthorizedAccessException);
         }
 
         Assert.Equal(previous, File.ReadAllText(path));

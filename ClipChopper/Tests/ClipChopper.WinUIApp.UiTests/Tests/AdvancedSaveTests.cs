@@ -281,6 +281,7 @@ public sealed class AdvancedSaveTests
         if (crop)
         {
             app.OpenPicker(PickerButton.SaveClip).Cancel();
+            Retry.WhileFalse(() => app.Page.SaveButton.IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
             app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
         }
 

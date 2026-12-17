@@ -32,6 +32,7 @@ using System.IO;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 using System.Threading.Tasks;
+using System.Threading;
 using CommunityToolkit.WinUI.Controls;
 using FFMpegCore.Exceptions;
 using Point = Windows.Foundation.Point;
@@ -49,6 +50,7 @@ namespace ClipChopper.WinUIApp
     {
         private readonly AdvancedSaveSettings _saveSettings;
         private readonly EncoderCheck _encoders;
+        private readonly SemaphoreSlim _dialogGate = new(1, 1);
         private readonly SettingsFile _settingsFile;
         private Window? _advancedSaveWindow;
 
@@ -506,9 +508,8 @@ namespace ClipChopper.WinUIApp
                     Title = "Error",
                     Content = "Selected file does not exist",
                     CloseButtonText = "Ok",
-                    XamlRoot = RootGrid.XamlRoot,
                 };
-                await dialog.ShowAsync();
+                await ShowDialogAsync(dialog);
                 RefreshFolder();
                 return;
             }
@@ -633,7 +634,25 @@ namespace ClipChopper.WinUIApp
             return false;
         }
 
-        private async Task ShowEncoderErrorAsync(string encoder, bool trimmed)
+        private async Task ShowDialogAsync(ContentDialog dialog)
+        {
+            // A file can disappear while a save runs. WinUI allows one dialog per window.
+            await _dialogGate.WaitAsync();
+            try
+            {
+                if (Content.XamlRoot is { } root)
+                {
+                    dialog.XamlRoot = root;
+                    await dialog.ShowAsync();
+                }
+            }
+            finally
+            {
+                _dialogGate.Release();
+            }
+        }
+
+        private Task ShowEncoderErrorAsync(string encoder, bool trimmed)
         {
             var message = new TextBlock
             {
@@ -645,12 +664,11 @@ namespace ClipChopper.WinUIApp
             AutomationProperties.SetAutomationId(message, "EncoderError");
             var dialog = new ContentDialog
             {
-                XamlRoot = Content.XamlRoot,
                 Title = trimmed ? "The trim is safe. Cannot save the share copy." : "Cannot save this clip",
                 Content = message,
                 CloseButtonText = "Close",
             };
-            await dialog.ShowAsync();
+            return ShowDialogAsync(dialog);
         }
 
         private async Task<string?> PickSavePathAsync(FileInfo source)
@@ -735,11 +753,6 @@ namespace ClipChopper.WinUIApp
             }
             catch (Exception exception)
             {
-                if (Content.XamlRoot is not { } root)
-                {
-                    return;
-                }
-
                 var dialog = new EncodingErrorContentDialog
                 {
                     ViewModel =
@@ -750,9 +763,8 @@ namespace ClipChopper.WinUIApp
                                 string.Join(Environment.NewLine, processError.Result.StandardError)
                             : exception.Message,
                     },
-                    XamlRoot = root,
                 };
-                await dialog.ShowAsync();
+                await ShowDialogAsync(dialog);
             }
             finally
             {

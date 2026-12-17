@@ -26,7 +26,7 @@ public sealed class SaveFailureTests
         var trim = Path.Combine(settings.Path, "test.webm");
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
-        var log = ReadErrorAndClose(app);
+        var log = ReadErrorAndClose(app, trimSaved: false);
         Assert.Equal(settings.FilePath, Assert.Single(Directory.GetFiles(settings.Path)));
         Assert.Contains("WebM", log);
         Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
@@ -52,7 +52,7 @@ public sealed class SaveFailureTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
-        var log = ReadErrorAndClose(app);
+        var log = ReadErrorAndClose(app, trimSaved: true);
         Assert.Contains(unsupportedAudio, log, StringComparison.OrdinalIgnoreCase);
         Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
         Assert.Equal(previous, File.ReadAllText(existing));
@@ -74,14 +74,14 @@ public sealed class SaveFailureTests
         var trim = Path.Combine(settings.Path, "test.mkv");
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
-        var log = ReadErrorAndClose(app);
+        var log = ReadErrorAndClose(app, trimSaved: true);
         Assert.Contains("bitrate", log, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath])));
         using var media = Probe(trim);
         Assert.NotEmpty(media.RootElement.GetProperty("streams").EnumerateArray());
     }
 
-    private static string ReadErrorAndClose(ClipChopperApp app)
+    private static string ReadErrorAndClose(ClipChopperApp app, bool trimSaved)
     {
         var details = Retry.WhileNull(
             () => app.Window.FindFirstDescendant(factory => factory.ByName("View Log")),
@@ -90,6 +90,9 @@ public sealed class SaveFailureTests
             throwOnTimeout: true
         ).Result;
         Assert.NotNull(details);
+        var messages = app.Window.FindAllDescendants(factory => factory.ByControlType(ControlType.Text));
+        var summary = trimSaved ? "trim is safe" : "could not save the trim";
+        Assert.Contains(messages, message => message.Name.Contains(summary, StringComparison.OrdinalIgnoreCase));
         details.Patterns.ExpandCollapse.Pattern.Expand();
         var text = Retry.WhileNull(
             () => details.FindAllDescendants(factory => factory.ByControlType(ControlType.Text)).FirstOrDefault(item => item.Name != "View Log"),
