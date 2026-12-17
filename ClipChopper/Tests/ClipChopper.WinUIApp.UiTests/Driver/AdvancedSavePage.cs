@@ -1,3 +1,4 @@
+using System.Drawing;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -17,7 +18,25 @@ public sealed class AdvancedSavePage
 
     public IntPtr Handle { get; }
 
+    public Rectangle Bounds => Window.BoundingRectangle;
+
+    public bool IsMinimized => WindowStyleReader.IsMinimized(Handle);
+
     public bool HasSaveButton => Window.FindFirstDescendant(factory => factory.ByName("Save").And(factory.ByControlType(ControlType.Button))) != null;
+
+    public Rectangle MoveTo(Point location)
+    {
+        Window.Patterns.Transform.Pattern.Move(location.X, location.Y);
+        return Bounds;
+    }
+
+    public void Minimize()
+    {
+        var minimize = Window.FindFirstDescendant(factory => factory.ByAutomationId("Minimize"))
+            ?? throw new InvalidOperationException("The window has no Minimize button.");
+        minimize.Patterns.Invoke.Pattern.Invoke();
+        Retry.WhileFalse(() => IsMinimized, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+    }
 
     public void SelectTab(string name)
     {

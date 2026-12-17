@@ -6,7 +6,6 @@ using ClipChopper.WinUIApp.Interop;
 using CommunityToolkit.WinUI.Helpers;
 using FlyleafLib;
 using FlyleafLib.MediaPlayer;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -718,12 +717,15 @@ namespace ClipChopper.WinUIApp
             {
                 _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, EditorDefaults.FileTypes, AudioTracks, _settingsFile);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
-                var scale = RootGrid.XamlRoot.RasterizationScale;
-                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(
-                    (int)(EditorDefaults.AdvancedSaveWidth * scale),
-                    (int)(EditorDefaults.AdvancedSaveHeight * scale)
-                ));
             }
+
+            SecondaryWindowPlacement.PlaceOnOwnerDisplay(
+                _advancedSaveWindow.AppWindow,
+                AppWindow,
+                RootGrid.XamlRoot.RasterizationScale,
+                EditorDefaults.AdvancedSaveWidth,
+                EditorDefaults.AdvancedSaveHeight
+            );
 
             if (_launchOptions.UiTest)
             {
@@ -731,10 +733,6 @@ namespace ClipChopper.WinUIApp
             }
             else
             {
-                if (_advancedSaveWindow.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
-                {
-                    presenter.Restore();
-                }
                 _advancedSaveWindow.Activate();
             }
         }

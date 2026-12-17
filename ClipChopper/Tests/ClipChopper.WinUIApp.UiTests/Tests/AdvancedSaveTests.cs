@@ -1,6 +1,10 @@
+using System.Drawing;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using FlaUI.Core.Tools;
 using Xunit;
+using Screen = System.Windows.Forms.Screen;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
@@ -12,6 +16,57 @@ public sealed class AdvancedSaveTests
     public AdvancedSaveTests(TestClipFixture clip)
     {
         _clip = clip;
+    }
+
+    [UiFact]
+    public void CentersNewWindowsOnTheCurrentEditorDisplay()
+    {
+        using var app = _clip.OpenInApp();
+        foreach (var screen in Screen.AllScreens.OrderBy(screen => screen.Primary))
+        {
+            MoveEditor(app, screen);
+            var advanced = app.OpenAdvancedSave();
+            AssertCentered(app, advanced, screen.WorkingArea);
+            advanced.Close();
+        }
+    }
+
+    [UiFact]
+    public void MovesTheOpenWindowOnlyWhenTheEditorChangesDisplays()
+    {
+        using var app = _clip.OpenInApp();
+        var advanced = app.OpenAdvancedSave();
+        var original = Screen.FromRectangle(app.Window.BoundingRectangle);
+        var area = original.WorkingArea;
+        var manual = advanced.MoveTo(area.Location);
+
+        Assert.Equal(advanced.Handle, app.OpenAdvancedSave().Handle);
+        Assert.Equal(manual, advanced.Bounds);
+
+        foreach (var screen in Screen.AllScreens.Where(screen => !screen.Equals(original)))
+        {
+            MoveEditor(app, screen);
+            Assert.Equal(advanced.Handle, app.OpenAdvancedSave().Handle);
+            AssertCentered(app, advanced, screen.WorkingArea);
+
+            advanced.Minimize();
+            MoveEditor(app, original);
+            Assert.Equal(advanced.Handle, app.OpenAdvancedSave().Handle);
+            AssertCentered(app, advanced, area);
+        }
+    }
+
+    [UiFact]
+    public void RestoresTheMinimizedWindowAtItsManualPosition()
+    {
+        using var app = _clip.OpenInApp();
+        var advanced = app.OpenAdvancedSave();
+        var area = Screen.FromRectangle(app.Window.BoundingRectangle).WorkingArea;
+        var manual = advanced.MoveTo(area.Location);
+        advanced.Minimize();
+
+        Assert.Equal(advanced.Handle, app.OpenAdvancedSave().Handle);
+        AssertBounds(advanced, manual);
     }
 
     [UiFact]
@@ -147,5 +202,33 @@ public sealed class AdvancedSaveTests
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Output");
         Assert.True(reopened.IsFileTypeSelected(fileType));
+    }
+
+    private static void MoveEditor(ClipChopperApp app, Screen screen)
+    {
+        var area = screen.WorkingArea;
+        app.Window.Patterns.Transform.Pattern.Move(area.Left, area.Top);
+        Assert.Equal(screen, Screen.FromRectangle(app.Window.BoundingRectangle));
+    }
+
+    private static void AssertCentered(ClipChopperApp app, AdvancedSavePage advanced, Rectangle area)
+    {
+        var width = Math.Min(area.Width, CaptureRegions.Scale(EditorDefaults.AdvancedSaveWidth, app.WindowDpi));
+        var height = Math.Min(area.Height, CaptureRegions.Scale(EditorDefaults.AdvancedSaveHeight, app.WindowDpi));
+        var x = area.Left + (area.Width - width) / 2;
+        var y = area.Top + (area.Height - height) / 2;
+        AssertBounds(advanced, new Rectangle(x, y, width, height));
+    }
+
+    private static void AssertBounds(AdvancedSavePage advanced, Rectangle expected)
+    {
+        Retry.WhileFalse(
+            () => !advanced.IsMinimized && advanced.Bounds == expected,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false
+        );
+        Assert.False(advanced.IsMinimized);
+        Assert.Equal(expected, advanced.Bounds);
     }
 }
