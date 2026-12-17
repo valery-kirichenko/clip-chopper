@@ -64,7 +64,7 @@ namespace ClipChopper.WinUIApp
         SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
         private readonly ClipOpenState _clip = new();
         private SelectionRectangle? _selectionRectangle;
-        public ObservableCollection<Tuple<int, string>> AudioTracks { get; } = new();
+        public ObservableCollection<AudioTrack> AudioTracks { get; } = new();
         private FileInfo? SelectedFile => _clip.Source;
         private DirectoryInfo? _selectedFolder;
         private double savedWidth;
@@ -174,6 +174,7 @@ namespace ClipChopper.WinUIApp
                 OutputExtension = user.OutputExtension,
                 Video = appSettings.VideoSettings,
                 Presets = appSettings.VideoPresets,
+                Audio = new AudioSelection(appSettings.AudioSettings.Mode, []),
             };
             _sortAttribute = user.SortBy;
             _sortKind = user.Order;
@@ -242,9 +243,9 @@ namespace ClipChopper.WinUIApp
             AudioTrackSelector.Width = Double.NaN;
             double maxWidth = 0;
             TextBlock textBlock = new();
-            foreach (var obj in AudioTrackSelector.Items)
+            foreach (var track in AudioTracks)
             {
-                textBlock.Text = obj.ToString();
+                textBlock.Text = track.Name;
                 textBlock.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
                 if (textBlock.DesiredSize.Width > maxWidth)
                 {
@@ -323,7 +324,7 @@ namespace ClipChopper.WinUIApp
                 streamIndex++;
                 if (stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None) { continue; }
                 var name = AudioTrackLabel.Get(tracks, streamIndex, ++trackNumber);
-                AudioTracks.Add(new(streamIndex, name));
+                AudioTracks.Add(new(streamIndex, stream.StreamIndex, name));
             }
 
             AudioTrackSelector.SelectedIndex = 0;
@@ -529,6 +530,7 @@ namespace ClipChopper.WinUIApp
                 AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
             }
             AudioTracks.Clear();
+            _saveSettings.Audio = _saveSettings.Audio with { StreamIndices = [] };
         }
 
         /// <summary>
@@ -628,6 +630,7 @@ namespace ClipChopper.WinUIApp
             var start = TimeSpan.FromTicks(fragment.Start);
             var stop = TimeSpan.FromTicks(fragment.Stop);
             var profile = _saveSettings.Video;
+            var audio = _saveSettings.Audio;
             var share = profile.Reencode && CropButton.IsChecked != true;
             var trimmed = false;
             SaveAction.IsEnabled = false;
@@ -656,6 +659,7 @@ namespace ClipChopper.WinUIApp
                         start,
                         stop,
                         profile,
+                        audio,
                         progress => ShowSaveProgress("Encoding", progress)
                     );
                 }

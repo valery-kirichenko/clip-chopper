@@ -7,6 +7,9 @@
     "ExistingFolder": null
   },
   "UserSettings": {},
+  "AudioSettings": {
+    "Mode": "Mix"
+  },
   "VideoPresets": {
     "Cpu": "medium",
     "Nvenc": "p4"

@@ -263,9 +263,9 @@
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
                             <ComboBox x:Name="AudioTrackSelector" MinWidth="160" IsTabStop="False" ItemsSource="{Binding AudioTracks}"
-                                      SelectedValuePath="Item1" PlaceholderText="No Audio Tracks" VerticalAlignment="Stretch"
+                                      SelectedValuePath="PlayerIndex" PlaceholderText="No Audio Tracks" VerticalAlignment="Stretch"
                                       IsEnabled="{Binding Path=AudioTracks.Count, Converter={StaticResource IntToBooleanConverter}}"
-                                      SelectionChanged="AudioTrackSelector_SelectionChanged" DisplayMemberPath="Item2"/>
+                                      SelectionChanged="AudioTrackSelector_SelectionChanged" DisplayMemberPath="Name"/>
                             <Slider x:Name="VolumeSlider" IsTabStop="False"
                                     Maximum="{Binding Player.Config.Audio.VolumeMax, Mode=OneWay}"
                                     Value="{Binding Player.Audio.Volume, Mode=TwoWay}"

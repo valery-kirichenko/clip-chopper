@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Domain;
@@ -14,13 +15,14 @@ namespace ClipChopper.WinUIApp
             TimeSpan start,
             TimeSpan stop,
             VideoSettings profile,
+            AudioSelection audio,
             Action<double> progress
         )
         {
             var media = await FFProbe.AnalyseAsync(source);
             var video = media.PrimaryVideoStream ?? throw new InvalidOperationException("The source has no video stream.");
             var videoOptions = VideoArguments.Build(profile, video.BitRate);
-            var audioOptions = AudioArguments.MixToAac(media.AudioStreams.Count);
+            var audioOptions = AudioArguments.Build(audio, media.AudioStreams.Select(stream => stream.Index).ToArray());
             using var output = new PendingOutput(trimPath, ".mp4");
             await FFMpegArguments
                 .FromFileInput(source, false, options => options.WithStartTime(start).WithStopTime(stop))

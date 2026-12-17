@@ -10,6 +10,16 @@ public sealed class VideoArgumentsTests
     }
 
     [Fact]
+    public void TagsOnlyHevcForMp4Playback()
+    {
+        var profile = Profile();
+        Assert.Contains("-tag:v hvc1", VideoArguments.Build(profile with { Encoder = "libx265" }));
+        Assert.Contains("-tag:v hvc1", VideoArguments.Build(profile with { Encoder = "hevc_nvenc", Preset = "p5" }));
+        Assert.DoesNotContain("-tag:v", VideoArguments.Build(profile));
+        Assert.DoesNotContain("-tag:v", VideoArguments.Build(profile with { Encoder = "av1_nvenc", Preset = "p5" }));
+    }
+
+    [Fact]
     public void KeepAsIsIgnoresEncodingChoicesAndNeedsNoSourceBitrate()
     {
         var settings = Profile() with { Reencode = false, Height = 720, FrameRate = 30, BitrateKbps = null };

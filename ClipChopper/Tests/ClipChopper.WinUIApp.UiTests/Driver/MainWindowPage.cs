@@ -115,6 +115,11 @@ public sealed class MainWindowPage
         MarkEnd(endMs);
     }
 
+    public void SelectFile(string name)
+    {
+        FindByName(name, ControlType.ListItem).Patterns.SelectionItem.Pattern.Select();
+    }
+
     public void WaitForFileOrder(params string[] expected)
     {
         var files = _automation.ConditionFactory.ByControlType(ControlType.ListItem);
