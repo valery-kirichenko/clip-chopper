@@ -11,6 +11,10 @@ Clip Chopper trims videos on Windows. A standard trim copies the original video 
 
 Choose Open Folder and select a video. Mark the start and end of the clip. Press `Ctrl+S` and save the clip under a new name.
 
+In the development build, **Re-encode** also writes a share copy next to the trim. For example, saving `clip.mkv` creates `clip.share.mp4`.
+If that name exists, the app adds a number. The share copy mixes all audio tracks into one AAC track. The Audio page choices do not apply yet.
+For the trim alone, choose **Advanced Save → Video → Keep as is**. With Crop on, Save writes only the cropped video.
+
 ![Clip Chopper editor](https://user-images.githubusercontent.com/3050013/121750730-9c2eda00-cb15-11eb-8042-cdc6d01ad8a9.png)
 
 ## Build from source

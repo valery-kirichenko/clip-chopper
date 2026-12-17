@@ -10,7 +10,7 @@
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |
 
-The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for compression. Save still copies the video unless you crop it.
+The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for the share copy. Save uses the original recording and the current marks for both files.
 
 ## Validation and writes
 

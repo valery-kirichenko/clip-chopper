@@ -10,6 +10,7 @@ namespace ClipChopper.WinUIApp.UiTests.Driver;
 /// </summary>
 public sealed class PickerDialog
 {
+    private const string SaveButtonId = "1";
     private const string CancelButtonId = "2";
 
     private readonly IntPtr _handle;
@@ -40,11 +41,36 @@ public sealed class PickerDialog
         return result.Result ?? throw new TimeoutException("The picker did not show a file type.", result.LastException);
     }
 
+    public void SaveAs(string path)
+    {
+        var field = Retry.WhileNull(
+            () => _window.FindFirstDescendant(factory => factory.ByAutomationId("FileNameControlHost"))
+                ?.FindFirstDescendant(factory => factory.ByControlType(ControlType.Edit)),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        ).Result ?? throw new TimeoutException("The picker did not show a file name field.");
+        var value = field.Patterns.Value.Pattern;
+        value.SetValue(path);
+        if (value.Value.Value != path)
+        {
+            throw new InvalidOperationException("The picker did not accept the requested path.");
+        }
+
+        CloseWith(SaveButtonId);
+    }
+
     public void Cancel()
     {
-        var cancel = _window.FindFirstChild(factory => factory.ByAutomationId(CancelButtonId).And(factory.ByControlType(ControlType.Button)))
-            ?? throw new InvalidOperationException("The Cancel button of the picker dialog was not found.");
-        cancel.Patterns.Invoke.Pattern.Invoke();
+        CloseWith(CancelButtonId);
+    }
+
+    private void CloseWith(string buttonId)
+    {
+        var button = _window.FindFirstChild(factory => factory.ByAutomationId(buttonId).And(factory.ByControlType(ControlType.Button)))
+            ?? throw new InvalidOperationException($"The picker button {buttonId} was not found.");
+        button.Patterns.Invoke.Pattern.Invoke();
         var closed = Retry.WhileFalse(() => !OwnedDialogFinder.IsOpen(_handle), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: false, ignoreException: true);
         if (!closed.Result)
         {

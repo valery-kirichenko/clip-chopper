@@ -1,0 +1,45 @@
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using Xunit;
+
+namespace ClipChopper.WinUIApp.UiTests.Tests;
+
+public sealed class PendingOutputTests
+{
+    public PendingOutputTests()
+    {
+    }
+
+    [Fact]
+    public void FailedEncodeLeavesTheFinishedTrimAndNoPartialCopy()
+    {
+        using var folder = new TestSettingsFolder();
+        var path = Path.Combine(folder.Path, "clip.mp4");
+        const string original = "completed trim";
+        File.WriteAllText(path, original);
+
+        using (var output = new PendingOutput(path, ".mp4"))
+        {
+            File.WriteAllText(output.TemporaryPath, "partial copy");
+        }
+
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));
+        Assert.Equal(original, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void TrimCannotReplaceAFileThatAppearedDuringEncoding()
+    {
+        using var folder = new TestSettingsFolder();
+        var path = Path.Combine(folder.Path, "clip.mp4");
+        const string other = "another save";
+        using (var output = new PendingOutput(path, ".mp4"))
+        {
+            File.WriteAllText(output.TemporaryPath, "trim");
+            File.WriteAllText(path, other);
+            Assert.Throws<IOException>(output.PublishTrim);
+        }
+
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));
+        Assert.Equal(other, File.ReadAllText(path));
+    }
+}

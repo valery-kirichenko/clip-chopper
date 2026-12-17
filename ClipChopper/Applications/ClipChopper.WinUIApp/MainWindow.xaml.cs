@@ -603,7 +603,7 @@ namespace ClipChopper.WinUIApp
 
         private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            if (SelectedFile is not { } source || _clip.Range is not { } fragment)
+            if (!SaveAction.IsEnabled || SelectedFile is not { } source || _clip.Range is not { } fragment)
             {
                 return;
             }
@@ -620,21 +620,91 @@ namespace ClipChopper.WinUIApp
                 savePicker.FileTypeChoices.Add(label, new List<string> { extension });
             }
             var file = await savePicker.PickSaveFileAsync();
-            if (file == null || SelectedFile != source || _clip.Range != fragment)
+            if (file == null || !SaveAction.IsEnabled || SelectedFile != source || _clip.Range != fragment)
             {
                 return;
             }
 
+            var start = TimeSpan.FromTicks(fragment.Start);
+            var stop = TimeSpan.FromTicks(fragment.Stop);
+            var profile = _saveSettings.Video;
+            var share = profile.Reencode && CropButton.IsChecked != true;
+            var trimmed = false;
+            SaveAction.IsEnabled = false;
+            try
+            {
+                if (string.Equals(source.FullName, Path.GetFullPath(file.Path), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("Choose a different file from the source recording.");
+                }
+
+                if (stop <= start)
+                {
+                    throw new InvalidOperationException("The end mark must be after the start mark.");
+                }
+
+                using var output = new PendingOutput(file.Path, Path.GetExtension(file.Path));
+                await TrimAsync(source.FullName, output.TemporaryPath, start, stop);
+                output.PublishTrim();
+                trimmed = true;
+                if (share)
+                {
+                    SaveButtonText.Text = "Encoding...";
+                    await ShareEncoder.EncodeAsync(
+                        source.FullName,
+                        file.Path,
+                        start,
+                        stop,
+                        profile,
+                        progress => ShowSaveProgress("Encoding", progress)
+                    );
+                }
+            }
+            catch (Exception exception)
+            {
+                var dialog = new EncodingErrorContentDialog
+                {
+                    ViewModel =
+                    {
+                        ErrorText = trimmed ? "The trim is safe. The share copy failed." : "Could not save the trim.",
+                        Log = exception is FFMpegProcessException processError
+                            ? string.Join(Environment.NewLine, processError.Result.StandardError)
+                            : exception.Message,
+                    },
+                    XamlRoot = Content.XamlRoot,
+                };
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                SaveButtonText.Text = "Save...";
+                SaveAction.IsEnabled = true;
+            }
+        }
+
+        private void ShowSaveProgress(string stage, double progress)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!SaveAction.IsEnabled)
+                {
+                    SaveButtonText.Text = $"{stage} {Math.Round(progress)}%";
+                }
+            });
+        }
+
+        private async Task TrimAsync(string source, string destination, TimeSpan start, TimeSpan stop)
+        {
             var arguments = FFMpegArguments
-                .FromFileInput(source.FullName, false, options => options
+                .FromFileInput(source, false, options => options
                     .WithHardwareAcceleration()
                     .WithCustomArgument("-init_hw_device opencl=ocl")
                     .WithCustomArgument("-filter_hw_device ocl")
                     .WithCustomArgument("-extra_hw_frames 3")
-                    .WithStartTime(new TimeSpan(fragment.Start))
-                    .WithStopTime(new TimeSpan(fragment.Stop))
+                    .WithStartTime(start)
+                    .WithStopTime(stop)
                 )
-                .OutputToFile(file.Path, true, options =>
+                .OutputToFile(destination, true, options =>
                 {
                     options.WithMapMetadata(0);
                     if (CropButton.IsChecked == true && _selectionRectangle != null)
@@ -676,32 +746,9 @@ namespace ClipChopper.WinUIApp
                         .WithMap(0, StreamType.All, Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
                         .WithMap(0, StreamType.All, Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
                 })
-                .NotifyOnPercentageProgress(
-                    p => DispatcherQueue.TryEnqueue(() => SaveButtonText.Text = Math.Round(p) + "%..."),
-                    new TimeSpan(fragment.Stop - fragment.Start)
-                );
+                .NotifyOnPercentageProgress(progress => ShowSaveProgress("Trimming", progress), stop - start);
             Debug.WriteLine(arguments.Arguments);
-            SaveButton.IsEnabled = false;
-            try
-            {
-                await arguments.ProcessAsynchronously();
-            } catch (FFMpegException exception)
-            {
-                File.Delete(file.Path);
-                var dialog = new EncodingErrorContentDialog()
-                {
-                    ViewModel = {
-                        Log = exception is FFMpegProcessException processError
-                            ? string.Join(Environment.NewLine, processError.Result.StandardError)
-                            : exception.Message,
-                    },
-                    XamlRoot = Content.XamlRoot,
-                };
-                await dialog.ShowAsync();
-            }
-
-            SaveButtonText.Text = "Save...";
-            SaveButton.IsEnabled = true;
+            await arguments.ProcessAsynchronously();
         }
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
