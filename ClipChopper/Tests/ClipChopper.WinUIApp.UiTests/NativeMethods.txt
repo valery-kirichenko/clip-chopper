@@ -5,6 +5,8 @@ CreateJobObject
 CreateProcess
 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 EnumDesktopWindows
+EnumDisplayMonitors
+GetMonitorInfo
 GetClassName
 GetDpiAwarenessContextForProcess
 GetDpiForWindow
@@ -16,6 +18,15 @@ GetWindowLongPtr
 GetWindowThreadProcessId
 IsWindow
 IsWindowVisible
+IsZoomed
+IsIconic
+SendMessage
+PostMessage
+WM_SYSCOMMAND
+WM_CLOSE
+SC_MAXIMIZE
+SC_RESTORE
+SC_MINIMIZE
 OpenInputDesktop
 OpenProcessToken
 PrintWindow

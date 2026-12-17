@@ -75,14 +75,14 @@ public sealed class TestClipFixture : IDisposable
         }
     }
 
-    internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip = true)
+    internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip = true, AppLaunchOptions? options = null)
     {
         const string variable = AppConstants.SettingsTestRootVariable;
         var previous = Environment.GetEnvironmentVariable(variable);
         try
         {
             Environment.SetEnvironmentVariable(variable, directory);
-            return openClip ? OpenInApp() : ClipChopperApp.Launch(new AppLaunchOptions());
+            return openClip ? OpenInApp(options) : ClipChopperApp.Launch(options ?? new AppLaunchOptions());
         }
         finally
         {

@@ -1,4 +1,4 @@
 namespace ClipChopper.Configuration
 {
-    public sealed record AppSettings(FFmpegSettings? FFmpegSettings, UserSettings UserSettings);
+    public sealed record AppSettings(FFmpegSettings? FFmpegSettings, UserSettings UserSettings, WindowSettings? WindowSettings);
 }

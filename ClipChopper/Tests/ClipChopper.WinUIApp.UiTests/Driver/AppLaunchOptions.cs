@@ -19,7 +19,7 @@ public sealed record AppLaunchOptions
     /// <summary>
     /// The screen position of the window in physical pixels.
     /// </summary>
-    public Point WindowPosition { get; init; } = new(100, 100);
+    public Point? WindowPosition { get; init; } = new Point(100, 100);
 
     /// <summary>
     /// The window size in physical pixels. Leave both sizes null to let the app size its own window.

@@ -6,6 +6,11 @@ namespace ClipChopper.Configuration
     {
         public static IReadOnlyList<string> FileTypes { get; } = [".mp4", ".mkv", ".webm", ".mov"];
 
+        public const int WindowWidth = 1280;
+        public const int WindowHeight = 720;
+        public const int MinimumWindowWidth = 320;
+        public const int MinimumWindowHeight = 200;
+        public const int StandardDpi = 96;
         public const int AdvancedSaveWidth = 520;
         public const int AdvancedSaveHeight = 600;
         public const int AudioTrackPadding = 32;

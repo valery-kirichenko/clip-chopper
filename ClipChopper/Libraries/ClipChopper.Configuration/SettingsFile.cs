@@ -44,24 +44,30 @@ namespace ClipChopper.Configuration
 
                 var media = elevated ? trusted : ReadFFmpegSettings(configuration);
                 var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettings>() ?? new UserSettings();
-                return new AppSettings(media, new UserSettingsValidator().ApplyDefaults(user));
+                var window = ReadValidated(() => configuration.GetSection(nameof(WindowSettings)).Get<WindowSettings>());
+                return new AppSettings(media, new UserSettingsValidator().ApplyDefaults(user), window);
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new UserSettings());
+                return new AppSettings(trusted, new UserSettings(), null);
             }
         }
 
         private static FFmpegSettings? ReadFFmpegSettings(IConfiguration configuration)
         {
-            FFmpegSettings? options;
+            return ReadValidated(() => configuration.GetRequiredSection(nameof(FFmpegSettings)).Get<FFmpegSettings>());
+        }
+
+        private static T? ReadValidated<T>(Func<T?> bind) where T : class
+        {
+            T? options;
             try
             {
-                options = configuration.GetRequiredSection(nameof(FFmpegSettings)).Get<FFmpegSettings>();
+                options = bind();
             }
             catch (InvalidOperationException)
             {
-                // A failed URI or version conversion needs Retry, but the UserSettings section is still readable.
+                // A conversion error affects only this section.
                 return null;
             }
 
@@ -72,16 +78,21 @@ namespace ClipChopper.Configuration
 
         public bool TrySave(string key, string? value)
         {
-            return TrySave(nameof(UserSettings), key, value);
+            return TrySave(nameof(UserSettings), new JsonObject { [key] = value });
+        }
+
+        public bool TrySaveWindow(WindowSettings window)
+        {
+            return JsonSerializer.SerializeToNode(window) is JsonObject changes && TrySave(nameof(WindowSettings), changes);
         }
 
         public bool TrySaveFFmpegFolder(string folder)
         {
             return FFmpegSettingsValidator.IsAbsoluteFolder(folder) &&
-                TrySave(nameof(FFmpegSettings), nameof(FFmpegSettings.ExistingFolder), folder);
+                TrySave(nameof(FFmpegSettings), new JsonObject { [nameof(FFmpegSettings.ExistingFolder)] = folder });
         }
 
-        private bool TrySave(string section, string key, string? value)
+        private bool TrySave(string section, JsonObject changes)
         {
             if (_directory == null)
             {
@@ -115,8 +126,11 @@ namespace ClipChopper.Configuration
                     return false;
                 }
 
-                settings.Remove(ConfigurationPath.Combine(section, key));
-                options[key] = value;
+                foreach (var (key, value) in changes)
+                {
+                    settings.Remove(ConfigurationPath.Combine(section, key));
+                    options[key] = value?.DeepClone();
+                }
 
                 try
                 {

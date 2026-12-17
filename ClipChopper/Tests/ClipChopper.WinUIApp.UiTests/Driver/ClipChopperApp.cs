@@ -45,6 +45,12 @@ public sealed class ClipChopperApp : IDisposable
 
     public bool HasNoActivateStyle => WindowStyleReader.HasNoActivateStyle(_windowHandle);
 
+    public bool IsMaximized => DesktopWindows.IsMaximized(_windowHandle);
+    public bool IsMinimized => DesktopWindows.IsMinimized(_windowHandle);
+    public void Maximize() => DesktopWindows.Maximize(_windowHandle);
+    public void Restore() => DesktopWindows.Restore(_windowHandle);
+    public void Minimize() => DesktopWindows.Minimize(_windowHandle);
+
     public int ProcessId => _process.Id;
 
     public string? DesktopName => _desktop?.Name;
@@ -65,11 +71,13 @@ public sealed class ClipChopperApp : IDisposable
             automation = new UIA3Automation();
             var windowHandle = MainWindowFinder.WaitForHandle(process, desktop?.Handle, options.StartTimeout, UiTiming.PollInterval);
             var window = automation.FromHandle(windowHandle).AsWindow();
-            var transform = window.Patterns.Transform.Pattern;
-            transform.Move(options.WindowPosition.X, options.WindowPosition.Y);
+            if (options.WindowPosition is { } position)
+            {
+                window.Patterns.Transform.Pattern.Move(position.X, position.Y);
+            }
             if (ResolveWindowSize(options, windowHandle) is { } windowSize)
             {
-                transform.Resize(windowSize.Width, windowSize.Height);
+                window.Patterns.Transform.Pattern.Resize(windowSize.Width, windowSize.Height);
                 WaitForSize(window, windowSize);
             }
             return new ClipChopperApp(process, automation, job, desktop, windowHandle, window);
@@ -154,7 +162,17 @@ public sealed class ClipChopperApp : IDisposable
 
     public bool CloseMainWindow()
     {
-        InvokeCloseButton(Window);
+        if (IsMinimized)
+        {
+            if (!DesktopWindows.Close(_windowHandle))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            InvokeCloseButton(Window);
+        }
         return _process.WaitForExit(UiTiming.Timeout) && _process.ExitCode == 0;
     }
 

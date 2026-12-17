@@ -7,6 +7,14 @@ namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal static class DesktopWindows
 {
+    public static bool IsMaximized(IntPtr handle) => PInvoke.IsZoomed((HWND)handle);
+    public static bool IsMinimized(IntPtr handle) => PInvoke.IsIconic((HWND)handle);
+
+    public static void Maximize(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_MAXIMIZE, default);
+    public static void Restore(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_RESTORE, default);
+    public static void Minimize(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_MINIMIZE, default);
+    public static bool Close(IntPtr handle) => PInvoke.PostMessage((HWND)handle, PInvoke.WM_CLOSE, default, default);
+
     public static IReadOnlyList<IntPtr> FindVisible(CloseDesktopSafeHandle? desktop, int processId)
     {
         return Enumerate(desktop).Where(window => IsVisibleWindowOf(window, processId)).ToList();
