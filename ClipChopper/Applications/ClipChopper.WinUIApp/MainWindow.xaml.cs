@@ -814,10 +814,15 @@ namespace ClipChopper.WinUIApp
 
         private Task TrimAsync(string source, string destination, TimeSpan start, TimeSpan stop)
         {
+            // MP4 rebuilds timecode from video metadata. Mapping the MOV tmcd track directly fails.
+            var extension = Path.GetExtension(destination).ToLowerInvariant();
+            var data = Player.MainDemuxer.DataStreams.Where(stream =>
+                extension == ".mov" || (extension == ".mp4" && stream.CodecID == Flyleaf.FFmpeg.AVCodecID.BinData)
+            );
             var streams = Player.Video.Streams.Select(stream => stream.StreamIndex)
                 .Concat(Player.Audio.Streams.Select(stream => stream.StreamIndex))
                 .Concat(Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
-                .Concat(Player.MainDemuxer.DataStreams.Select(stream => stream.StreamIndex));
+                .Concat(data.Select(stream => stream.StreamIndex));
             return ClipTrimmer.TrimAsync(
                 source,
                 destination,
