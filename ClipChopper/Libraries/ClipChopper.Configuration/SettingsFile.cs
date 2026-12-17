@@ -40,6 +40,7 @@ namespace ClipChopper.Configuration
             var basePresets = ReadPresets(configuration) ?? throw new InvalidOperationException("Invalid embedded video presets.");
             var baseVideo = ReadVideo(configuration, basePresets) ?? throw new InvalidOperationException("Invalid embedded video profile.");
             var baseAudio = ReadAudio(configuration) ?? throw new InvalidOperationException("Invalid embedded audio mode.");
+            var baseShare = ReadShare(configuration) ?? throw new InvalidOperationException("Invalid embedded share settings.");
             try
             {
                 if (_directory != null)
@@ -57,13 +58,19 @@ namespace ClipChopper.Configuration
                     window,
                     ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
                     presets,
-                    ReadAudio(configuration) ?? baseAudio
+                    ReadAudio(configuration) ?? baseAudio,
+                    ReadShare(configuration) ?? baseShare
                 );
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio);
+                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio, baseShare);
             }
+        }
+
+        private static ShareSettings? ReadShare(IConfiguration configuration)
+        {
+            return ReadValidated(() => configuration.GetSection(nameof(ShareSettings)).Get<ShareSettings>());
         }
 
         private static AudioSettings? ReadAudio(IConfiguration configuration)
@@ -126,6 +133,11 @@ namespace ClipChopper.Configuration
             });
         }
 
+        public bool TrySaveShare(ShareSettings share)
+        {
+            return JsonSerializer.SerializeToNode(share) is JsonObject changes && TrySave(nameof(ShareSettings), changes);
+        }
+
         public bool TrySaveAudio(AudioMode mode)
         {
             return Enum.IsDefined(mode) && TrySave(nameof(AudioSettings), new JsonObject { [nameof(AudioSettings.Mode)] = mode.ToString() });
@@ -178,7 +190,7 @@ namespace ClipChopper.Configuration
                 if (settings[section] is not JsonObject options)
                 {
                     // A partial update cannot repair a damaged section.
-                    if (settings[section] != null && section != nameof(WindowSettings) && section != nameof(VideoSettings) && section != nameof(AudioSettings))
+                    if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings) or nameof(AudioSettings) or nameof(ShareSettings)))
                     {
                         return false;
                     }

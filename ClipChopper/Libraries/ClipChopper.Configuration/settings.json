@@ -7,6 +7,10 @@
     "ExistingFolder": null
   },
   "UserSettings": {},
+  "ShareSettings": {
+    "SeparateFile": true,
+    "UseTrimmedFile": false
+  },
   "AudioSettings": {
     "Mode": "Mix"
   },

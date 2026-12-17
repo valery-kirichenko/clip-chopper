@@ -66,13 +66,19 @@ Check [GitHub Releases][releases] for available installers.
 
 Open the menu next to Save and choose **Advanced Save → Video**. With the default profile, the app re-encodes a separate MP4 from the original marks.
 
-| Choice | Files for a trim named `clip.mkv` |
+| Choice | Files for a source named `game.mkv` with Save |
 | --- | --- |
-| Re-encode | `clip.mkv` and `clip.share.mp4` |
-| Keep as is | `clip.mkv` |
-| Crop on | Only the cropped `clip.mkv` |
+| Re-encode with **Write the compressed file separately** on | `Trimmed game.mkv` and `Trimmed game.share.mp4` |
+| Re-encode with the checkbox off | `game.share.mp4` |
+| Keep as is with either choice | `Trimmed game.mkv` |
+| Crop on | Only the cropped `Trimmed game.mkv` |
 
-If the share name exists, the app adds a number, such as `clip.share_1.mp4`.
+On **Advanced Save → Output**, choose the source for the separate MP4.
+By default, the MP4 starts at the marked frame of the original recording.
+Choose **Finished trim** to encode the whole trim, which can start at an earlier keyframe.
+With Crop and the checkbox off, Re-encode uses the original marks. **Save as** then accepts an MP4 name only.
+With Crop on, choose the trim file type for the cropped video.
+The app remembers both choices. With a name collision, Save adds a number instead of replacing a file.
 
 At startup, Clip Chopper asks FFmpeg to encode one frame with each listed video encoder that the app offers.
 Check the results under **Advanced Save → Video**. After a driver change, select **Re-check encoders**.
