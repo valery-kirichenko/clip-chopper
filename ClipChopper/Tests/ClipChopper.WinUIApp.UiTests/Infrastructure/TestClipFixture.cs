@@ -27,7 +27,7 @@ public sealed class TestClipFixture : IDisposable
     {
     }
 
-    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string? extension = null, string audioCodec = "aac")
+    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string? extension = null, string audioCodec = "aac", bool cameraData = false)
     {
         if (ffmpegPath == null)
         {
@@ -40,7 +40,7 @@ public sealed class TestClipFixture : IDisposable
         ClipPath = Path.Combine(_folder, "test-clip" + (extension ?? ".mp4"));
         try
         {
-            MakeClip(ffmpegPath, ClipPath, twoAudioTracks, audioCodec);
+            MakeClip(ffmpegPath, ClipPath, twoAudioTracks, audioCodec, cameraData);
         }
         catch
         {
@@ -128,7 +128,7 @@ public sealed class TestClipFixture : IDisposable
         }
     }
 
-    private static void MakeClip(string ffmpegPath, string path, bool twoAudioTracks, string audioCodec)
+    private static void MakeClip(string ffmpegPath, string path, bool twoAudioTracks, string audioCodec, bool cameraData)
     {
         var startInfo = new ProcessStartInfo(ffmpegPath)
         {
@@ -137,16 +137,31 @@ public sealed class TestClipFixture : IDisposable
             CreateNoWindow = true,
         };
         string[] extraTrack = twoAudioTracks
-            ? ["-f", "lavfi", "-i", "sine=frequency=880:duration=10", "-map", "0:v", "-map", "1:a", "-map", "2:a"]
+            ? ["-f", "lavfi", "-i", "sine=frequency=880:duration=10"]
             : [];
+        string[] extraAudioMap = twoAudioTracks ? ["-map", "2:a"] : [];
+        string[] dataInput = [];
+        string[] dataOptions = ["-shortest"];
+        if (cameraData)
+        {
+            var payload = Path.ChangeExtension(path, ".bin");
+            File.WriteAllText(payload, "Camera telemetry");
+            dataInput = ["-f", "data", "-i", payload];
+            // The single telemetry packet has no duration. With -shortest it ends the video immediately.
+            dataOptions = ["-map", twoAudioTracks ? "3:d" : "2:d", "-c:d", "copy", "-tag:d", "gpmd", "-timecode", "01:00:00:00"];
+        }
         string[] arguments =
         [
             "-hide_banner", "-loglevel", "error", "-y",
             "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=10",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=10",
             .. extraTrack,
+            .. dataInput,
+            "-map", "0:v", "-map", "1:a",
+            .. extraAudioMap,
+            .. dataOptions,
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30",
-            "-c:a", audioCodec, "-shortest", path,
+            "-c:a", audioCodec, path,
         ];
         foreach (var argument in arguments)
         {

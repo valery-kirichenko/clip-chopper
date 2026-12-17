@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -39,6 +40,45 @@ public sealed class QuickSaveTests
         Assert.Equal(FirstVideoPacketHash(clip.ClipPath, StartMs), FirstVideoPacketHash(trim, 0));
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
         AssertAudioTones(copy, includeFirstTrack: true);
+    }
+
+    [UiTheory]
+    [InlineData(".mp4")]
+    [InlineData(".mkv")]
+    [InlineData(".mov")]
+    public void MovWithTimecodeKeepsVideoAndBothAudioTracks(string extension)
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(FFmpegPath, twoAudioTracks: true, extension: ".mov", cameraData: true);
+        using var source = Probe(clip.ClipPath);
+        var input = source.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.Contains(input, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
+        Assert.Contains(input, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
+        var options = new { UserSettings = new { OutputExtension = extension }, VideoSettings = new { Reencode = false } };
+        File.WriteAllText(settings.FilePath, JsonSerializer.Serialize(options));
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+        var directory = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
+        var trim = Path.Combine(directory, Path.ChangeExtension($"Trimmed {clip.FileName}", extension));
+
+        SaveAndWait(app, trim);
+
+        using var output = Probe(trim);
+        var streams = output.RootElement.GetProperty("streams").EnumerateArray();
+        var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
+        Assert.Equal("h264", video.GetProperty("codec_name").GetString());
+        var audio = streams.Where(stream => stream.GetProperty("codec_type").GetString() == "audio").ToArray();
+        Assert.Equal(2, audio.Length);
+        Assert.All(audio, track => Assert.Equal("aac", track.GetProperty("codec_name").GetString()));
+        if (extension != ".mkv")
+        {
+            Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
+            Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
+        }
+        else
+        {
+            Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "data");
+        }
     }
 
     [UiFact]
