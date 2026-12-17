@@ -43,6 +43,9 @@ jobs:
 
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4
+      env:
+        # Manual C# builds need a full database. Skip the unsupported overlay attempt.
+        CODEQL_OVERLAY_DATABASE_MODE: none
       with:
         languages: ${{ matrix.language }}
         # A manual build lets the job set the solution, the configuration and the platform.
