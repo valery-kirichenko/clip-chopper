@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
@@ -12,7 +11,6 @@ namespace ClipChopper.WinUIApp
 
         internal AdvancedSaveWindow(
             AdvancedSaveSettings settings,
-            IReadOnlyList<string> extensions,
             ObservableCollection<AudioTrack> audioTracks,
             SettingsFile settingsFile,
             EncoderCheck encoders
@@ -26,7 +24,7 @@ namespace ClipChopper.WinUIApp
             AudioPage.SetTracks(settings, audioTracks, settingsFile);
             VideoPage.SetProfile(settings, settingsFile);
             VideoPage.ShowEncoders(encoders);
-            OutputPage.SetOutput(settings, extensions, settingsFile, AppWindow.Id);
+            OutputPage.SetOutput(settings, settingsFile, AppWindow.Id);
             Pages.SelectionChanged += (_, _) => OutputPage.ShowShareMode(settings);
         }
 

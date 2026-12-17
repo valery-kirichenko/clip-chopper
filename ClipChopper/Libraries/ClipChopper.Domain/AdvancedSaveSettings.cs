@@ -13,7 +13,7 @@ namespace ClipChopper.Domain
         /// <summary>
         /// The file type for Save and the initial type for Save as. Null keeps the source type.
         /// </summary>
-        public string? OutputExtension { get; set; }
+        public VideoExtension? OutputExtension { get; set; }
         public string? OutputFolder { get; set; }
 
         public bool HasUnsavedOutput { get; set; }

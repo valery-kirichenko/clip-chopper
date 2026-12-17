@@ -1,18 +1,17 @@
 using System;
-using System.IO;
 using System.Threading.Tasks;
 
 namespace ClipChopper.WinUIApp
 {
     internal sealed class ClipOpenState
     {
-        public FileInfo? Source { get; private set; }
+        public VideoFile? Source { get; private set; }
 
         public int Version { get; private set; }
 
         public FragmentSelection? Range { get; private set; }
 
-        public void Select(FileInfo? source)
+        public void Select(VideoFile? source)
         {
             Version++;
             Source = source;

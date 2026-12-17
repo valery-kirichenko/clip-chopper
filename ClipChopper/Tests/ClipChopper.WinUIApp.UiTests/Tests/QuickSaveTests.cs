@@ -110,7 +110,7 @@ public sealed class QuickSaveTests
         advanced.Close();
         var saved = new SettingsFile(settings.Path).Load().UserSettings;
         Assert.Null(saved.OutputFolder);
-        Assert.Equal(Path.GetExtension(name), saved.OutputExtension);
+        Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
         SaveAndWait(restarted, Path.Combine(source, name));
         Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path)));

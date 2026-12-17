@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using Microsoft.UI;
@@ -22,16 +21,15 @@ namespace ClipChopper.WinUIApp
 
         internal void SetOutput(
             AdvancedSaveSettings settings,
-            IReadOnlyList<string> extensions,
             SettingsFile settingsFile,
             WindowId owner
         )
         {
             FileTypes.Items.Add("Same as source");
             FileTypes.SelectedIndex = 0;
-            foreach (var extension in extensions)
+            foreach (var extension in VideoExtension.All)
             {
-                FileTypes.Items.Add(extension[1..].ToUpperInvariant());
+                FileTypes.Items.Add(extension.Label);
                 if (extension == settings.OutputExtension)
                 {
                     FileTypes.SelectedIndex = FileTypes.Items.Count - 1;
@@ -46,7 +44,7 @@ namespace ClipChopper.WinUIApp
             FileTypes.SelectionChanged += (_, _) =>
             {
                 var index = FileTypes.SelectedIndex;
-                var extension = index > 0 ? extensions[index - 1] : null;
+                VideoExtension? extension = index > 0 ? VideoExtension.All[index - 1] : null;
                 if (index < 0 || extension == settings.OutputExtension)
                 {
                     return;
