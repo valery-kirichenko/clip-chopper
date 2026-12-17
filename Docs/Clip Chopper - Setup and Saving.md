@@ -49,6 +49,14 @@ The script copies only missing values. It leaves existing values and the registr
 [Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of one clip.
 From version 2.1, **Advanced Save → Output** sets the default file type.
 
+### Set clip times from version 2.2
+
+Press `I` to mark the start at the current position. Press `O` to mark the end.
+For exact times, select the clock next to the Start and End buttons.
+Enter minutes and seconds (`1:05` or `01:05.5`) or hours, minutes and seconds (`1:02:30`).
+For End, you can also enter a duration from Start. For example, `+45` adds 45 seconds and `+1:10` adds 70 seconds.
+Select **Apply** to set both marks. An invalid range leaves both marks unchanged.
+
 ### Save with one action from version 2.2
 
 Select **Save** or press `Ctrl+S` to write the clip beside the source video without a dialog.
