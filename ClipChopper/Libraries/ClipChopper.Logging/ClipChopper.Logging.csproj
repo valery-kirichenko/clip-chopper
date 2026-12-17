@@ -1,23 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Library</OutputType>
-    <TargetFramework>$(LibraryTargetFramework)</TargetFramework>
-    <RootNamespace>ClipChopper.Logging</RootNamespace>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <Authors>Valery Kirichenko; Vasily Vasilyev</Authors>
-    <Company>$(Product)</Company>
-    <NeutralLanguage>en-US</NeutralLanguage>
-    <RepositoryUrl>https://github.com/valery-kirichenko/clip-chopper</RepositoryUrl>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Acolyte.NET" />
-    <PackageReference Include="MinVer" PrivateAssets="all" />
     <PackageReference Include="NLog" />
     <PackageReference Include="NLog.Schema" PrivateAssets="all" />
   </ItemGroup>

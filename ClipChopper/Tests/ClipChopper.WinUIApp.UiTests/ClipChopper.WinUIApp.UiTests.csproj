@@ -3,9 +3,8 @@
   <PropertyGroup>
     <TargetFramework>$(UiTestTargetFramework)</TargetFramework>
     <TargetPlatformMinVersion>$(WinUIAppTargetPlatformMinVersion)</TargetPlatformMinVersion>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <AppSource>..\..\Applications\ClipChopper.WinUIApp</AppSource>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,17 +12,14 @@
     <PackageReference Include="FlaUI.Core" />
     <PackageReference Include="FlaUI.UIA3" />
     <PackageReference Include="FlyleafLib" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Libraries\ClipChopper.Compression\ClipChopper.Compression.csproj" />
     <ProjectReference Include="..\..\Libraries\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
     <!-- The tests need the x64 app even when the solution selects ARM64 or x86. -->
-    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipChopper.WinUIApp.csproj"
+    <ProjectReference Include="$(AppSource)\ClipChopper.WinUIApp.csproj"
                       ReferenceOutputAssembly="false"
                       Private="false"
                       SkipGetTargetFrameworkProperties="true"
@@ -32,41 +28,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Compile the same logic in the app and the plain tests. -->
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegBinaries.cs" Link="FFmpegBinaries.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\EncoderCheck.cs" Link="EncoderCheck.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CrashLog.cs" Link="CrashLog.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\PendingOutput.cs" Link="PendingOutput.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipTrimmer.cs" Link="ClipTrimmer.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ShareEncoder.cs" Link="ShareEncoder.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegDownload\*.cs" Link="FFmpegDownload\%(Filename)%(Extension)" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegInstallation.cs" Link="FFmpegInstallation.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\AudioTrackLabel.cs" Link="AudioTrackLabel.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipOpenState.cs" Link="ClipOpenState.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\EditorWindowBounds.cs" Link="EditorWindowBounds.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FragmentSelection.cs" Link="FragmentSelection.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\WindowBounds.cs" Link="WindowBounds.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CommandLine\LaunchOptionNames.cs" Link="CommandLine\LaunchOptionNames.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CommandLine\LaunchOptions.cs" Link="CommandLine\LaunchOptions.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CommandLine\LaunchOptionsParser.cs" Link="CommandLine\LaunchOptionsParser.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\CommandLine\LaunchTheme.cs" Link="CommandLine\LaunchTheme.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\Automation\RangeStatusFormat.cs" Link="Automation\RangeStatusFormat.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\Automation\MuteStatusFormat.cs" Link="Automation\MuteStatusFormat.cs" />
+    <!-- The editor builds separately. Only its UI-independent sources belong in this test assembly. -->
+    <Compile Include="$(AppSource)\Core\**\*.cs" LinkBase="Core" />
   </ItemGroup>
 
   <ItemGroup>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>AppExePath</_Parameter1>
-      <_Parameter2>$(ArtifactsPath)\bin\ClipChopper.WinUIApp\$(Configuration.ToLowerInvariant())_win-x64\$(Product).exe</_Parameter2>
-    </AssemblyAttribute>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>ArtifactsDir</_Parameter1>
-      <_Parameter2>$(ArtifactsPath)\ui-tests</_Parameter2>
-    </AssemblyAttribute>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>TestProjectDir</_Parameter1>
-      <_Parameter2>$(MSBuildThisFileDirectory)</_Parameter2>
-    </AssemblyAttribute>
+    <AssemblyMetadata Include="AppExePath" Value="$(ArtifactsPath)\bin\ClipChopper.WinUIApp\$(Configuration.ToLowerInvariant())_win-x64\$(Product).exe" />
+    <AssemblyMetadata Include="ArtifactsDir" Value="$(ArtifactsPath)\ui-tests" />
+    <AssemblyMetadata Include="TestProjectDir" Value="$(MSBuildThisFileDirectory)" />
   </ItemGroup>
 
 </Project>
