@@ -1,0 +1,68 @@
+# Clip Chopper - Setup and Saving
+
+- [Installation](#installation)
+- [FFmpeg](#ffmpeg)
+- [Upgrades](#upgrades)
+- [Saving](#saving)
+
+## Installation
+
+Open [GitHub Releases][releases]. Choose the numbered WinUI installer for Windows x64.
+Run the installer and follow the prompts for dependencies. See [installation and requirements](https://github.com/valery-kirichenko/clip-chopper/wiki/Installation-and-requirements).
+
+Start the editor without administrator rights so you can drag files from Explorer.
+If you have trouble opening a file, see [known limitations and FAQ](https://github.com/valery-kirichenko/clip-chopper/wiki/Known-limitations-and-FAQ).
+
+## FFmpeg
+
+From version 2.1, the installer leaves FFmpeg out. If Clip Chopper cannot find a compatible copy, the setup window offers three choices.
+
+| Goal | What to do |
+| --- | --- |
+| Use a local copy | Select **Choose folder** and open the `bin` folder of a shared build you trust. |
+| Let the app install FFmpeg | Select **Download and install**. By default, the app downloads Gyan's latest stable Windows x64 shared build from GitHub. |
+| Install from a ZIP | Select **Download manually** to open the releases page. From the `full_build-shared` ZIP, copy the contents of `bin` to the path on screen. Select **Retry**. |
+
+The app checks the download size, SHA-256 and DLLs before installation. It leaves existing files alone and does not update FFmpeg in the background.
+If the latest build is incompatible, try the tested version on screen. See [how to select an FFmpeg release](../ClipChopper/Libraries/ClipChopper.Configuration/README.md#change-a-setting).
+
+## Upgrades
+
+Before removing an earlier installation, setup asks for permission. You can cancel at that point.
+If removal fails, open the list of installed apps in Windows. If Clip Chopper still appears there, uninstall it. Run setup again.
+See [licenses and silent setup](Clip%20Chopper%20-%20Build%20and%20Test.md#licenses) for unattended installations.
+
+### Import settings from 1.5 or 2.0
+
+From version 2.1, Clip Chopper stores [your preferences](https://github.com/valery-kirichenko/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
+To import your previous folder and sort order, close the app. From the repository root, run the [import script](../ClipChopper/Scripts/Copy-RegistrySettings.ps1) once with PowerShell 7.4 or later.
+
+```powershell
+pwsh -NoProfile -File .\ClipChopper\Scripts\Copy-RegistrySettings.ps1
+```
+
+The script copies only missing values. It leaves existing values and the registry unchanged.
+
+## Saving
+
+[Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of the clip and press `Ctrl+S`.
+From version 2.1, **Advanced Save → Output** sets the initial file type. You can change it for one clip in the Save dialog.
+
+### Share copies from version 2.2
+
+Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/valery-kirichenko/clip-chopper/milestone/9) for the scope of this feature.
+Check [GitHub Releases][releases] for available installers.
+
+Open the menu next to Save and choose **Advanced Save → Video**. With the default profile, the app re-encodes a separate MP4 from the original marks.
+
+| Choice | Files for a trim named `clip.mkv` |
+| --- | --- |
+| Re-encode | `clip.mkv` and `clip.share.mp4` |
+| Keep as is | `clip.mkv` |
+| Crop on | Only the cropped `clip.mkv` |
+
+If the share name exists, the app adds a number, such as `clip.share_1.mp4`.
+The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
+Review the **Audio** page and listen to the copy before sharing it.
+
+[releases]: https://github.com/valery-kirichenko/clip-chopper/releases
