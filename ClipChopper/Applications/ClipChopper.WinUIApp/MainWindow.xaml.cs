@@ -17,6 +17,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Windows.Storage;
+using Windows.Graphics;
+using WinRT.Interop;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.UI.ViewManagement;
 using Color = Windows.UI.Color;
@@ -162,8 +164,9 @@ namespace ClipChopper.WinUIApp
 
         private readonly LaunchOptions _launchOptions;
 
-        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, UserSettings user)
+        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings)
         {
+            var user = appSettings.UserSettings;
             _launchOptions = launchOptions;
             _settingsFile = settingsFile;
             _saveSettings.OutputExtension = user.OutputExtension;
@@ -195,6 +198,7 @@ namespace ClipChopper.WinUIApp
 
             this.ExtendsContentIntoTitleBar = true;
             this.SetTitleBar(DefaultTitleBar);
+            RestoreWindow(appSettings.WindowSettings);
             Closed += (_, _) => _advancedSaveWindow?.Close();
 
             AudioTracks.CollectionChanged += AudioTracks_CollectionChanged;
@@ -377,6 +381,72 @@ namespace ClipChopper.WinUIApp
                 _ => PlayButton.Content
             };
         }
+
+        private void RestoreWindow(WindowSettings? saved)
+        {
+            var window = AppWindow;
+            var display = saved == null
+                ? DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Primary)
+                : DisplayArea.GetFromRect(new RectInt32(saved.X, saved.Y, saved.Width, saved.Height), DisplayAreaFallback.Primary);
+            // WorkArea already includes the display offset, which can be negative.
+            var work = display.WorkArea;
+
+            var handle = WindowNative.GetWindowHandle(this);
+            int dpi = GetDpiForWindow(handle);
+            window.MoveAndResize(EditorWindowBounds.Fit(saved, work, dpi));
+            // Moving to a different display can change the DPI and the size Windows assigns.
+            int targetDpi = GetDpiForWindow(handle);
+            if (targetDpi != dpi)
+            {
+                window.MoveAndResize(EditorWindowBounds.Fit(saved, work, targetDpi));
+            }
+
+            var presenter = (OverlappedPresenter)window.Presenter;
+            var normalBounds = ReadNormalBounds();
+            var placement = normalBounds;
+            if (saved?.Maximized == true)
+            {
+                placement = placement with { Maximized = true };
+                presenter.Maximize();
+            }
+
+            window.Changed += (_, _) => RememberPlacement();
+            window.Closing += (_, _) =>
+            {
+                RememberPlacement();
+                _settingsFile.TrySaveWindow(placement);
+            };
+
+            WindowSettings ReadNormalBounds()
+            {
+                var position = window.Position;
+                var size = window.Size;
+                return new WindowSettings(position.X, position.Y,
+                    Math.Max(size.Width, EditorDefaults.MinimumWindowWidth),
+                    Math.Max(size.Height, EditorDefaults.MinimumWindowHeight),
+                    GetDpiForWindow(handle), false);
+            }
+
+            void RememberPlacement()
+            {
+                if (presenter.State == OverlappedPresenterState.Restored)
+                {
+                    normalBounds = ReadNormalBounds();
+                    placement = normalBounds;
+                }
+                else if (presenter.State == OverlappedPresenterState.Maximized)
+                {
+                    // A smaller display must not shrink the original bounds on the return trip.
+                    var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
+                    int currentDpi = GetDpiForWindow(handle);
+                    var bounds = EditorWindowBounds.Fit(normalBounds, area, currentDpi);
+                    placement = new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, currentDpi, true);
+                }
+            }
+        }
+
+        [LibraryImport("user32.dll")]
+        private static partial int GetDpiForWindow(nint window);
 
         private void Listener_ThemeChanged(UISettings sender, object args)
         {

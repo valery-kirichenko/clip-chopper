@@ -16,6 +16,39 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void SavesWindowBoundsAndKeepsOtherChoicesInTheSameFile()
+    {
+        const string json = """{"UserSettings":{"OutputExtension":".mkv"},"FFmpegSettings":{"TestedVersion":"12.3"},"Other":true}""";
+        File.WriteAllText(_folder.FilePath, json);
+        var window = new WindowSettings(120, -1000, 1100, 700, 144, true);
+        Assert.True(_file.TrySaveWindow(window));
+        Assert.True(_file.TrySave(nameof(UserSettings.SortKind), "Descending"));
+
+        var settings = _file.Load();
+        Assert.Equal(window, settings.WindowSettings);
+        Assert.Equal(".mkv", settings.UserSettings.OutputExtension);
+        Assert.Equal("Descending", settings.UserSettings.SortKind);
+        Assert.Equal(new Version(12, 3), settings.FFmpegSettings?.TestedVersion);
+        Assert.Equal(_folder.FilePath, Assert.Single(Directory.GetFiles(_folder.Path)));
+        using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
+        Assert.True(saved.RootElement.GetProperty("Other").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("""{"X":0,"Y":0,"Width":0,"Height":800,"Dpi":96,"Maximized":true}""")]
+    [InlineData("""{"X":0,"Y":0,"Width":900,"Height":800,"Dpi":0,"Maximized":false}""")]
+    [InlineData("""{"X":0,"Y":0,"Width":"bad","Height":800,"Dpi":96,"Maximized":false}""")]
+    [InlineData("""{"Width":900,"Height":800,"Dpi":96,"Maximized":true}""")]
+    public void IgnoresInvalidWindowSettingsWithoutResettingOtherChoices(string window)
+    {
+        File.WriteAllText(_folder.FilePath, $$"""{"UserSettings":{"SortKind":"Descending"},"WindowSettings":{{window}}}""");
+        var settings = _file.Load();
+        Assert.Null(settings.WindowSettings);
+        Assert.NotNull(settings.FFmpegSettings);
+        Assert.Equal("Descending", settings.UserSettings.SortKind);
+    }
+
+    [Fact]
     public void CreatesTheFileOnlyOnChangeAndRestoresTheSourceDefault()
     {
         const string extension = ".mkv";
@@ -28,6 +61,18 @@ public sealed class SettingsFileTests : IDisposable
 
         Assert.True(restarted.TrySave(nameof(UserSettings.OutputExtension), null));
         Assert.Null(_file.Load().UserSettings.OutputExtension);
+    }
+
+    [Fact]
+    public void ReplacesAnInvalidWindowSectionOnClose()
+    {
+        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"SortKind":"Descending"},"WindowSettings":[]}""");
+        var window = new WindowSettings(10, 20, 900, 600, EditorDefaults.StandardDpi, true);
+
+        Assert.True(_file.TrySaveWindow(window));
+        var saved = _file.Load();
+        Assert.Equal(window, saved.WindowSettings);
+        Assert.Equal("Descending", saved.UserSettings.SortKind);
     }
 
     [Fact]
@@ -120,7 +165,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.True(_file.TrySave(nameof(UserSettings.SortAttribute), "Size"));
         Assert.True(_file.TrySave(nameof(UserSettings.SortKind), "Descending"));
 
-        var (media, user) = new SettingsFile(_folder.Path).Load();
+        var (media, user, _) = new SettingsFile(_folder.Path).Load();
         Assert.Equal(new Version(12, 3), media?.TestedVersion);
         Assert.Equal(".mov", user.OutputExtension);
         Assert.Equal(_folder.Path, user.PreviousPath);
@@ -135,7 +180,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         const string json = """{"UserSettings":{"OutputExtension":[".mov"],"SortKind":"Descending","PreviousPath":"D:\\Clips"}}""";
         File.WriteAllText(_folder.FilePath, json);
-        var (media, user) = _file.Load();
+        var (media, user, _) = _file.Load();
         Assert.NotNull(media);
         Assert.Null(user.OutputExtension);
         Assert.Equal("Descending", user.SortKind);

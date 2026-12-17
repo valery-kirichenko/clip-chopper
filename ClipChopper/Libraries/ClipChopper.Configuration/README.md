@@ -6,11 +6,12 @@
 | --- | --- |
 | [FFmpegSettings](FFmpegSettings.cs) | `ExistingFolder` stores the absolute path you choose. `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` opens the manual download page. |
 | [UserSettings](UserSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. `OutputExtension` sets the initial file type. A null value keeps the source type. |
+| [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |
 
 ## Validation and writes
 
 - [FFmpeg rules](FFmpegSettingsValidator.cs) run through DataAnnotations. Invalid setup opens **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../../Applications/ClipChopper.WinUIApp/FFmpegBinaries.cs) depends on the player bindings.
-- [User rules](UserSettingsValidator.cs) discard invalid choices individually. A write updates one key through a temporary file and preserves other values.
+- [User rules](UserSettingsValidator.cs) discard invalid choices individually. If the window bounds are invalid, the editor uses the default size. Writes use a temporary file and preserve other values.
 
 ## Change a setting
 
