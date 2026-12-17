@@ -11,6 +11,7 @@ internal sealed class FFmpegTestFolder : IDisposable
     public const string SampleVersion = "12.3.4";
 
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory(AppConstants.ProductName + "-FFmpeg-");
+    private bool _disposed;
 
     public string ConfigPath => SettingsFile.GetPath(_root.FullName);
 
@@ -97,6 +98,15 @@ internal sealed class FFmpegTestFolder : IDisposable
 
     public void Dispose()
     {
-        _root.Delete(recursive: true);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (Directory.Exists(_root.FullName))
+        {
+            _root.Delete(recursive: true);
+        }
     }
 }

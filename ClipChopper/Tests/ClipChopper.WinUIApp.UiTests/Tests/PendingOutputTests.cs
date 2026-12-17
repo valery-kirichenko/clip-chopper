@@ -27,6 +27,60 @@ public sealed class PendingOutputTests
     }
 
     [Fact]
+    public void RepeatedDisposalLeavesAReplacementAtTheFormerTemporaryPath()
+    {
+        using var folder = new TestSettingsFolder();
+        var output = new PendingOutput(Path.Combine(folder.Path, "clip.mp4"), ".mp4");
+        output.Dispose();
+        Assert.False(File.Exists(output.TemporaryPath));
+
+        const string replacement = "another save";
+        File.WriteAllText(output.TemporaryPath, replacement);
+        output.Dispose();
+
+        Assert.Equal(replacement, File.ReadAllText(output.TemporaryPath));
+    }
+
+    [Fact]
+    public void LockedTemporaryFileDoesNotHideTheEncodeFailure()
+    {
+        using var folder = new TestSettingsFolder();
+        var output = new PendingOutput(Path.Combine(folder.Path, "clip.mp4"), ".mp4");
+        var failure = new InvalidOperationException("Encode failed.");
+        using (File.Open(output.TemporaryPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var error = Assert.Throws<InvalidOperationException>(FailEncode);
+            Assert.Same(failure, error);
+        }
+
+        output.Dispose();
+        Assert.True(File.Exists(output.TemporaryPath));
+
+        void FailEncode()
+        {
+            using (output)
+            {
+                throw failure;
+            }
+        }
+    }
+
+    [Fact]
+    public void MissingTemporaryFileDoesNotAffectOtherFiles()
+    {
+        using var folder = new TestSettingsFolder();
+        var path = Path.Combine(folder.Path, "clip.mp4");
+        const string original = "completed trim";
+        File.WriteAllText(path, original);
+        using (var output = new PendingOutput(path, ".mp4"))
+        {
+            File.Delete(output.TemporaryPath);
+        }
+
+        Assert.Equal(original, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void TrimCannotReplaceAFileThatAppearedDuringEncoding()
     {
         using var folder = new TestSettingsFolder();

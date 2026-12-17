@@ -13,6 +13,7 @@ public sealed class TestClipFixture : IDisposable
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(20);
 
     private readonly string? _folder;
+    private bool _disposed;
 
     public TestClipFixture()
         : this(twoAudioTracks: false)
@@ -108,6 +109,12 @@ public sealed class TestClipFixture : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         DeleteFolder();
     }
 

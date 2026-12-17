@@ -14,6 +14,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory(AppConstants.ProductName + "-Release-");
     private readonly HttpClient _client;
     private FileStream? _heldFile;
+    private bool _disposed;
 
     public FFmpegReleaseStub()
     {
@@ -132,12 +133,16 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
+            _disposed = true;
             _client.Dispose();
             Downloader.Dispose();
             _heldFile?.Dispose();
-            _root.Delete(recursive: true);
+            if (Directory.Exists(_root.FullName))
+            {
+                _root.Delete(recursive: true);
+            }
         }
 
         base.Dispose(disposing);
