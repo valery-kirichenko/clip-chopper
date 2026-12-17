@@ -49,7 +49,7 @@ namespace ClipChopper.WinUIApp
     /// </summary>
     public sealed partial class MainWindow : Window
     {
-        private readonly AdvancedSaveSettings _saveSettings = new();
+        private readonly AdvancedSaveSettings _saveSettings;
         private readonly SettingsFile _settingsFile;
         private Window? _advancedSaveWindow;
 
@@ -169,8 +169,12 @@ namespace ClipChopper.WinUIApp
             var user = appSettings.UserSettings;
             _launchOptions = launchOptions;
             _settingsFile = settingsFile;
-            _saveSettings.OutputExtension = user.OutputExtension;
-            _saveSettings.Video = appSettings.VideoSettings;
+            _saveSettings = new AdvancedSaveSettings
+            {
+                OutputExtension = user.OutputExtension,
+                Video = appSettings.VideoSettings,
+                Presets = appSettings.VideoPresets,
+            };
             _sortAttribute = user.SortBy;
             _sortKind = user.Order;
 

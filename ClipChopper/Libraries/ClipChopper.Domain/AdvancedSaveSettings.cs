@@ -2,7 +2,8 @@ namespace ClipChopper.Domain
 {
     public sealed class AdvancedSaveSettings
     {
-        public VideoSettings Video { get; set; } = new();
+        public required VideoSettings Video { get; set; }
+        public required VideoPresets Presets { get; init; }
         public bool HasUnsavedVideo { get; set; }
 
         /// <summary>

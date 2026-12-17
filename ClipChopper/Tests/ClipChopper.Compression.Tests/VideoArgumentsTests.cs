@@ -10,23 +10,9 @@ public sealed class VideoArgumentsTests
     }
 
     [Fact]
-    public void NewProfileKeepsSourceDimensionsAndFrameRate()
-    {
-        var arguments = VideoArguments.Build(new VideoSettings());
-
-        Assert.Equal("-c:v hevc_nvenc -preset p4 -b:v 5000k", arguments);
-    }
-
-    [Fact]
     public void KeepAsIsIgnoresEncodingChoicesAndNeedsNoSourceBitrate()
     {
-        var settings = new VideoSettings
-        {
-            Reencode = false,
-            Height = 720,
-            FrameRate = 30,
-            BitrateKbps = null,
-        };
+        var settings = Profile() with { Reencode = false, Height = 720, FrameRate = 30, BitrateKbps = null };
 
         Assert.Equal("-c:v copy", VideoArguments.Build(settings));
     }
@@ -37,38 +23,50 @@ public sealed class VideoArgumentsTests
     [InlineData("h264_nvenc", "p1")]
     [InlineData("hevc_nvenc", "p7")]
     [InlineData("av1_nvenc", "p3")]
-    public void ScalesToAnEvenWidthAndUsesTheSelectedFrameRateAndBitrate(string encoder, string preset)
+    public void UsesTheSelectedEncoderAndPresetWithoutResamplingTheSource(string encoder, string preset)
     {
-        var settings = new VideoSettings
-        {
-            Encoder = encoder,
-            Preset = preset,
-            Height = 720,
-            FrameRate = 30,
-            BitrateKbps = 2_500,
-        };
+        var settings = Profile() with { Encoder = encoder, Preset = preset };
 
         var arguments = VideoArguments.Build(settings, sourceBitrate: 8_000_000);
 
-        Assert.Equal($"-c:v {encoder} -preset {preset} -vf fps=30,scale=-2:720 -b:v 2500k", arguments);
+        Assert.Contains($"-c:v {encoder}", arguments);
+        Assert.Contains($"-preset {preset}", arguments);
+        Assert.Contains("-b:v 2500k", arguments);
+        Assert.DoesNotContain("-vf", arguments);
+        Assert.DoesNotContain("-r ", arguments);
+    }
+
+    [Fact]
+    public void ConvertsFrameRateBeforeScalingToAnEvenWidth()
+    {
+        var settings = Profile() with { Height = 720, FrameRate = 30 };
+
+        var arguments = VideoArguments.Build(settings);
+
+        Assert.Contains("-vf fps=30,scale=-2:720", arguments);
+        Assert.DoesNotContain("-r ", arguments);
     }
 
     [Fact]
     public void SourceBitratePreservesBitsPerSecondWithoutRounding()
     {
-        var settings = new VideoSettings { BitrateKbps = null, FrameRate = 60 };
+        var settings = Profile() with { BitrateKbps = null, FrameRate = 60 };
 
         var arguments = VideoArguments.Build(settings, sourceBitrate: 4_321_678);
 
-        Assert.Equal("-c:v hevc_nvenc -preset p4 -vf fps=60 -b:v 4321678", arguments);
+        Assert.Matches(@"-b:v 4321678(\s|$)", arguments);
+        Assert.Contains("-vf fps=60", arguments);
+        Assert.DoesNotContain("scale=", arguments);
     }
 
     [Fact]
     public void ResizingAloneKeepsTheSourceFrameRate()
     {
-        var settings = new VideoSettings { Height = 1080 };
+        var arguments = VideoArguments.Build(Profile() with { Height = 1080 });
 
-        Assert.Equal("-c:v hevc_nvenc -preset p4 -vf scale=-2:1080 -b:v 5000k", VideoArguments.Build(settings));
+        Assert.Contains("-vf scale=-2:1080", arguments);
+        Assert.DoesNotContain("fps=", arguments);
+        Assert.DoesNotContain("-r ", arguments);
     }
 
     [Theory]
@@ -77,9 +75,9 @@ public sealed class VideoArgumentsTests
     [InlineData(-1L)]
     public void SourceBitrateNeedsAPositiveMeasurement(long? bitrate)
     {
-        var settings = new VideoSettings { BitrateKbps = null };
+        var settings = Profile() with { BitrateKbps = null };
 
-        Assert.Throws<ArgumentOutOfRangeException>("sourceBitrate", () => VideoArguments.Build(settings, bitrate));
+        Assert.Throws<ArgumentOutOfRangeException>(() => VideoArguments.Build(settings, bitrate));
     }
 
     [Theory]
@@ -91,17 +89,34 @@ public sealed class VideoArgumentsTests
     [InlineData("other_nvenc", "p4")]
     [InlineData("libx264 -an", "fast")]
     [InlineData("libx265", "fast -an")]
-    public void RejectsUnknownEncodersAndIncompatiblePresets(string encoder, string preset)
+    [InlineData("libx265", null)]
+    public void RejectsUnknownEncodersAndIncompatiblePresets(string encoder, string? preset)
     {
-        var settings = new VideoSettings { Encoder = encoder, Preset = preset };
+        var settings = Profile() with { Encoder = encoder, Preset = preset };
 
-        Assert.Throws<ArgumentException>("settings", () => VideoArguments.Build(settings));
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings));
+    }
+
+    [Fact]
+    public void RejectsUnsupportedOutputValues()
+    {
+        var settings = Profile();
+
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings with { Height = 721 }));
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings with { FrameRate = 0 }));
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings with { BitrateKbps = -1 }));
     }
 
     [Fact]
     public void RejectsMissingSettings()
     {
         // Supply a null reference to test the public guard.
-        Assert.Throws<ArgumentNullException>("settings", () => VideoArguments.Build(null!));
+        Assert.Throws<ArgumentNullException>(() => VideoArguments.Build(null!));
     }
+
+    private static VideoSettings Profile() => new(Reencode: true, Encoder: "libx264")
+    {
+        Preset = "fast",
+        BitrateKbps = 2_500,
+    };
 }

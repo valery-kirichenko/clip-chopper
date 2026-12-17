@@ -17,12 +17,77 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void PartialVideoOverridesKeepTheOtherSettingsAndDistinguishSourceFromMissingBitrate()
+    {
+        var defaults = _file.Load().VideoSettings;
+        File.WriteAllText(_folder.FilePath, """{"VideoSettings":{"FrameRate":30}}""");
+        var changed = _file.Load().VideoSettings;
+        Assert.Equal(defaults with { FrameRate = 30 }, changed);
+
+        File.WriteAllText(_folder.FilePath, """{"VideoSettings":{"FrameRate":30,"BitrateKbps":null}}""");
+        Assert.Equal(changed with { BitrateKbps = null }, _file.Load().VideoSettings);
+        File.Delete(_folder.FilePath);
+        Assert.Equal(defaults, _file.Load().VideoSettings);
+    }
+
+    [Fact]
+    public void ChangingOnlyTheEncoderUsesTheConfiguredPresetForItsFamily()
+    {
+        const string encoder = "libx265";
+        const string preset = "slower";
+        var json = $$"""
+            {
+              "VideoSettings": { "Encoder": "{{encoder}}" },
+              "VideoPresets": { "Cpu": "{{preset}}" }
+            }
+            """;
+        var defaults = _file.Load().VideoSettings;
+        File.WriteAllText(_folder.FilePath, json);
+        Assert.Equal(defaults with { Encoder = encoder, Preset = preset }, _file.Load().VideoSettings);
+    }
+
+    [Fact]
+    public void DamagedUserFileRestoresTheEmbeddedVideoProfile()
+    {
+        var defaults = _file.Load().VideoSettings;
+        Assert.True(_file.TrySaveVideo(defaults with { Reencode = !defaults.Reencode }));
+        File.WriteAllText(_folder.FilePath, "{");
+
+        Assert.Equal(defaults, _file.Load().VideoSettings);
+    }
+
+    [Fact]
+    public void IncompatibleFamilyPresetsCannotReachTheEncoder()
+    {
+        var defaults = _file.Load();
+        File.WriteAllText(_folder.FilePath, """
+            {
+              "VideoPresets": { "Cpu": "p7", "Nvenc": "fast" },
+              "VideoSettings": { "Encoder": "libx264", "Height": 720 }
+            }
+            """);
+
+        var loaded = _file.Load();
+        Assert.Equal(defaults.VideoPresets, loaded.VideoPresets);
+        Assert.Equal(defaults.VideoSettings with { Encoder = "libx264", Preset = defaults.VideoPresets.Cpu, Height = 720 }, loaded.VideoSettings);
+    }
+
+    [Fact]
+    public void InvalidProfileKeepsValidFamilyPresets()
+    {
+        const string presets = """{"Cpu":"slower","Nvenc":"p6"}""";
+        File.WriteAllText(_folder.FilePath, $$"""{"VideoPresets":{{presets}} }""");
+        var expected = _file.Load().VideoSettings;
+
+        File.WriteAllText(_folder.FilePath, $$"""{"VideoPresets":{{presets}},"VideoSettings":{"Height":721} }""");
+        Assert.Equal(expected, _file.Load().VideoSettings);
+    }
+
+    [Fact]
     public void RestoresVideoChoicesIncludingSourceBitrateAfterRestart()
     {
-        var video = new VideoSettings
+        var video = new VideoSettings(Reencode: false, Encoder: "libx265")
         {
-            Reencode = false,
-            Encoder = "libx265",
             Preset = "fast",
             Height = 720,
             FrameRate = 30,
@@ -34,17 +99,20 @@ public sealed class SettingsFileTests : IDisposable
 
     [Theory]
     [InlineData("""{"Encoder":"libx264","Preset":"p7"}""")]
+    [InlineData("""{"Encoder":"x264"}""")]
+    [InlineData("""{"Encoder":null}""")]
     [InlineData("""{"FrameRate":"broken"}""")]
     [InlineData("false")]
     public void RepairsInvalidVideoSettingsWithoutChangingTheOutputType(string section)
     {
+        var defaults = _file.Load().VideoSettings;
         var json = $$"""{"UserSettings":{"OutputExtension":".mov"},"VideoSettings":{{section}} }""";
         File.WriteAllText(_folder.FilePath, json);
         var settings = _file.Load();
-        Assert.Equal(new VideoSettings(), settings.VideoSettings);
+        Assert.Equal(defaults, settings.VideoSettings);
         Assert.Equal(".mov", settings.UserSettings.OutputExtension);
 
-        var video = new VideoSettings { Height = 1080 };
+        var video = defaults with { Height = 1080 };
         Assert.True(_file.TrySaveVideo(video));
         var repaired = _file.Load();
         Assert.Equal(video, repaired.VideoSettings);
@@ -201,8 +269,9 @@ public sealed class SettingsFileTests : IDisposable
         Assert.True(_file.TrySave(nameof(UserSettings.SortAttribute), "Size"));
         Assert.True(_file.TrySave(nameof(UserSettings.SortKind), "Descending"));
 
-        var (media, user, _, _) = new SettingsFile(_folder.Path).Load();
-        Assert.Equal(new Version(12, 3), media?.TestedVersion);
+        var settings = new SettingsFile(_folder.Path).Load();
+        var user = settings.UserSettings;
+        Assert.Equal(new Version(12, 3), settings.FFmpegSettings?.TestedVersion);
         Assert.Equal(".mov", user.OutputExtension);
         Assert.Equal(_folder.Path, user.PreviousPath);
         Assert.Equal("Size", user.SortAttribute);
@@ -216,8 +285,9 @@ public sealed class SettingsFileTests : IDisposable
     {
         const string json = """{"UserSettings":{"OutputExtension":[".mov"],"SortKind":"Descending","PreviousPath":"D:\\Clips"}}""";
         File.WriteAllText(_folder.FilePath, json);
-        var (media, user, _, _) = _file.Load();
-        Assert.NotNull(media);
+        var settings = _file.Load();
+        var user = settings.UserSettings;
+        Assert.NotNull(settings.FFmpegSettings);
         Assert.Null(user.OutputExtension);
         Assert.Equal("Descending", user.SortKind);
         Assert.Equal(@"D:\Clips", user.PreviousPath);

@@ -6,5 +6,16 @@
     "DownloadVersion": null,
     "ExistingFolder": null
   },
-  "UserSettings": {}
+  "UserSettings": {},
+  "VideoPresets": {
+    "Cpu": "medium",
+    "Nvenc": "p4"
+  },
+  "VideoSettings": {
+    "Reencode": true,
+    "Encoder": "hevc_nvenc",
+    "Height": null,
+    "FrameRate": null,
+    "BitrateKbps": 5000
+  }
 }
