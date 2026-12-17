@@ -4,7 +4,7 @@ namespace ClipChopper.WinUIApp
 {
     internal static class SecondaryWindowPlacement
     {
-        public static void PlaceOnOwnerDisplay(AppWindow window, AppWindow owner, double scale, int logicalWidth, int logicalHeight)
+        public static void PlaceOnDisplay(AppWindow window, DisplayArea display, double scale, int logicalWidth, int logicalHeight)
         {
             var presenter = window.Presenter as OverlappedPresenter;
             if (presenter?.State == OverlappedPresenterState.Minimized)
@@ -12,7 +12,6 @@ namespace ClipChopper.WinUIApp
                 presenter.Restore(false);
             }
 
-            var display = DisplayArea.GetFromWindowId(owner.Id, DisplayAreaFallback.Nearest);
             if (window.IsVisible && DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.None)?.DisplayId == display.DisplayId)
             {
                 return;

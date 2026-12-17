@@ -6,6 +6,7 @@ using ClipChopper.WinUIApp.Interop;
 using CommunityToolkit.WinUI.Helpers;
 using FlyleafLib;
 using FlyleafLib.MediaPlayer;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -719,9 +720,9 @@ namespace ClipChopper.WinUIApp
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
             }
 
-            SecondaryWindowPlacement.PlaceOnOwnerDisplay(
+            SecondaryWindowPlacement.PlaceOnDisplay(
                 _advancedSaveWindow.AppWindow,
-                AppWindow,
+                DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest),
                 RootGrid.XamlRoot.RasterizationScale,
                 EditorDefaults.AdvancedSaveWidth,
                 EditorDefaults.AdvancedSaveHeight
