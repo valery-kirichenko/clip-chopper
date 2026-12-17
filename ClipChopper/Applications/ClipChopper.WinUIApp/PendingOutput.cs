@@ -28,21 +28,33 @@ namespace ClipChopper.WinUIApp
             _published = true;
         }
 
+        public string PublishQuickTrim()
+        {
+            var extension = Path.GetExtension(_trimPath);
+            var stem = Path.ChangeExtension(_trimPath, null);
+            return PublishUnique(index => index == 0 ? _trimPath : $"{stem} ({index}){extension}");
+        }
+
         public void PublishShare()
+        {
+            PublishUnique(index => Path.ChangeExtension(_trimPath, index == 0 ? ".share.mp4" : $".share_{index}.mp4"));
+        }
+
+        private string PublishUnique(Func<int, string> pathFor)
         {
             for (var index = 0; ; index++)
             {
-                var suffix = index == 0 ? ".share.mp4" : $".share_{index}.mp4";
-                var destination = Path.ChangeExtension(_trimPath, suffix);
+                var destination = pathFor(index);
                 try
                 {
                     File.Move(TemporaryPath, destination);
                     _published = true;
-                    return;
+                    return destination;
                 }
-                catch (IOException) when (File.Exists(destination) || Directory.Exists(destination))
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException &&
+                    (File.Exists(destination) || Directory.Exists(destination)))
                 {
-                    // Another save can take the name while FFmpeg runs.
+                    // The move is the first claim on the name. Another save may have finished first.
                 }
             }
         }

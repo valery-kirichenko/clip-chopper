@@ -168,7 +168,6 @@ public sealed class MainWindowPage
         {
             PickerButton.OpenFolder => OpenFolderButton,
             PickerButton.TakeSnapshot => TakeSnapshotButton,
-            PickerButton.SaveClip => SaveButton,
             _ => throw new ArgumentOutOfRangeException(nameof(picker), picker, null),
         };
     }

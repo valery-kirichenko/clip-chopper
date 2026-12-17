@@ -173,6 +173,7 @@ namespace ClipChopper.WinUIApp
             _saveSettings = new AdvancedSaveSettings
             {
                 OutputExtension = user.OutputExtension,
+                OutputFolder = user.OutputFolder,
                 Video = appSettings.VideoSettings,
                 Presets = appSettings.VideoPresets,
                 Audio = new AudioSelection(appSettings.AudioSettings.Mode, []),
@@ -689,7 +690,11 @@ namespace ClipChopper.WinUIApp
             return file?.Path;
         }
 
-        private async void SaveButton_Click(object sender, RoutedEventArgs e)
+        private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: false);
+
+        private async void SaveAs_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: true);
+
+        private async Task SaveAsync(bool saveAs)
         {
             if (!SaveAction.IsEnabled || SelectedFile is not { } source || _clip.Range is not { } fragment)
             {
@@ -698,6 +703,7 @@ namespace ClipChopper.WinUIApp
 
             var trimmed = false;
             SaveAction.IsEnabled = false;
+            SaveAsMenuItem.IsEnabled = false;
             try
             {
                 if (!await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
@@ -705,10 +711,23 @@ namespace ClipChopper.WinUIApp
                     return;
                 }
 
-                var path = await PickSavePathAsync(source);
-                if (path == null || !await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
+                string path;
+                if (saveAs)
                 {
-                    return;
+                    var picked = await PickSavePathAsync(source);
+                    if (picked == null || !await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
+                    {
+                        return;
+                    }
+
+                    path = picked;
+                }
+                else
+                {
+                    var folder = _saveSettings.OutputFolder ?? source.DirectoryName
+                        ?? throw new InvalidOperationException("Choose an output folder in Advanced Save.");
+                    var name = Path.ChangeExtension(source.Name, _saveSettings.OutputExtension ?? source.Extension);
+                    path = Path.Combine(folder, "Trimmed " + name);
                 }
 
                 var start = TimeSpan.FromTicks(fragment.Start);
@@ -728,7 +747,15 @@ namespace ClipChopper.WinUIApp
 
                 using var output = new PendingOutput(path, Path.GetExtension(path));
                 await TrimAsync(source.FullName, output.TemporaryPath, start, stop);
-                output.PublishTrim();
+                if (saveAs)
+                {
+                    output.PublishTrim();
+                }
+                else
+                {
+                    path = output.PublishQuickTrim();
+                }
+
                 trimmed = true;
                 if (share)
                 {
@@ -768,8 +795,9 @@ namespace ClipChopper.WinUIApp
             }
             finally
             {
-                SaveButtonText.Text = "Save...";
+                SaveButtonText.Text = "Save";
                 SaveAction.IsEnabled = true;
+                SaveAsMenuItem.IsEnabled = true;
             }
         }
 

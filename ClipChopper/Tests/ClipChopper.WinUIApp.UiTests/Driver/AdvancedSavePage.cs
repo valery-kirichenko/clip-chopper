@@ -38,6 +38,10 @@ public sealed class AdvancedSavePage
         Retry.WhileFalse(() => IsMinimized, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
     }
 
+    internal AutomationElement ChooseFolderButton => Find("Choose folder…", ControlType.Button);
+
+    public void UseSourceFolder() => Find("Use source folder", ControlType.Button).Patterns.Invoke.Pattern.Invoke();
+
     public void SelectTab(string name)
     {
         Find(name, ControlType.TabItem).Patterns.SelectionItem.Pattern.Select();

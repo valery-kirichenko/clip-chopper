@@ -9,9 +9,10 @@ namespace ClipChopper.Domain
         public bool HasUnsavedAudio { get; set; }
 
         /// <summary>
-        /// The initial file type in Save. A null value keeps the type of the current source file.
+        /// The file type for Save and the initial type for Save as. Null keeps the source type.
         /// </summary>
         public string? OutputExtension { get; set; }
+        public string? OutputFolder { get; set; }
 
         public bool HasUnsavedOutput { get; set; }
     }

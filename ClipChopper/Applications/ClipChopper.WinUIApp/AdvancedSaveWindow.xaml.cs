@@ -23,7 +23,7 @@ namespace ClipChopper.WinUIApp
             AudioPage.SetTracks(settings, audioTracks, settingsFile);
             VideoPage.SetProfile(settings, settingsFile);
             VideoPage.ShowEncoders(encoders);
-            OutputPage.SetFileTypes(settings, extensions, settingsFile);
+            OutputPage.SetOutput(settings, extensions, settingsFile, AppWindow.Id);
         }
     }
 }

@@ -117,6 +117,15 @@ namespace ClipChopper.Configuration
             return TrySave(nameof(UserSettings), new JsonObject { [key] = value });
         }
 
+        public bool TrySaveOutput(string? extension, string? folder)
+        {
+            return TrySave(nameof(UserSettings), new JsonObject
+            {
+                [nameof(UserSettings.OutputExtension)] = extension,
+                [nameof(UserSettings.OutputFolder)] = folder,
+            });
+        }
+
         public bool TrySaveAudio(AudioMode mode)
         {
             return Enum.IsDefined(mode) && TrySave(nameof(AudioSettings), new JsonObject { [nameof(AudioSettings.Mode)] = mode.ToString() });

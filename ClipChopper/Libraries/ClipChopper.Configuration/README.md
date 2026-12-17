@@ -5,7 +5,7 @@
 | Section | Keys and behavior |
 | --- | --- |
 | [FFmpegSettings](FFmpegSettings.cs) | `ExistingFolder` stores the absolute path you choose. `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` opens the manual download page. |
-| [UserSettings](UserSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. `OutputExtension` sets the initial file type. A null value keeps the source type. |
+| [UserSettings](UserSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. `OutputExtension` sets the default file type. `OutputFolder` sets an absolute folder for Save. A null value uses the source type or folder. |
 | [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |

@@ -12,7 +12,7 @@ Clip Chopper trims videos on Windows. A standard trim copies the original video 
 1. [Download the Windows installer](https://github.com/valery-kirichenko/clip-chopper/releases/latest) and run it.
 2. Start Clip Chopper. If it asks for FFmpeg, follow the [setup guide](Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#ffmpeg).
 3. Choose **Open Folder** and select a video.
-4. Mark the start and end of the clip. Press `Ctrl+S` and save under a new name.
+4. Mark the start and end of the clip. Press `Ctrl+S` to save it.
 
 ## Guides
 

@@ -30,6 +30,25 @@ public sealed class PendingOutputTests
     }
 
     [Fact]
+    public void QuickTrimKeepsANumberedNameTakenDuringEncoding()
+    {
+        using var folder = new TestSettingsFolder();
+        var path = Path.Combine(folder.Path, "Trimmed part.1.mp4");
+        var taken = Path.Combine(folder.Path, "Trimmed part.1 (1).mp4");
+        Directory.CreateDirectory(path);
+        using var output = new PendingOutput(path, ".mp4");
+        File.WriteAllText(output.TemporaryPath, "New clip");
+        File.WriteAllText(taken, "Concurrent clip");
+
+        var result = output.PublishQuickTrim();
+
+        Assert.Equal(Path.Combine(folder.Path, "Trimmed part.1 (2).mp4"), result);
+        Assert.Equal("New clip", File.ReadAllText(result));
+        Assert.True(Directory.Exists(path));
+        Assert.Equal("Concurrent clip", File.ReadAllText(taken));
+    }
+
+    [Fact]
     public void FailedEncodeLeavesTheFinishedTrimAndNoPartialCopy()
     {
         using var folder = new TestSettingsFolder();
