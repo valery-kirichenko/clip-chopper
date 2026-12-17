@@ -673,7 +673,6 @@ namespace ClipChopper.WinUIApp
             var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
                 ? _previewExport
                 : new ClipExport(video, settings, cropping, _encoders);
-            _previewExport = null;
 
             SaveAction.IsEnabled = false;
             SaveAsMenuItem.IsEnabled = false;
@@ -719,6 +718,7 @@ namespace ClipChopper.WinUIApp
                     return;
                 }
 
+                _previewExport = null;
                 var result = await export.SaveAsync(range, ReadStreams(), crop, selection, ShowSaveProgress);
                 _advancedSaveWindow?.InvalidatePreview();
                 if (result.UnavailableEncoder is { } encoder)
