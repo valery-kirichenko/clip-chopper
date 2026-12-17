@@ -1,4 +1,5 @@
 using ClipChopper.Domain;
+using ClipChopper.Editing;
 using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.Automation;
 using ClipChopper.WinUIApp.CommandLine;
@@ -23,10 +24,8 @@ using Windows.UI.ViewManagement;
 using Color = Windows.UI.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
 using System.ComponentModel;
-using MediaInfo.Analysis;
 using System.Collections.ObjectModel;
 using System.Drawing;
-using FFMpegCore;
 using Windows.ApplicationModel.DataTransfer;
 using System.IO;
 using Microsoft.UI.Xaml.Input;
@@ -34,7 +33,6 @@ using Windows.System;
 using System.Threading.Tasks;
 using System.Threading;
 using CommunityToolkit.WinUI.Controls;
-using FFMpegCore.Exceptions;
 using Point = Windows.Foundation.Point;
 using Size = Windows.Foundation.Size;
 
@@ -48,7 +46,7 @@ namespace ClipChopper.WinUIApp
     /// </summary>
     public sealed partial class MainWindow : Window
     {
-        private readonly AdvancedSaveSettings _saveSettings;
+        private readonly AdvancedSavePreferences _preferences;
         private readonly EncoderCheck _encoders;
         private readonly SemaphoreSlim _dialogGate = new(1, 1);
         private readonly SettingsFile _settingsFile;
@@ -156,7 +154,7 @@ namespace ClipChopper.WinUIApp
         }
 
         private bool preciseSeekingShortcutEnabled = false;
-        private bool preciseSeekingShortVideoEnabled = false;
+        private readonly ShortClipSeeking _shortClipSeeking = new();
 
         private readonly LaunchOptions _launchOptions;
 
@@ -165,15 +163,7 @@ namespace ClipChopper.WinUIApp
             var user = appSettings.UserSettings;
             _launchOptions = launchOptions;
             _settingsFile = settingsFile;
-            _saveSettings = new AdvancedSaveSettings
-            {
-                OutputExtension = user.OutputExtension,
-                OutputFolder = user.OutputFolder,
-                Video = appSettings.VideoSettings,
-                Share = appSettings.ShareSettings,
-                Presets = appSettings.VideoPresets,
-                Audio = new AudioSelection(appSettings.AudioSettings.Mode, []),
-            };
+            _preferences = new AdvancedSavePreferences(appSettings, settingsFile);
             _sortAttribute = user.SortBy;
             _sortKind = user.Order;
 
@@ -280,7 +270,7 @@ namespace ClipChopper.WinUIApp
                 InitializeClip();
                 if (Player.Audio.Streams.Count > 0)
                 {
-                    await _clip.LoadAudioTracksAsync(ReadAudioTracksAsync(source.FullName), ShowAudioTracks);
+                    await _clip.LoadAudioTracksAsync(AudioMetadataReader.ReadAsync(source.FullName), ShowAudioTracks);
                 }
             });
         }
@@ -299,25 +289,8 @@ namespace ClipChopper.WinUIApp
             _selectionRectangle.PropertyChanged += SelectionRectangle_PropertyChanged;
             RenderSelectionRectangle();
 
-            switch (Player.Duration / TimeSpan.TicksPerSecond)
-            {
-                case < EditorDefaults.ShortClipSeconds when !Player.Config.Playback.SeekAccurate:
-                    preciseSeekingShortVideoEnabled = true;
-                    Player.Config.Playback.SeekAccurate = true;
-                    break;
-                case > EditorDefaults.ShortClipSeconds when preciseSeekingShortVideoEnabled:
-                    preciseSeekingShortVideoEnabled = false;
-                    Player.Config.Playback.SeekAccurate = false;
-                    break;
-            }
-        }
-
-        private static async Task<AudioTrackMetadata[]> ReadAudioTracksAsync(string path)
-        {
-            var media = await MediaInfoAnalyzer.CreateDefault().AnalyzeAsync(path);
-            return media.Success
-                ? media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray()
-                : Array.Empty<AudioTrackMetadata>();
+            Player.Config.Playback.SeekAccurate = _shortClipSeeking.Apply(
+                TimeSpan.FromTicks(Player.Duration), Player.Config.Playback.SeekAccurate);
         }
 
         private void ShowAudioTracks(AudioTrackMetadata[] tracks)
@@ -534,7 +507,7 @@ namespace ClipChopper.WinUIApp
                 AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
             }
             AudioTracks.Clear();
-            _saveSettings.Audio = _saveSettings.Audio with { StreamIndices = [] };
+            _preferences.SelectTracks([]);
         }
 
         /// <summary>
@@ -614,31 +587,6 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        private string? RequiredEncoder => CropButton.IsChecked == true
-            ? EditorDefaults.CropEncoder
-            : _saveSettings.Video.Reencode ? _saveSettings.Video.Encoder : null;
-
-        private async Task<bool> CanEncodeAsync()
-        {
-            if (RequiredEncoder is not { } encoder)
-            {
-                return true;
-            }
-
-            var available = await _encoders.Current;
-            if (RequiredEncoder != encoder || Content.XamlRoot == null)
-            {
-                return false;
-            }
-
-            if (available.Contains(encoder))
-            {
-                return true;
-            }
-
-            await ShowEncoderErrorAsync(encoder, trimmed: false);
-            return false;
-        }
 
         private async Task ShowDialogAsync(ContentDialog dialog)
         {
@@ -677,30 +625,20 @@ namespace ClipChopper.WinUIApp
             return ShowDialogAsync(dialog);
         }
 
-        private bool ShareOnly => _saveSettings.Video.Reencode && !_saveSettings.Share.SeparateFile && CropButton.IsChecked != true;
-
-        private async Task<string?> PickSavePathAsync(VideoFile source, bool shareOnly)
+        private async Task<string?> PickSavePathAsync(VideoFile source, ClipExport export)
         {
-            var savePicker = new FileSavePicker(AppWindow.Id);
-            savePicker.SuggestedStartLocation = PickerLocationId.VideosLibrary;
-            if (shareOnly)
+            var picker = new FileSavePicker(AppWindow.Id)
             {
-                savePicker.SuggestedFileName = PendingOutput.SharePath(source.Name);
-                savePicker.FileTypeChoices.Add($"{VideoExtension.Mp4.Label} video", [VideoExtension.Mp4.Suffix]);
-            }
-            else
+                SuggestedStartLocation = PickerLocationId.VideosLibrary,
+                SuggestedFileName = export.SuggestedName,
+            };
+            foreach (var extension in export.FileTypes)
             {
-                var initial = _saveSettings.OutputExtension ?? source.Extension;
-                savePicker.SuggestedFileName = "Chopped " + (initial == source.Extension ? source.Name : Path.ChangeExtension(source.Name, initial.Suffix));
-                foreach (var extension in VideoExtension.All.OrderByDescending(extension => extension == initial))
-                {
-                    var label = extension == source.Extension ? "Keep as is" : $"{extension.Label} video";
-                    savePicker.FileTypeChoices.Add(label, [extension.Suffix]);
-                }
+                var same = export.Mode != SaveMode.ShareOnly && extension == source.Extension;
+                picker.FileTypeChoices.Add(same ? "Keep as is" : $"{extension.Label} video", [extension.Suffix]);
             }
 
-            var file = await savePicker.PickSaveFileAsync();
-            return file?.Path;
+            return (await picker.PickSaveFileAsync())?.Path;
         }
 
         private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: false);
@@ -714,127 +652,67 @@ namespace ClipChopper.WinUIApp
                 return;
             }
 
-            var source = video.File;
-            var trimmed = false;
-            var shareOnly = ShareOnly;
+            var settings = _preferences.Settings;
+            var cropping = CropButton.IsChecked == true;
+            var export = new ClipExport(video, settings, cropping, _encoders);
+
             SaveAction.IsEnabled = false;
             SaveAsMenuItem.IsEnabled = false;
             try
             {
-                if (!await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment || shareOnly != ShareOnly)
+                var range = EncodingRange.FromSelection(fragment);
+                var crop = ReadCrop();
+
+                async Task<bool> CanSaveAsync()
                 {
-                    return;
+                    var missing = await export.UnavailableEncoderAsync();
+                    if (Content.XamlRoot == null || _clip.Source != video || _clip.Range != fragment ||
+                        settings != _preferences.Settings || cropping != (CropButton.IsChecked == true) ||
+                        range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
+                    {
+                        return false;
+                    }
+                    if (missing == null)
+                    {
+                        return true;
+                    }
+
+                    await ShowEncoderErrorAsync(missing, trimmed: false);
+                    return false;
                 }
 
-                VideoExtension extension;
-                string path;
+                string? path = null;
                 if (saveAs)
                 {
-                    var picked = await PickSavePathAsync(video, shareOnly);
-                    if (picked == null || !await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment || shareOnly != ShareOnly)
+                    if (!await CanSaveAsync())
                     {
                         return;
                     }
 
-                    path = picked;
-                    extension = VideoExtension.FromSuffix(Path.GetExtension(path))
-                        ?? throw new InvalidOperationException("Choose a supported video file type.");
-                    if (shareOnly && extension != VideoExtension.Mp4)
+                    path = await PickSavePathAsync(video, export);
+                    if (path == null)
                     {
-                        throw new InvalidOperationException("Choose an MP4 file for the compressed video.");
+                        return;
                     }
                 }
-                else
-                {
-                    var folder = _saveSettings.OutputFolder ?? source.DirectoryName
-                        ?? throw new InvalidOperationException("Choose an output folder in Advanced Save.");
-                    extension = shareOnly ? VideoExtension.Mp4 : _saveSettings.OutputExtension ?? video.Extension;
-                    var name = shareOnly
-                        ? PendingOutput.SharePath(source.Name)
-                        : "Trimmed " + Path.ChangeExtension(source.Name, _saveSettings.OutputExtension?.Suffix ?? source.Extension);
-                    path = Path.Combine(folder, name);
-                }
-
-                var start = TimeSpan.FromTicks(fragment.Start);
-                var stop = TimeSpan.FromTicks(fragment.Stop);
-                var profile = _saveSettings.Video;
-                var share = profile.Reencode && CropButton.IsChecked != true;
-                var fromTrim = share && !shareOnly && _saveSettings.Share.UseTrimmedFile;
-                var audio = fromTrim ? AudioForTrim(_saveSettings.Audio) : _saveSettings.Audio;
-                if (string.Equals(source.FullName, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("Choose a different file from the source recording.");
-                }
-
-                if (stop <= start)
-                {
-                    throw new InvalidOperationException("The end mark must be after the start mark.");
-                }
-
-                var range = new EncodingRange(start, stop);
-                using var output = new PendingOutput(path, extension);
-                if (shareOnly)
-                {
-                    SaveButtonText.Text = "Encoding...";
-                    await ShareEncoder.EncodeAsync(source.FullName, output.TemporaryPath, profile, audio, ShowEncodingProgress, range);
-                }
-                else
-                {
-                    await TrimAsync(source.FullName, output, start, stop);
-                }
-
-                if (saveAs)
-                {
-                    output.PublishPicked();
-                }
-                else
-                {
-                    path = output.PublishQuick();
-                }
-
-                if (shareOnly)
+                if (!await CanSaveAsync())
                 {
                     return;
                 }
 
-                trimmed = true;
-                if (share)
+                var result = await export.SaveAsync(range, ReadStreams(), crop, path, ShowSaveProgress);
+                if (result.UnavailableEncoder is { } encoder)
                 {
-                    // A re-check can finish while FFmpeg writes the trim.
-                    if (!(await _encoders.Current).Contains(profile.Encoder))
-                    {
-                        await ShowEncoderErrorAsync(profile.Encoder, trimmed: true);
-                        return;
-                    }
-
-                    SaveButtonText.Text = "Encoding...";
-                    using var copy = new PendingOutput(path, VideoExtension.Mp4);
-                    await ShareEncoder.EncodeAsync(
-                        fromTrim ? path : source.FullName,
-                        copy.TemporaryPath,
-                        profile,
-                        audio,
-                        ShowEncodingProgress,
-                        fromTrim ? null : range
-                    );
-                    copy.PublishShare();
+                    await ShowEncoderErrorAsync(encoder, result.TrimPath != null);
+                }
+                else if (result.Error is { } log)
+                {
+                    await ShowSaveErrorAsync(export.Mode, result.TrimPath != null, log);
                 }
             }
             catch (Exception exception)
             {
-                var dialog = new EncodingErrorContentDialog
-                {
-                    ViewModel =
-                    {
-                        ErrorText = trimmed ? "The trim is safe. The share copy failed."
-                            : shareOnly ? "Could not save the compressed video." : "Could not save the trim.",
-                        Log = exception is FFMpegProcessException processError
-                            ? $"FFmpeg exit code {processError.Result.ExitCode}.{Environment.NewLine}" +
-                                string.Join(Environment.NewLine, processError.Result.StandardError)
-                            : exception.Message,
-                    },
-                };
-                await ShowDialogAsync(dialog);
+                await ShowSaveErrorAsync(export.Mode, false, exception.Message);
             }
             finally
             {
@@ -844,79 +722,42 @@ namespace ClipChopper.WinUIApp
             }
         }
 
-        private AudioSelection AudioForTrim(AudioSelection audio)
-        {
-            if (audio.Mode != AudioMode.Selected)
-            {
-                return audio;
-            }
+        private CropRegion? ReadCrop() => CropButton.IsChecked == true && _selectionRectangle is { } area
+            ? new CropRegion(area.Width, area.Height, area.TopLeft.X, area.TopLeft.Y,
+                Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
+            : null;
 
-            // TrimAsync maps all video streams first, then the audio streams in player order.
-            var offset = Player.Video.Streams.Count;
-            var indices = Player.Audio.Streams.Select(stream => stream.StreamIndex).ToArray();
-            return audio with { StreamIndices = audio.StreamIndices.Select(id => offset + Array.IndexOf(indices, id)).ToArray() };
+        private ClipStreams ReadStreams() => new(
+            Player.Video.Streams.Select(stream => stream.StreamIndex).ToArray(),
+            Player.Audio.Streams.Select(stream => stream.StreamIndex).ToArray(),
+            Player.Subtitles.Streams.Select(stream => stream.StreamIndex).ToArray(),
+            Player.MainDemuxer.DataStreams.Select(stream =>
+                new DataTrack(stream.StreamIndex, stream.CodecID == Flyleaf.FFmpeg.AVCodecID.BinData)).ToArray());
+
+        private Task ShowSaveErrorAsync(SaveMode mode, bool trimmed, string log)
+        {
+            var dialog = new EncodingErrorContentDialog
+            {
+                ViewModel =
+                {
+                    ErrorText = trimmed ? "The trim is safe. The share copy failed."
+                        : mode == SaveMode.ShareOnly ? "Could not save the compressed video." : "Could not save the trim.",
+                    Log = log,
+                },
+            };
+            return ShowDialogAsync(dialog);
         }
 
-        private void ShowEncodingProgress(double progress) => ShowSaveProgress("Encoding", progress);
-
-        private void ShowSaveProgress(string stage, double progress)
+        private void ShowSaveProgress(ExportStage stage, double? progress)
         {
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (!SaveAction.IsEnabled)
                 {
-                    SaveButtonText.Text = $"{stage} {Math.Round(progress)}%";
+                    var label = stage == ExportStage.Encoding ? "Encoding" : "Trimming";
+                    SaveButtonText.Text = progress is double percent ? $"{label} {Math.Round(percent)}%" : $"{label}...";
                 }
             });
-        }
-
-        private Task TrimAsync(string source, PendingOutput output, TimeSpan start, TimeSpan stop)
-        {
-            // MP4 rebuilds timecode from video metadata. Mapping the MOV tmcd track directly fails.
-            var data = Player.MainDemuxer.DataStreams.Where(stream =>
-                output.Extension == VideoExtension.Mov ||
-                (output.Extension == VideoExtension.Mp4 && stream.CodecID == Flyleaf.FFmpeg.AVCodecID.BinData)
-            );
-            var streams = Player.Video.Streams.Select(stream => stream.StreamIndex)
-                .Concat(Player.Audio.Streams.Select(stream => stream.StreamIndex))
-                .Concat(Player.Subtitles.Streams.Select(stream => stream.StreamIndex))
-                .Concat(data.Select(stream => stream.StreamIndex));
-            return ClipTrimmer.TrimAsync(
-                source,
-                output.TemporaryPath,
-                start,
-                stop,
-                streams,
-                progress => ShowSaveProgress("Trimming", progress),
-                CropButton.IsChecked == true && _selectionRectangle is { } area ? options => ConfigureCrop(options, area) : null
-            );
-        }
-
-        private void ConfigureCrop(FFMpegOutputOptions options, SelectionRectangle area)
-        {
-            options
-                .WithVideoCodec(EditorDefaults.CropEncoder)
-                .WithCustomArgument($"-preset {EditorDefaults.CropPreset}")
-                .WithVideoBitrate(EditorDefaults.CropBitrateKbps)
-                .WithVideoFilters(filterOptions =>
-                {
-                    filterOptions.WithFilter(
-                        new CropArgument(
-                            (int)Math.Round(area.Width),
-                            (int)Math.Round(area.Height),
-                            (int)Math.Round(area.TopLeft.X),
-                            (int)Math.Round(area.TopLeft.Y)
-                        )
-                    );
-                    if (Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
-                    {
-                        filterOptions.WithFilter(new FormatArgument());
-                        filterOptions.WithFilter(new HwUploadArgument());
-                        filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: EditorDefaults.ToneMapFormat));
-                        filterOptions.WithFilter(new HwDownloadArgument());
-                        filterOptions.WithFilter(new FormatArgument(EditorDefaults.ToneMapFormat));
-                    }
-                });
         }
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
@@ -931,25 +772,7 @@ namespace ClipChopper.WinUIApp
                 return;
             }
 
-            DirectoryList.ItemsSource = SelectedFolder.EnumerateFiles()
-                .Select(VideoFile.FromFile)
-                .OfType<VideoFile>()
-                .OrderBy(video => video.File, Comparer<FileInfo>.Create((x, y) =>
-                {
-                    var comparisonResult = SortAttribute switch
-                    {
-                        SortAttributeEnum.Name => String.Compare(x.Name, y.Name, StringComparison.Ordinal),
-                        SortAttributeEnum.Date => x.LastWriteTime.CompareTo(y.LastWriteTime),
-                        SortAttributeEnum.Size => x.Length.CompareTo(y.Length),
-                        _ => throw new ArgumentOutOfRangeException(nameof(SortAttribute)),
-                    };
-                    if (SortKind == SortKindEnum.Descending)
-                    {
-                        comparisonResult *= -1;
-                    }
-
-                    return comparisonResult;
-                }));
+            DirectoryList.ItemsSource = VideoFile.InFolder(SelectedFolder, SortAttribute, SortKind);
             SelectedFile?.Refresh();
             if (SelectedFile != null && !SelectedFile.Exists)
             {
@@ -1006,7 +829,7 @@ namespace ClipChopper.WinUIApp
         {
             if (_advancedSaveWindow == null)
             {
-                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, AudioTracks, _settingsFile, _encoders);
+                _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders);
                 _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
             }

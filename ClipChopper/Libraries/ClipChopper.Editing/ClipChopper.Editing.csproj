@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ClipChopper.Domain\ClipChopper.Domain.csproj" />
+    <ProjectReference Include="..\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
+    <ProjectReference Include="..\ClipChopper.Compression\ClipChopper.Compression.csproj" />
+    <PackageReference Include="FFMpegCore" />
+    <!-- A real export cannot reliably trigger a second Dispose or a file lock at publication. -->
+    <InternalsVisibleTo Include="ClipChopper.WinUIApp.UiTests" />
+  </ItemGroup>
+
+</Project>

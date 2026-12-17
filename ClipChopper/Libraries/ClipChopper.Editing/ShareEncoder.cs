@@ -5,9 +5,13 @@ using ClipChopper.Compression;
 using ClipChopper.Domain;
 using FFMpegCore;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.Editing
 {
-    internal sealed record EncodingRange(TimeSpan Start, TimeSpan Stop);
+    public readonly record struct EncodingRange(TimeSpan Start, TimeSpan Stop, TimeSpan Duration)
+    {
+        public static EncodingRange FromSelection(FragmentSelection selection) => new(
+            TimeSpan.FromTicks(selection.Start), TimeSpan.FromTicks(selection.Stop), TimeSpan.FromTicks(selection.Duration));
+    }
 
     internal static class ShareEncoder
     {
@@ -24,13 +28,13 @@ namespace ClipChopper.WinUIApp
             var video = media.PrimaryVideoStream ?? throw new InvalidOperationException("The source has no video stream.");
             var videoOptions = VideoArguments.Build(profile, video.BitRate);
             var audioOptions = AudioArguments.Build(audio, media.AudioStreams.Select(stream => stream.Index).ToArray());
-            var duration = range == null ? media.Duration : range.Stop - range.Start;
+            var duration = range is { } interval ? interval.Stop - interval.Start : media.Duration;
             await FFMpegArguments
                 .FromFileInput(source, false, options =>
                 {
-                    if (range != null)
+                    if (range is { } marks)
                     {
-                        options.WithStartTime(range.Start).WithStopTime(range.Stop);
+                        options.WithStartTime(marks.Start).WithStopTime(marks.Stop);
                     }
                 })
                 .OutputToFile(destination, true, options => options

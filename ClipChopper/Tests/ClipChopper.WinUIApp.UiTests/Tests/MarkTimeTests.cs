@@ -1,3 +1,4 @@
+using ClipChopper.Domain;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FlaUI.Core.AutomationElements;

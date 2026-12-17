@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.Editing
 {
-    internal sealed class EncoderCheck : IDisposable
+    public sealed class EncoderCheck : IDisposable
     {
         private readonly CancellationTokenSource _stop = new();
         private readonly string _executable;

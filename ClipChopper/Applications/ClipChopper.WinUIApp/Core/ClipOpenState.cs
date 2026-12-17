@@ -1,3 +1,5 @@
+using ClipChopper.Domain;
+using ClipChopper.Editing;
 using System;
 using System.Threading.Tasks;
 

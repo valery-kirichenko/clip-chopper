@@ -102,6 +102,7 @@
 	</Target>
 
 	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\ClipChopper.Editing\ClipChopper.Editing.csproj" />
 		<ProjectReference Include="..\..\Libraries\ClipChopper.Compression\ClipChopper.Compression.csproj" />
 		<ProjectReference Include="..\..\Libraries\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
 		<ProjectReference Include="..\..\Libraries\ClipChopper.Domain\ClipChopper.Domain.csproj" />

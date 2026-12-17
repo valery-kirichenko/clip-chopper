@@ -19,12 +19,9 @@ namespace ClipChopper.WinUIApp
             SaveHint.Text = "To choose a different location or name for one clip, select Save as.";
         }
 
-        internal void SetOutput(
-            AdvancedSaveSettings settings,
-            SettingsFile settingsFile,
-            WindowId owner
-        )
+        internal void SetOutput(AdvancedSavePreferences preferences, WindowId owner)
         {
+            var settings = preferences.Settings;
             FileTypes.Items.Add("Same as source");
             FileTypes.SelectedIndex = 0;
             foreach (var extension in VideoExtension.All)
@@ -38,20 +35,20 @@ namespace ClipChopper.WinUIApp
 
             SeparateFile.IsChecked = settings.Share.SeparateFile;
             ShareSource.SelectedIndex = settings.Share.UseTrimmedFile ? 1 : 0;
-            ShowOutput(settings);
+            ShowOutput(preferences);
             SeparateFile.Click += (_, _) => SaveShare();
             ShareSource.SelectionChanged += (_, _) => SaveShare();
             FileTypes.SelectionChanged += (_, _) =>
             {
                 var index = FileTypes.SelectedIndex;
-                VideoExtension? extension = index > 0 ? VideoExtension.All[index - 1] : null;
-                if (index < 0 || extension == settings.OutputExtension)
+                if (index < 0)
                 {
                     return;
                 }
 
-                settings.OutputExtension = extension;
-                SaveOutput();
+                VideoExtension? extension = index > 0 ? VideoExtension.All[index - 1] : null;
+                preferences.SetOutputExtension(extension);
+                ShowOutput(preferences);
             };
 
             ChooseFolder.Click += async (_, _) =>
@@ -75,57 +72,49 @@ namespace ClipChopper.WinUIApp
 
                 if (path != null)
                 {
-                    settings.OutputFolder = path;
-                    SaveOutput();
+                    preferences.SetOutputFolder(path);
+                    ShowOutput(preferences);
                 }
             };
             UseSourceFolder.Click += (_, _) =>
             {
                 FolderError.Visibility = Visibility.Collapsed;
-                settings.OutputFolder = null;
-                SaveOutput();
+                preferences.SetOutputFolder(null);
+                ShowOutput(preferences);
             };
 
             void SaveShare()
             {
                 var share = new ShareSettings(SeparateFile.IsChecked == true, ShareSource.SelectedIndex == 1);
-                if (share != settings.Share)
-                {
-                    settings.Share = share;
-                    settings.HasUnsavedShare = !settingsFile.TrySaveShare(share);
-                    ShowOutput(settings);
-                }
-            }
-
-            void SaveOutput()
-            {
-                settings.HasUnsavedOutput = !settingsFile.TrySaveOutput(settings.OutputExtension, settings.OutputFolder);
-                ShowOutput(settings);
+                preferences.SetShare(share);
+                ShowOutput(preferences);
             }
         }
 
         internal void ShowShareMode(AdvancedSaveSettings settings)
         {
-            var reencode = settings.Video.Reencode && !IsCropping;
-            SeparateFile.IsEnabled = reencode;
-            ShareSource.Visibility = reencode && settings.Share.SeparateFile ? Visibility.Visible : Visibility.Collapsed;
-            FileTypes.IsEnabled = !reencode || settings.Share.SeparateFile;
-            ShareHint.Text = settings.Share switch
+            var mode = settings.Mode(IsCropping);
+            SeparateFile.IsEnabled = mode is not (SaveMode.Trim or SaveMode.Crop);
+            ShareSource.Visibility = mode is SaveMode.TrimAndShare or SaveMode.ShareFromTrim ? Visibility.Visible : Visibility.Collapsed;
+            FileTypes.IsEnabled = mode != SaveMode.ShareOnly;
+            ShareHint.Text = mode switch
             {
-                _ when IsCropping => "Save only the cropped video in the trim file type.",
-                _ when !reencode => "Keep as is saves only the trim. Choose Re-encode on the Video tab to create an MP4.",
-                { SeparateFile: false } => "Save only an MP4 from the original marks.",
-                { UseTrimmedFile: true } => "Save the trim and an MP4. Both can start at an earlier keyframe.",
-                _ => "Save the trim and an MP4. The MP4 starts at the marked frame.",
+                SaveMode.Crop => "Save only the cropped video in the trim file type.",
+                SaveMode.Trim => "Keep as is saves only the trim. Choose Re-encode on the Video tab to create an MP4.",
+                SaveMode.ShareOnly => "Save only an MP4 from the original marks.",
+                SaveMode.ShareFromTrim => "Save the trim and an MP4. Both can start at an earlier keyframe.",
+                SaveMode.TrimAndShare => "Save the trim and an MP4. The MP4 starts at the marked frame.",
+                _ => throw new ArgumentOutOfRangeException(nameof(mode)),
             };
         }
 
-        private void ShowOutput(AdvancedSaveSettings settings)
+        private void ShowOutput(AdvancedSavePreferences preferences)
         {
+            var settings = preferences.Settings;
             ShowShareMode(settings);
             OutputFolder.Text = settings.OutputFolder ?? "Same folder as the source video";
             UseSourceFolder.IsEnabled = settings.OutputFolder != null;
-            var failed = settings.HasUnsavedOutput || settings.HasUnsavedShare;
+            var failed = preferences.HasUnsavedOutput;
             SaveError.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
             SaveHint.Visibility = failed ? Visibility.Collapsed : Visibility.Visible;
         }

@@ -24,6 +24,14 @@ namespace ClipChopper.Domain
         public int? FrameRate { get; set; }
         public int? BitrateKbps { get; set; }
 
+        public VideoSettings WithEncoder(string encoder, VideoPresets presets)
+        {
+            var preset = PresetsFor(encoder).Contains(Preset) ? Preset : presets.For(encoder);
+            return this with { Encoder = encoder, Preset = preset };
+        }
+
+        public bool NeedsSourceBitrate() => Reencode && BitrateKbps == null;
+
         public static IReadOnlyList<string> PresetsFor(string encoder)
         {
             return IsNvenc(encoder) ? NvencPresets : CpuPresets;

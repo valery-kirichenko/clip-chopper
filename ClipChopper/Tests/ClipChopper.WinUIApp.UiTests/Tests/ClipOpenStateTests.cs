@@ -1,3 +1,4 @@
+using ClipChopper.Editing;
 using ClipChopper.Domain;
 using Xunit;
 
