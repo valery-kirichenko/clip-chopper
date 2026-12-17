@@ -6,6 +6,7 @@ Use the [Windows build prerequisites](README.md#build-from-source). Before you f
 
 ```powershell
 dotnet build ClipChopper/ClipChopper.sln -c Release -p:Platform=x64
+dotnet test ClipChopper/Tests/ClipChopper.Compression.Tests -p:Platform=x64
 dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64
 ```
 

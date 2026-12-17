@@ -75,14 +75,29 @@ public sealed class AdvancedSavePage
 
     public void SelectVideoValue(string automationId, string value)
     {
-        var box = Window.FindFirstDescendant(factory => factory.ByAutomationId(automationId))
-            ?? throw new InvalidOperationException($"Missing video control {automationId}.");
+        var box = VideoControl(automationId);
         box.Patterns.ExpandCollapse.Pattern.Expand();
-        Find(value, ControlType.ListItem).Patterns.SelectionItem.Pattern.Select();
+        var item = Retry.WhileNull(
+            () => box.FindFirstDescendant(factory => factory.ByName(value).And(factory.ByControlType(ControlType.ListItem))),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false
+        ).Result ?? throw new TimeoutException($"{automationId} did not offer '{value}'.");
+        item.Patterns.SelectionItem.Pattern.Select();
     }
 
-    public string VideoOptions => Window.FindFirstDescendant(factory => factory.ByAutomationId("VideoOptions"))?.Name
-        ?? throw new InvalidOperationException("The video options are missing.");
+    public string SelectedVideoValue(string automationId)
+    {
+        return VideoControl(automationId).Patterns.Selection.Pattern.Selection.Value.Single().Name;
+    }
+
+    public string VideoOptions => VideoControl("VideoOptions").Name;
+
+    private AutomationElement VideoControl(string automationId)
+    {
+        return Window.FindFirstDescendant(factory => factory.ByAutomationId(automationId))
+            ?? throw new InvalidOperationException($"Missing video control {automationId}.");
+    }
 
     public void SelectOption(string name)
     {
