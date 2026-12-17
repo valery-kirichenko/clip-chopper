@@ -5,12 +5,24 @@ using System.Text.RegularExpressions;
 
 namespace ClipChopper.Domain;
 
-public sealed record OutputName(string Stem, bool UsedCreationTime)
+public sealed partial record OutputName(string Stem, bool UsedCreationTime)
 {
     // ShadowPlay adds a counter after the seconds. OBS separates time fields with hyphens.
     private const string Timestamp = @"(?<![0-9])(?:[0-9]{4}\.[0-9]{2}\.[0-9]{2} - [0-9]{2}\.[0-9]{2}\.[0-9]{2}"
         + @"|[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2})(?![0-9])";
     private static readonly string[] Formats = ["yyyy.MM.dd - HH.mm.ss", "yyyy-MM-dd HH-mm-ss"];
+
+    [GeneratedRegex(Timestamp, RegexOptions.RightToLeft)]
+    private static partial Regex RecordingTimestamp();
+
+    [GeneratedRegex("<[^<>]*>")]
+    private static partial Regex Placeholder();
+
+    [GeneratedRegex(@"[<>:""/\\|?*\x00-\x1f]")]
+    private static partial Regex InvalidCharacter();
+
+    [GeneratedRegex(@"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[1-9¹²³]) *(\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReservedDeviceName();
 
     public string Stem { get; } = Validate(Stem);
 
@@ -26,10 +38,10 @@ public sealed record OutputName(string Stem, bool UsedCreationTime)
         }
 
         var source = Path.GetFileNameWithoutExtension(sourceName);
-        var stamp = Regex.Match(source, Timestamp, RegexOptions.RightToLeft).Value;
+        var stamp = RecordingTimestamp().Match(source).Value;
         var known = DateTime.TryParseExact(stamp, Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var start);
         var fallback = false;
-        var stem = Regex.Replace(template, "<[^<>]*>", Expand);
+        var stem = Placeholder().Replace(template, Expand);
         return new OutputName(stem, fallback);
 
         string Expand(Match match)
@@ -91,12 +103,11 @@ public sealed record OutputName(string Stem, bool UsedCreationTime)
         {
             throw new ArgumentException("The template produced an empty name.");
         }
-        if (Regex.IsMatch(stem, @"[<>:""/\\|?*\x00-\x1f]"))
+        if (InvalidCharacter().IsMatch(stem))
         {
             throw new ArgumentException("Remove invalid file name characters.");
         }
-        if (Regex.IsMatch(stem, @"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[1-9¹²³]) *(\.|$)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        if (ReservedDeviceName().IsMatch(stem))
         {
             throw new ArgumentException("Windows reserves this name. Choose another name.");
         }
