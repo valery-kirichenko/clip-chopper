@@ -28,21 +28,8 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 	<ItemGroup>
-		<None Remove="AdvancedSaveAudioPage.xaml" />
-		<None Remove="AdvancedSaveWindow.xaml" />
-		<None Remove="AdvancedSaveVideoPage.xaml" />
-		<None Remove="AdvancedSaveOutputPage.xaml" />
-		<None Remove="EncodingErrorContentDialog.xaml" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<Content Include="Assets\SplashScreen.scale-200.png" />
-		<Content Include="Assets\LockScreenLogo.scale-200.png" />
-		<Content Include="Assets\Square150x150Logo.scale-200.png" />
-		<Content Include="Assets\Square44x44Logo.scale-200.png" />
-		<Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" />
-		<Content Include="Assets\StoreLogo.png" />
-		<Content Include="Assets\Wide310x150Logo.scale-200.png" />
+		<None Remove="**\*.xaml" />
+		<Content Include="Assets\*.png" />
 		<Content Include="Assets\icon.ico">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
@@ -141,23 +128,6 @@
   -->
 	<ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
 		<ProjectCapability Include="Msix" />
-	</ItemGroup>
-	<ItemGroup>
-		<Page Update="EncodingErrorContentDialog.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-		<Page Update="AdvancedSaveAudioPage.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-		<Page Update="AdvancedSaveVideoPage.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-		<Page Update="AdvancedSaveWindow.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-		<Page Update="AdvancedSaveOutputPage.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
 	</ItemGroup>
 
 	<!-- 

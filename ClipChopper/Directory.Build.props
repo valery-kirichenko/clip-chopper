@@ -23,7 +23,7 @@
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
     <IsPackable>false</IsPackable>
     <IncludeSymbols>false</IncludeSymbols>
     <MinVerTagPrefix>v</MinVerTagPrefix>
