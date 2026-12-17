@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>$(LibraryTargetFramework)</TargetFramework>
+    <RootNamespace>ClipChopper.Compression</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Authors>Valery Kirichenko; Vasily Vasilyev</Authors>
+    <Company>$(Product)</Company>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <RepositoryUrl>https://github.com/valery-kirichenko/clip-chopper</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+    <ProjectReference Include="..\ClipChopper.Domain\ClipChopper.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

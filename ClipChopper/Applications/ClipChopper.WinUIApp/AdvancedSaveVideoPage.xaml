@@ -12,29 +12,23 @@
     <StackPanel Spacing="16">
         <TextBlock Text="Video quality" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
-            <RadioButton GroupName="Video" Content="Keep as is (faster)" IsChecked="True"/>
+            <RadioButton x:Name="CopyVideo" GroupName="Video" Content="Keep as is (faster)"/>
             <RadioButton x:Name="Encode" GroupName="Video" Content="Re-encode (slower)..."/>
-            <StackPanel Spacing="12" Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
-                <ComboBox AutomationProperties.AutomationId="Encoder" Header="Encoder" PlaceholderText="Choose an encoder" HorizontalAlignment="Stretch">
-                    <x:String>x264 (CPU)</x:String>
-                    <x:String>NVIDIA NVENC H.264</x:String>
-                    <x:String>NVIDIA NVENC H.265</x:String>
-                    <x:String>NVIDIA NVENC AV1</x:String>
-                </ComboBox>
-                <ComboBox AutomationProperties.AutomationId="Preset" Header="Preset" PlaceholderText="Choose a preset" HorizontalAlignment="Stretch">
-                    <x:String>P1: Fastest (Lowest Quality)</x:String>
-                    <x:String>P2: Faster (Lower Quality)</x:String>
-                    <x:String>P3: Fast (Low Quality)</x:String>
-                    <x:String>P4: Medium (Medium Quality)</x:String>
-                    <x:String>P5: Slow (Good Quality)</x:String>
-                    <x:String>P6: Slower (Better Quality)</x:String>
-                    <x:String>P7: Slowest (Best Quality)</x:String>
-                </ComboBox>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <NumberBox AutomationProperties.AutomationId="Bitrate" Header="Bitrate (Kbps)"/>
-                    <NumberBox Grid.Column="1" AutomationProperties.AutomationId="FileSize" Header="File Size (MiB)"/>
-                </Grid>
-            </StackPanel>
+            <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12"
+                  Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
+                <ComboBox x:Name="Encoder" Grid.ColumnSpan="2" Header="Encoder" HorizontalAlignment="Stretch"/>
+                <ComboBox x:Name="Preset" Grid.Column="2" Header="Preset" HorizontalAlignment="Stretch"/>
+                <ComboBox x:Name="Resolution" Grid.Row="1" Header="Height (px)" HorizontalAlignment="Stretch"/>
+                <ComboBox x:Name="FrameRate" Grid.Row="1" Grid.Column="1" Header="Frame rate (fps)" HorizontalAlignment="Stretch"/>
+                <ComboBox x:Name="Bitrate" Grid.Row="1" Grid.Column="2" Header="Bitrate (kbit/s)" HorizontalAlignment="Stretch"/>
+                <TextBlock x:Name="PresetHint" Grid.Row="2" Grid.ColumnSpan="3" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </Grid>
+        </StackPanel>
+        <TextBlock x:Name="VideoError" Visibility="Collapsed" TextWrapping="Wrap"/>
+        <StackPanel Spacing="4">
+            <TextBlock Text="FFmpeg video options" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+            <TextBlock x:Name="VideoOptions" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
         </StackPanel>
         <TextBlock Text="Save does not apply these settings yet. It copies the video unless you crop it. Crop uses H.264."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>

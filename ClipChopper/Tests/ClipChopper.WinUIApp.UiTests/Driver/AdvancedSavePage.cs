@@ -73,6 +73,17 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
+    public void SelectVideoValue(string automationId, string value)
+    {
+        var box = Window.FindFirstDescendant(factory => factory.ByAutomationId(automationId))
+            ?? throw new InvalidOperationException($"Missing video control {automationId}.");
+        box.Patterns.ExpandCollapse.Pattern.Expand();
+        Find(value, ControlType.ListItem).Patterns.SelectionItem.Pattern.Select();
+    }
+
+    public string VideoOptions => Window.FindFirstDescendant(factory => factory.ByAutomationId("VideoOptions"))?.Name
+        ?? throw new InvalidOperationException("The video options are missing.");
+
     public void SelectOption(string name)
     {
         Find(name, ControlType.RadioButton).Patterns.SelectionItem.Pattern.Select();

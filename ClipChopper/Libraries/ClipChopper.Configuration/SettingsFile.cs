@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipChopper.Domain;
 using Microsoft.Extensions.Configuration;
 
 namespace ClipChopper.Configuration
@@ -45,11 +46,17 @@ namespace ClipChopper.Configuration
                 var media = elevated ? trusted : ReadFFmpegSettings(configuration);
                 var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettings>() ?? new UserSettings();
                 var window = ReadValidated(() => configuration.GetSection(nameof(WindowSettings)).Get<WindowSettings>());
-                return new AppSettings(media, new UserSettingsValidator().ApplyDefaults(user), window);
+                var video = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettings>());
+                return new AppSettings(
+                    media,
+                    new UserSettingsValidator().ApplyDefaults(user),
+                    window,
+                    video?.IsValid() == true ? video : new VideoSettings()
+                );
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new UserSettings(), null);
+                return new AppSettings(trusted, new UserSettings(), null, new VideoSettings());
             }
         }
 
@@ -79,6 +86,11 @@ namespace ClipChopper.Configuration
         public bool TrySave(string key, string? value)
         {
             return TrySave(nameof(UserSettings), new JsonObject { [key] = value });
+        }
+
+        public bool TrySaveVideo(VideoSettings video)
+        {
+            return video.IsValid() && JsonSerializer.SerializeToNode(video) is JsonObject changes && TrySave(nameof(VideoSettings), changes);
         }
 
         public bool TrySaveWindow(WindowSettings window)
@@ -122,8 +134,8 @@ namespace ClipChopper.Configuration
 
                 if (settings[section] is not JsonObject options)
                 {
-                    // Only the window write supplies a complete section.
-                    if (settings[section] != null && section != nameof(WindowSettings))
+                    // A partial update cannot repair a damaged section.
+                    if (settings[section] != null && section != nameof(WindowSettings) && section != nameof(VideoSettings))
                     {
                         return false;
                     }
