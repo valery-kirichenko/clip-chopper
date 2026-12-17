@@ -21,14 +21,14 @@ namespace ClipChopper.WinUIApp
 
         public string TemporaryPath { get; }
 
-        public void PublishTrim()
+        public void PublishPicked()
         {
             // Only the path confirmed in the picker can replace an existing file.
             File.Move(TemporaryPath, _trimPath, overwrite: _replaceTrim);
             _published = true;
         }
 
-        public string PublishQuickTrim()
+        public string PublishQuick()
         {
             var extension = Path.GetExtension(_trimPath);
             var stem = Path.ChangeExtension(_trimPath, null);

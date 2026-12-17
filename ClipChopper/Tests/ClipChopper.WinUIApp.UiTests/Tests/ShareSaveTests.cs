@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -144,15 +145,143 @@ public sealed class ShareSaveTests
         Assert.Equal("aac", audio.GetProperty("codec_name").GetString());
     }
 
-    [UiFact]
-    public void KeepAsIsWritesOnlyTheTrim()
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShareStartsAtTheMarkOrAtTheBeginningOfTheFinishedTrim(bool fromTrim)
     {
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        WriteCpuProfile(settings);
         using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.SelectOption("MKV");
+        if (fromTrim)
+        {
+            advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
+        }
+        advanced.Close();
+
+        // The MKV trim starts at the preceding keyframe, half a second before this mark.
+        const int offset = 500;
+        app.Page.MarkRange(StartMs + offset, EndMs);
+        var trim = Save(app, settings, "clip.mkv");
+        using var copy = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        var streams = copy.RootElement.GetProperty("streams").EnumerateArray();
+        var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
+        AssertMarkedDuration(video, 4 * MainWindowPage.FrameToleranceMs, fromTrim ? StartMs : StartMs + offset);
+    }
+
+    [UiFact]
+    public void EncodingTheTrimKeepsTheSelectedTrackAfterStreamReordering()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
+        // Put both audio tracks before the video. The editor maps the video first in the trim.
+        var reordered = Path.ChangeExtension(clip.ClipPath, ".reordered.mkv");
+        var command = new ProcessStartInfo(FFmpegPath)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            ArgumentList = { "-v", "error", "-i", clip.ClipPath, "-map", "0:a", "-map", "0:v", "-c", "copy", reordered },
+        };
+        using var process = Process.Start(command) ?? throw new InvalidOperationException("Could not remux the recording.");
+        if (!process.WaitForExit(UiTiming.Timeout))
+        {
+            process.Kill();
+            throw new TimeoutException("FFmpeg did not finish the remux.");
+        }
+        Assert.Equal(0, process.ExitCode);
+        File.Move(reordered, clip.ClipPath, overwrite: true);
+        File.WriteAllText(settings.FilePath, """
+            {
+              "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "ultrafast" },
+              "ShareSettings": { "UseTrimmedFile": true }
+            }
+            """);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep only selected tracks...");
+        advanced.SelectTrack(index: 1, count: 2);
+        advanced.Close();
+
+        var trim = Save(app, settings, "selected.mkv");
+        AssertAudioTones(Path.ChangeExtension(trim, ".share.mp4"), includeFirstTrack: false);
+    }
+
+    [UiFact]
+    public void CompressedOnlyUsesTheOriginalMarksAfterRestartAndHonorsSaveAs()
+    {
+        using var settings = new TestSettingsFolder();
+        WriteCpuProfile(settings);
+        using (var app = _clip.OpenInAppWithSettings(settings.Path))
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SelectTab("Output");
+            advanced.SelectOption("WEBM");
+            advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
+            advanced.ToggleSeparateFile();
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path);
+        const int betweenKeyframes = StartMs + 500;
+        restarted.Page.MarkRange(betweenKeyframes, EndMs);
+        var path = Save(restarted, settings, "only.mp4");
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath])));
+        using var output = Probe(path);
+        var streams = output.RootElement.GetProperty("streams").EnumerateArray();
+        var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
+        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs, betweenKeyframes);
+    }
+
+    [UiFact]
+    public void CropRestoresTheTrimTypeUntilTheUserTurnsItOff()
+    {
+        using var settings = new TestSettingsFolder();
+        WriteCpuProfile(settings);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.ToggleSeparateFile();
+        Assert.False(advanced.HasControl("FileTypes"));
+
+        app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        Assert.True(advanced.HasControl("FileTypes"));
+        Assert.Contains("cropped", advanced.ShareHint);
+
+        app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        Assert.False(advanced.HasControl("FileTypes"));
+        Assert.Contains("only an MP4", advanced.ShareHint);
+    }
+
+    [UiTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KeepAsIsWritesOnlyTheTrim(bool separate)
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        WriteCpuProfile(settings);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        if (!separate)
+        {
+            advanced.SelectTab("Output");
+            advanced.ToggleSeparateFile();
+            advanced.SelectTab("Video");
+        }
+        advanced.SelectOption("Keep as is (faster)");
+        advanced.SelectTab("Output");
+        Assert.Contains("only the trim", advanced.ShareHint);
+        advanced.Close();
 
         var trim = Save(app, settings);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
+        using var output = Probe(trim);
+        var streams = output.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
     }
 
     private static void WriteCpuProfile(TestSettingsFolder settings)

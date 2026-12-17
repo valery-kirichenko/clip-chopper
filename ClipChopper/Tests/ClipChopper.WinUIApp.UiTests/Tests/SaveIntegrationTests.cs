@@ -44,7 +44,7 @@ public sealed class SaveIntegrationTests
         try
         {
             await ClipTrimmer.TrimAsync(source, trim, start, stop, [0, 1, 2], _ => { });
-            await ShareEncoder.EncodeAsync(source, trim, start, stop, profile, audio, _ => { });
+            await ShareEncoder.EncodeAsync(source, share, profile, audio, _ => { }, new EncodingRange(start, stop));
         }
         finally
         {

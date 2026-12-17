@@ -20,7 +20,7 @@
                 <ImageIconSource ImageSource="/Assets/icon.ico"/>
             </TitleBar.IconSource>
         </TitleBar>
-        <NavigationView Grid.Row="1" PaneDisplayMode="Top" IsSettingsVisible="False"
+        <NavigationView x:Name="Pages" Grid.Row="1" PaneDisplayMode="Top" IsSettingsVisible="False"
                         IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="VideoTab" Content="Video" Icon="Video" IsSelected="True"/>

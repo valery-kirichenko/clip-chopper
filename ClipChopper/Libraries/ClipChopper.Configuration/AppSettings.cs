@@ -8,6 +8,7 @@ namespace ClipChopper.Configuration
         WindowSettings? WindowSettings,
         VideoSettings VideoSettings,
         VideoPresets VideoPresets,
-        AudioSettings AudioSettings
+        AudioSettings AudioSettings,
+        ShareSettings ShareSettings
     );
 }

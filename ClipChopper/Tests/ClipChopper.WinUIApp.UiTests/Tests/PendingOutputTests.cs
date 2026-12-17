@@ -21,7 +21,7 @@ public sealed class PendingOutputTests
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             File.WriteAllText(output.TemporaryPath, "New trim");
-            var failure = Record.Exception(output.PublishTrim);
+            var failure = Record.Exception(output.PublishPicked);
             Assert.True(failure is IOException or UnauthorizedAccessException);
         }
 
@@ -40,7 +40,7 @@ public sealed class PendingOutputTests
         File.WriteAllText(output.TemporaryPath, "New clip");
         File.WriteAllText(taken, "Concurrent clip");
 
-        var result = output.PublishQuickTrim();
+        var result = output.PublishQuick();
 
         Assert.Equal(Path.Combine(folder.Path, "Trimmed part.1 (2).mp4"), result);
         Assert.Equal("New clip", File.ReadAllText(result));
@@ -129,7 +129,7 @@ public sealed class PendingOutputTests
         {
             File.WriteAllText(output.TemporaryPath, "trim");
             File.WriteAllText(path, other);
-            Assert.Throws<IOException>(output.PublishTrim);
+            Assert.Throws<IOException>(output.PublishPicked);
         }
 
         Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));

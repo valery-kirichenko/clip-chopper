@@ -35,10 +35,10 @@ internal static class ClipProbe
         return process.ExitCode == 0;
     }
 
-    internal static void AssertMarkedDuration(JsonElement video, int toleranceMs)
+    internal static void AssertMarkedDuration(JsonElement video, int toleranceMs, int startMs = StartMs)
     {
         var duration = TimeSpan.FromSeconds(double.Parse(video.GetProperty("duration").ToString(), CultureInfo.InvariantCulture));
-        Assert.InRange(Math.Abs(duration.TotalMilliseconds - (EndMs - StartMs)), 0, toleranceMs);
+        Assert.InRange(Math.Abs(duration.TotalMilliseconds - (EndMs - startMs)), 0, toleranceMs);
     }
 
     internal static void AssertAudioTones(string path, bool includeFirstTrack)
@@ -51,7 +51,7 @@ internal static class ClipProbe
             CreateNoWindow = true,
             ArgumentList =
             {
-                "-v", "error", "-i", path, "-t", "1", "-ac", "1",
+                "-v", "error", "-i", path, "-t", "2", "-ac", "1",
                 "-ar", rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", raw,
             },
         };
@@ -64,7 +64,8 @@ internal static class ClipProbe
 
         Assert.Equal(0, process.ExitCode);
         var samples = File.ReadAllBytes(raw);
-        Assert.Equal(rate * sizeof(short), samples.Length);
+        // Audio timestamps can shift by a few samples. Analyze the first full second.
+        Assert.True(samples.Length >= rate * sizeof(short), "The clip has less than one second of audio.");
         // Compare both input tones with the empty band between them.
         var noise = Amplitude(660);
         var first = Amplitude(440);

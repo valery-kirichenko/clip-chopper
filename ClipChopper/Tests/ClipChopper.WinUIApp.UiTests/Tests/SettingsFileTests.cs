@@ -17,6 +17,23 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{"SeparateFile":"broken"}""")]
+    [InlineData("false")]
+    public void InvalidShareSettingsCanBeRepairedWithoutLosingTheOutputType(string section)
+    {
+        var defaults = _file.Load().ShareSettings;
+        var json = $$"""{"ShareSettings":{{section}},"UserSettings":{"OutputExtension":".mkv"} }""";
+        File.WriteAllText(_folder.FilePath, json);
+        Assert.Equal(defaults, _file.Load().ShareSettings);
+
+        var changed = new ShareSettings(!defaults.SeparateFile, !defaults.UseTrimmedFile);
+        Assert.True(_file.TrySaveShare(changed));
+        var saved = new SettingsFile(_folder.Path).Load();
+        Assert.Equal(changed, saved.ShareSettings);
+        Assert.Equal(".mkv", saved.UserSettings.OutputExtension);
+    }
+
+    [Theory]
     [InlineData("""{"Mode":"unknown"}""")]
     [InlineData("false")]
     public void RepairingAnInvalidAudioModePreservesVideoOverrides(string section)

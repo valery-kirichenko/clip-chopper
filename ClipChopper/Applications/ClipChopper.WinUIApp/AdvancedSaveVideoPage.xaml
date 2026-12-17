@@ -34,7 +34,7 @@
             <TextBlock Text="FFmpeg video options" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
             <TextBlock x:Name="VideoOptions" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
         </StackPanel>
-        <TextBlock Text="Re-encode saves a .share.mp4 copy next to the trimmed file. Keep as is saves only the trim. With Crop on, Save writes only the cropped video."
+        <TextBlock Text="For Re-encode, choose the files to save on the Output tab. Keep as is saves only the trim. With Crop on, Save writes only the cropped video."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

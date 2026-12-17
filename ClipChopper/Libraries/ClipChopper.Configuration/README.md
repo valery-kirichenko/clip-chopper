@@ -10,11 +10,12 @@
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |
 | [AudioSettings](AudioSettings.cs) | `Mode` controls the share copy. `Mix` combines all tracks into AAC. `Copy` keeps all tracks. `Selected` copies only the tracks you choose for the current file. |
+| [ShareSettings](../ClipChopper.Domain/ShareSettings.cs) | With Re-encode, `SeparateFile` keeps the trim alongside the MP4. `UseTrimmedFile` takes the whole trim as the MP4 input. Without a trim, the MP4 always uses the original marks. |
 
 The app remembers the audio mode. A file change or restart clears the selection. With no tracks selected, `Selected` produces a silent share copy.
 The trim keeps all tracks. HEVC share copies use the `hvc1` tag.
 
-The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for the share copy. Save uses the original recording and the current marks for both files.
+The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for the share copy. The Output page sets the [files to save](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#share-copies-from-version-22).
 
 ## Validation and writes
 

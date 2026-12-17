@@ -113,6 +113,10 @@ public sealed class AdvancedSavePage
         return VideoControl(automationId).Patterns.Selection.Pattern.Selection.Value.Single().Name;
     }
 
+    public void ToggleSeparateFile() => VideoControl("SeparateFile").Patterns.Toggle.Pattern.Toggle();
+
+    public string ShareHint => VideoControl("ShareHint").Name;
+
     public string VideoOptions => VideoControl("VideoOptions").Name;
 
     public string WaitForEncoderCheck()

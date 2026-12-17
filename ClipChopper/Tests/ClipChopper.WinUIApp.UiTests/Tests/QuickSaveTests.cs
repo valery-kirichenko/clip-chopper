@@ -76,6 +76,36 @@ public sealed class QuickSaveTests
         Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path)));
     }
 
+    [UiFact]
+    public void CompressedOnlySkipsAnIncompatibleTrimAndPreservesAnEarlierCopy()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        File.WriteAllText(settings.FilePath, """
+            {
+              "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "ultrafast", "Height": 480 },
+              "UserSettings": { "OutputExtension": ".webm" },
+              "ShareSettings": { "SeparateFile": false, "UseTrimmedFile": true }
+            }
+            """);
+        var earlier = clip.CopyClipAs(Path.ChangeExtension(clip.FileName, ".share.mp4"));
+        var next = Path.ChangeExtension(earlier, null) + " (1).mp4";
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+
+        SaveAndWait(app, next);
+
+        Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(earlier));
+        var folder = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
+        Assert.Equal(next, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier])));
+        using var media = Probe(next);
+        var streams = media.RootElement.GetProperty("streams").EnumerateArray();
+        var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
+        Assert.Equal(480, video.GetProperty("height").GetInt32());
+        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
+        AssertAudioTones(next, includeFirstTrack: true);
+    }
+
     private static void SaveAndWait(ClipChopperApp app, string output)
     {
         app.Page.SaveButton.Patterns.Invoke.Pattern.Invoke();
