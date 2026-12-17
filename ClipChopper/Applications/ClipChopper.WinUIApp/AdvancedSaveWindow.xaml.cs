@@ -8,11 +8,12 @@ namespace ClipChopper.WinUIApp
 {
     public sealed partial class AdvancedSaveWindow : Window
     {
-        public AdvancedSaveWindow(
+        internal AdvancedSaveWindow(
             AdvancedSaveSettings settings,
             IReadOnlyList<string> extensions,
             ObservableCollection<AudioTrack> audioTracks,
-            SettingsFile settingsFile
+            SettingsFile settingsFile,
+            EncoderCheck encoders
         )
         {
             InitializeComponent();
@@ -21,6 +22,7 @@ namespace ClipChopper.WinUIApp
             SetTitleBar(WindowTitleBar);
             AudioPage.SetTracks(settings, audioTracks, settingsFile);
             VideoPage.SetProfile(settings, settingsFile);
+            VideoPage.ShowEncoders(encoders);
             OutputPage.SetFileTypes(settings, extensions, settingsFile);
         }
     }

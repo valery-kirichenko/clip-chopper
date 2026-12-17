@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using ClipChopper.Configuration;
@@ -104,9 +105,19 @@ internal sealed class FFmpegTestFolder : IDisposable
         }
 
         _disposed = true;
-        if (Directory.Exists(_root.FullName))
+        // The last FFmpeg child can still hold its DLLs after the editor exits.
+        var elapsed = Stopwatch.StartNew();
+        while (Directory.Exists(_root.FullName))
         {
-            _root.Delete(recursive: true);
+            try
+            {
+                _root.Delete(recursive: true);
+                return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException && elapsed.Elapsed < UiTiming.Timeout)
+            {
+                Thread.Sleep(UiTiming.PollInterval);
+            }
         }
     }
 }

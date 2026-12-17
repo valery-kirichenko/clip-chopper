@@ -245,6 +245,66 @@ public sealed class AdvancedSaveTests
         Assert.Equal([false], advanced.SelectedTracks(1));
     }
 
+    [UiTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RecheckingAfterFFmpegDisappearsBlocksOnlySavesThatNeedAnEncoder(bool crop)
+    {
+        const string encoder = "libx264";
+        using var folder = new FFmpegTestFolder();
+        File.WriteAllText(folder.ConfigPath, $$$"""{"VideoSettings":{"Reencode":true,"Encoder":"{{{encoder}}}"}}""");
+        folder.Install();
+        using var app = folder.LaunchSetup(_clip);
+        app.Page.WaitUntilOpened(UiTiming.Timeout);
+        var advanced = app.OpenAdvancedSave();
+        var initial = advanced.WaitForEncoderCheck();
+        Assert.DoesNotContain("H.264 (CPU)", initial);
+        Assert.DoesNotContain("No encoders", initial);
+        var options = advanced.VideoOptions;
+        Assert.Contains($"-c:v {encoder}", options);
+
+        var tool = Path.Combine(folder.Bin, AppConstants.FFmpegExecutable);
+        File.Move(tool, tool + ".off");
+        advanced.RecheckEncoders();
+        Retry.WhileFalse(
+            () => advanced.WaitForEncoderCheck().Contains("No encoders"),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.Equal(options, advanced.VideoOptions);
+        if (crop)
+        {
+            advanced.SelectOption("Keep as is (faster)");
+        }
+        advanced.Close();
+        if (crop)
+        {
+            app.OpenPicker(PickerButton.SaveClip).Cancel();
+            app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        }
+
+        app.Page.SaveButton.Patterns.Invoke.Pattern.Invoke();
+        var error = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId("EncoderError")),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        ).Result;
+        Assert.NotNull(error);
+        Assert.Contains(crop ? EditorDefaults.CropEncoder : encoder, error.Name);
+        var close = app.Window.FindFirstDescendant(factory => factory.ByAutomationId("CloseButton"));
+        Assert.NotNull(close);
+        close.Patterns.Invoke.Pattern.Invoke();
+        Retry.WhileTrue(
+            () => !app.Page.SaveButton.IsEnabled || app.Window.FindFirstDescendant(factory => factory.ByAutomationId("EncoderError")) != null,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.True(app.CloseMainWindow());
+    }
+
     [UiFact]
     public void RestoresTheFileTypeInSaveAndAdvancedSaveAfterRestart()
     {
@@ -257,6 +317,8 @@ public sealed class AdvancedSaveTests
             Assert.True(advanced.IsOptionSelected("Same as source"));
             Assert.False(File.Exists(settings.FilePath));
             advanced.SelectOption(fileType);
+            advanced.SelectTab("Video");
+            advanced.SelectOption("Keep as is (faster)");
             Assert.True(app.CloseMainWindow(), "Closing the main window must exit the app.");
         }
 
@@ -302,6 +364,7 @@ public sealed class AdvancedSaveTests
         const string fileType = "MKV";
         using var app = _clip.OpenInApp();
         var advanced = app.OpenAdvancedSave();
+        advanced.SelectOption("Keep as is (faster)");
         advanced.SelectTab("Output");
         advanced.SelectOption(fileType);
 

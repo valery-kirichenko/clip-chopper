@@ -15,6 +15,7 @@ namespace ClipChopper.Configuration
         public static string FFmpegRepository { get; } = ReadMetadata(nameof(FFmpegRepository));
         public static string FFmpegBuildPattern { get; } = ReadMetadata(nameof(FFmpegBuildPattern));
         public static string FFmpegReleases => $"https://github.com/{FFmpegRepository}/releases";
+        public static TimeSpan EncoderCheckTimeout { get; } = TimeSpan.FromSeconds(5);
         public static TimeSpan FFmpegDownloadIdleTimeout { get; } = TimeSpan.FromSeconds(100);
         public static string FFmpegMarkerName { get; } = ReadMetadata(nameof(FFmpegMarkerName));
         public const string FFmpegExecutable = "ffmpeg.exe";

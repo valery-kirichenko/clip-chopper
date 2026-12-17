@@ -34,6 +34,7 @@
   <ItemGroup>
     <!-- Compile the same logic in the app and the plain tests. -->
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegBinaries.cs" Link="FFmpegBinaries.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\EncoderCheck.cs" Link="EncoderCheck.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\PendingOutput.cs" Link="PendingOutput.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipTrimmer.cs" Link="ClipTrimmer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ShareEncoder.cs" Link="ShareEncoder.cs" />

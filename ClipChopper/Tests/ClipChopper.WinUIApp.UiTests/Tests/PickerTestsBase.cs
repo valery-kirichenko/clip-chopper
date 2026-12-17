@@ -18,6 +18,12 @@ public abstract class PickerTestsBase
         // Arrange.
         using var app = _clip.OpenInApp();
         Assert.Equal(expectElevated, app.IsElevated);
+        if (picker == PickerButton.SaveClip)
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SelectOption("Keep as is (faster)");
+            advanced.Close();
+        }
 
         // Act.
         var dialog = app.OpenPicker(picker);

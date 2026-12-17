@@ -62,6 +62,12 @@ Open the menu next to Save and choose **Advanced Save → Video**. With the defa
 | Crop on | Only the cropped `clip.mkv` |
 
 If the share name exists, the app adds a number, such as `clip.share_1.mp4`.
+
+At startup, Clip Chopper asks FFmpeg to encode one frame with each listed video encoder that the app offers.
+Check the results under **Advanced Save → Video**. After a driver change, select **Re-check encoders**.
+If the required encoder is unavailable, Save names it and stops. Choose another encoder or select **Keep as is**.
+Crop uses `h264_nvenc` regardless of the share profile. For a trim without a video encoder, also turn off Crop.
+
 The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
 Review the **Audio** page and listen to the copy before sharing it.
 
