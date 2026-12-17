@@ -29,7 +29,7 @@
             </NavigationView.MenuItems>
             <ScrollViewer>
                 <Grid Margin="24" MaxWidth="680">
-                    <local:AdvancedSaveVideoPage Visibility="{Binding IsSelected, ElementName=VideoTab, Converter={StaticResource TabVisibility}}"/>
+                    <local:AdvancedSaveVideoPage x:Name="VideoPage" Visibility="{Binding IsSelected, ElementName=VideoTab, Converter={StaticResource TabVisibility}}"/>
                     <local:AdvancedSaveAudioPage x:Name="AudioPage" Visibility="{Binding IsSelected, ElementName=AudioTab, Converter={StaticResource TabVisibility}}"/>
                     <local:AdvancedSaveOutputPage x:Name="OutputPage" Visibility="{Binding IsSelected, ElementName=OutputTab, Converter={StaticResource TabVisibility}}"/>
                 </Grid>

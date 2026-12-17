@@ -73,6 +73,32 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
+    public void SelectVideoValue(string automationId, string value)
+    {
+        var box = VideoControl(automationId);
+        box.Patterns.ExpandCollapse.Pattern.Expand();
+        var item = Retry.WhileNull(
+            () => box.FindFirstDescendant(factory => factory.ByName(value).And(factory.ByControlType(ControlType.ListItem))),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false
+        ).Result ?? throw new TimeoutException($"{automationId} did not offer '{value}'.");
+        item.Patterns.SelectionItem.Pattern.Select();
+    }
+
+    public string SelectedVideoValue(string automationId)
+    {
+        return VideoControl(automationId).Patterns.Selection.Pattern.Selection.Value.Single().Name;
+    }
+
+    public string VideoOptions => VideoControl("VideoOptions").Name;
+
+    private AutomationElement VideoControl(string automationId)
+    {
+        return Window.FindFirstDescendant(factory => factory.ByAutomationId(automationId))
+            ?? throw new InvalidOperationException($"Missing video control {automationId}.");
+    }
+
     public void SelectOption(string name)
     {
         Find(name, ControlType.RadioButton).Patterns.SelectionItem.Pattern.Select();

@@ -20,6 +20,7 @@ namespace ClipChopper.WinUIApp
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(WindowTitleBar);
             AudioPage.DataContext = audioTracks;
+            VideoPage.SetProfile(settings, settingsFile);
             OutputPage.SetFileTypes(settings, extensions, settingsFile);
         }
     }

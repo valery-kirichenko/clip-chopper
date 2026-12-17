@@ -97,17 +97,77 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void ReencodeShowsTheEncoderPresetAndSizeControls()
+    public void NewProfilesUseHevcAndSourceDimensionsAndFrameRate()
     {
         using var app = _clip.OpenInApp();
         var advanced = app.OpenAdvancedSave();
 
-        advanced.SelectOption("Re-encode (slower)...");
-
         Assert.True(advanced.HasControl("Encoder"));
         Assert.True(advanced.HasControl("Preset"));
+        Assert.True(advanced.HasControl("Resolution"));
+        Assert.True(advanced.HasControl("FrameRate"));
         Assert.True(advanced.HasControl("Bitrate"));
-        Assert.True(advanced.HasControl("FileSize"));
+        Assert.Equal("-c:v hevc_nvenc -preset p4 -b:v 5000k", advanced.VideoOptions);
+        advanced.SelectVideoValue("Bitrate", "Source");
+        Assert.Contains("source video bitrate", advanced.VideoOptions);
+        advanced.SelectOption("Keep as is (faster)");
+        Assert.Equal("-c:v copy", advanced.VideoOptions);
+    }
+
+    [UiFact]
+    public void ChangingEncoderReplacesIncompatiblePresetsAndRestoresTheProfileOnRestart()
+    {
+        const string expected = "-c:v libx265 -preset fast -vf fps=30,scale=-2:720 -b:v 2500k";
+        const string encoder = "H.265 / HEVC (CPU)";
+        const string preset = "fast";
+        const string height = "720";
+        const string frameRate = "30";
+        const string bitrate = "2500";
+        using var settings = new TestSettingsFolder();
+        using (var app = _clip.OpenInAppWithSettings(settings.Path))
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SelectVideoValue("Encoder", encoder);
+            Assert.Equal("-c:v libx265 -preset medium -b:v 5000k", advanced.VideoOptions);
+            advanced.SelectVideoValue("Preset", preset);
+            advanced.SelectVideoValue("Resolution", height);
+            advanced.SelectVideoValue("FrameRate", frameRate);
+            advanced.SelectVideoValue("Bitrate", bitrate);
+            Assert.Equal(expected, advanced.VideoOptions);
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path);
+        var restored = restarted.OpenAdvancedSave();
+        Assert.Equal(expected, restored.VideoOptions);
+        Assert.Equal(encoder, restored.SelectedVideoValue("Encoder"));
+        Assert.Equal(preset, restored.SelectedVideoValue("Preset"));
+        Assert.Equal(height, restored.SelectedVideoValue("Resolution"));
+        Assert.Equal(frameRate, restored.SelectedVideoValue("FrameRate"));
+        Assert.Equal(bitrate, restored.SelectedVideoValue("Bitrate"));
+        restored.SelectVideoValue("Encoder", "AV1 (NVIDIA)");
+        Assert.Equal("-c:v av1_nvenc -preset p4 -vf fps=30,scale=-2:720 -b:v 2500k", restored.VideoOptions);
+        restored.SelectVideoValue("Resolution", "Source");
+        restored.SelectVideoValue("FrameRate", "Source");
+        Assert.Equal("-c:v av1_nvenc -preset p4 -b:v 2500k", restored.VideoOptions);
+    }
+
+    [UiFact]
+    public void KeepsTheVideoProfileInMemoryWhenTheSettingsFileIsDamaged()
+    {
+        using var settings = new TestSettingsFolder();
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        const string invalid = "{";
+        File.WriteAllText(settings.FilePath, invalid);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectOption("Keep as is (faster)");
+        Assert.True(advanced.HasControl("VideoError"));
+        advanced.Close();
+
+        var reopened = app.OpenAdvancedSave();
+        Assert.True(reopened.HasControl("VideoError"));
+        Assert.Equal("-c:v copy", reopened.VideoOptions);
+        Assert.Equal(invalid, File.ReadAllText(settings.FilePath));
     }
 
     [UiFact]

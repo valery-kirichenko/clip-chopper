@@ -170,6 +170,7 @@ namespace ClipChopper.WinUIApp
             _launchOptions = launchOptions;
             _settingsFile = settingsFile;
             _saveSettings.OutputExtension = user.OutputExtension;
+            _saveSettings.Video = appSettings.VideoSettings;
             _sortAttribute = user.SortBy;
             _sortKind = user.Order;
 
