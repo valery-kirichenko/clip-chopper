@@ -89,28 +89,47 @@ public sealed class EditorWindowTests
         Assert.True(restarted.Window.BoundingRectangle.Height >= EditorDefaults.MinimumWindowHeight);
     }
 
-    [UiFact]
-    public void RestoresOnTheLastDisplayAfterMovingAMaximizedWindow()
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RestoresOnTheLastDisplayAfterMovingAMaximizedWindow(bool returnToFirst)
     {
         using var settings = new TestSettingsFolder();
         var screens = MonitorWorkAreas.Read();
         var target = screens.Last();
-        var options = new AppLaunchOptions { WindowPosition = screens.First().Location };
+        var first = screens.First();
+        var normal = new System.Drawing.Rectangle(first.Left + 40, first.Top + 35,
+            Math.Min(first.Width - 80, 2048), Math.Min(first.Height - 70, 1100));
+        var options = new AppLaunchOptions { WindowPosition = normal.Location, WindowSize = normal.Size };
         using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: options))
         {
             app.Maximize();
-            DesktopWindows.MoveMaximized(app.Window.Properties.NativeWindowHandle.Value, target);
+            var handle = app.Window.Properties.NativeWindowHandle.Value;
+            DesktopWindows.MoveMaximized(handle, target);
             Assert.True(app.IsMaximized);
             Assert.True(app.Window.BoundingRectangle.Contains(target.Left + target.Width / 2, target.Top + target.Height / 2),
                 $"Expected a maximized window on {target}, got {app.Window.BoundingRectangle}.");
+            if (returnToFirst)
+            {
+                DesktopWindows.MoveMaximized(handle, first);
+                Assert.True(app.IsMaximized);
+            }
+
             Assert.True(app.CloseMainWindow());
         }
 
         using var restarted = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
         Assert.True(restarted.IsMaximized);
         restarted.Restore();
-        Assert.True(target.Contains(restarted.Window.BoundingRectangle),
-            $"Expected the restored window on {target}, got {restarted.Window.BoundingRectangle}.");
+        if (returnToFirst)
+        {
+            Assert.Equal(normal, restarted.Window.BoundingRectangle);
+        }
+        else
+        {
+            Assert.True(target.Contains(restarted.Window.BoundingRectangle),
+                $"Expected the restored window on {target}, got {restarted.Window.BoundingRectangle}.");
+        }
     }
 
     [UiFact]

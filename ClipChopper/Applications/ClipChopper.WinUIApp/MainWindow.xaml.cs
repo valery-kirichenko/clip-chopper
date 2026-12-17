@@ -402,7 +402,8 @@ namespace ClipChopper.WinUIApp
             }
 
             var presenter = (OverlappedPresenter)window.Presenter;
-            var placement = ReadNormalBounds();
+            var normalBounds = ReadNormalBounds();
+            var placement = normalBounds;
             if (saved?.Maximized == true)
             {
                 placement = placement with { Maximized = true };
@@ -430,14 +431,15 @@ namespace ClipChopper.WinUIApp
             {
                 if (presenter.State == OverlappedPresenterState.Restored)
                 {
-                    placement = ReadNormalBounds();
+                    normalBounds = ReadNormalBounds();
+                    placement = normalBounds;
                 }
                 else if (presenter.State == OverlappedPresenterState.Maximized)
                 {
-                    // A maximized window can move to another display without returning to normal first.
+                    // A smaller display must not shrink the original bounds on the return trip.
                     var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
                     int currentDpi = GetDpiForWindow(handle);
-                    var bounds = EditorWindowBounds.Fit(placement, area, currentDpi);
+                    var bounds = EditorWindowBounds.Fit(normalBounds, area, currentDpi);
                     placement = new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, currentDpi, true);
                 }
             }
