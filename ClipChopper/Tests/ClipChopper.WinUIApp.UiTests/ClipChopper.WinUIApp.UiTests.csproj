@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="FFMpegCore" />
     <PackageReference Include="FlaUI.Core" />
     <PackageReference Include="FlaUI.UIA3" />
     <PackageReference Include="FlyleafLib" PrivateAssets="all" />
@@ -19,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\ClipChopper.Compression\ClipChopper.Compression.csproj" />
     <ProjectReference Include="..\..\Libraries\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
     <!-- The tests need the x64 app even when the solution selects ARM64 or x86. -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipChopper.WinUIApp.csproj"
@@ -33,6 +35,8 @@
     <!-- Compile the same logic in the app and the plain tests. -->
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegBinaries.cs" Link="FFmpegBinaries.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\PendingOutput.cs" Link="PendingOutput.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ClipTrimmer.cs" Link="ClipTrimmer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\ShareEncoder.cs" Link="ShareEncoder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegDownload\*.cs" Link="FFmpegDownload\%(Filename)%(Extension)" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\FFmpegInstallation.cs" Link="FFmpegInstallation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Applications\ClipChopper.WinUIApp\AudioTrackLabel.cs" Link="AudioTrackLabel.cs" />

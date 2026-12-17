@@ -15,19 +15,21 @@ public sealed class TestClipFixture : IDisposable
     private readonly string? _folder;
     private bool _disposed;
 
+    internal static string FFmpegPath => Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable);
+
     public TestClipFixture()
-        : this(twoAudioTracks: false)
+        : this(UiEnvironment.NoUiTestRuns ? null : FFmpegPath)
     {
     }
 
     internal TestClipFixture(bool twoAudioTracks, string? extension = null)
-        : this(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable), twoAudioTracks, extension)
+        : this(FFmpegPath, twoAudioTracks, extension)
     {
     }
 
-    internal TestClipFixture(string ffmpegPath, bool twoAudioTracks = false, string? extension = null)
+    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string? extension = null)
     {
-        if (UiEnvironment.NoUiTestRuns)
+        if (ffmpegPath == null)
         {
             ClipPath = string.Empty;
             return;
