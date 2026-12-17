@@ -718,12 +718,15 @@ namespace ClipChopper.WinUIApp
             {
                 _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, EditorDefaults.FileTypes, AudioTracks, _settingsFile);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
-                var scale = RootGrid.XamlRoot.RasterizationScale;
-                _advancedSaveWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(
-                    (int)(EditorDefaults.AdvancedSaveWidth * scale),
-                    (int)(EditorDefaults.AdvancedSaveHeight * scale)
-                ));
             }
+
+            SecondaryWindowPlacement.PlaceOnDisplay(
+                _advancedSaveWindow.AppWindow,
+                DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest),
+                RootGrid.XamlRoot.RasterizationScale,
+                EditorDefaults.AdvancedSaveWidth,
+                EditorDefaults.AdvancedSaveHeight
+            );
 
             if (_launchOptions.UiTest)
             {
@@ -731,10 +734,6 @@ namespace ClipChopper.WinUIApp
             }
             else
             {
-                if (_advancedSaveWindow.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
-                {
-                    presenter.Restore();
-                }
                 _advancedSaveWindow.Activate();
             }
         }

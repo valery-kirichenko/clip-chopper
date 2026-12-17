@@ -7,6 +7,11 @@ namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal static class WindowStyleReader
 {
+    public static bool IsMinimized(IntPtr windowHandle)
+    {
+        return PInvoke.IsIconic((HWND) windowHandle);
+    }
+
     public static bool HasNoActivateStyle(IntPtr windowHandle)
     {
         var style = PInvoke.GetWindowLongPtr((HWND) windowHandle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
