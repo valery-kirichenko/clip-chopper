@@ -16,11 +16,14 @@ public sealed class SettingsFileTests : IDisposable
         _file = new SettingsFile(_folder.Path);
     }
 
-    [Fact]
-    public void RepairingAnInvalidAudioModePreservesVideoOverrides()
+    [Theory]
+    [InlineData("""{"Mode":"unknown"}""")]
+    [InlineData("false")]
+    public void RepairingAnInvalidAudioModePreservesVideoOverrides(string section)
     {
         var defaults = _file.Load();
-        File.WriteAllText(_folder.FilePath, """{"AudioSettings":{"Mode":"unknown"},"VideoSettings":{"FrameRate":30}}""");
+        var json = $$"""{"AudioSettings":{{section}},"VideoSettings":{"FrameRate":30} }""";
+        File.WriteAllText(_folder.FilePath, json);
         var loaded = _file.Load();
         Assert.Equal(defaults.AudioSettings, loaded.AudioSettings);
         Assert.Equal(30, loaded.VideoSettings.FrameRate);

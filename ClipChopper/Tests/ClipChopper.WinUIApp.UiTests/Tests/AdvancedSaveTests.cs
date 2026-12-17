@@ -213,8 +213,10 @@ public sealed class AdvancedSaveTests
         Assert.Equal([false, true], reopened.SelectedTracks(2));
     }
 
-    [UiFact]
-    public void OpeningAnotherVideoRefreshesTheTracksAndClearsTheSelection()
+    [UiTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OpeningAnotherVideoRefreshesTheTracksAndClearsTheSelection(bool closeBeforeSwitch)
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
         const string next = "single-track.mp4";
@@ -227,7 +229,19 @@ public sealed class AdvancedSaveTests
         advanced.SelectTrack(index: 0, count: 2);
         Assert.Equal([true, false], advanced.SelectedTracks(2));
 
+        if (closeBeforeSwitch)
+        {
+            advanced.Close();
+        }
+
         app.Page.SelectFile(next);
+        if (closeBeforeSwitch)
+        {
+            app.Page.WaitUntilAudioTracksLoaded(UiTiming.Timeout);
+            advanced = app.OpenAdvancedSave();
+            advanced.SelectTab("Audio");
+        }
+
         Assert.Equal([false], advanced.SelectedTracks(1));
     }
 

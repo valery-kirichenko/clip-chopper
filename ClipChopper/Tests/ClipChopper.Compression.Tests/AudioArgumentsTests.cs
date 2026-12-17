@@ -45,7 +45,8 @@ public sealed class AudioArgumentsTests
     [Fact]
     public void SilentVideoNeedsNoAudioInput()
     {
-        Assert.Equal("-an", AudioArguments.MixToAac(0));
+        Assert.Equal("-an", AudioArguments.Build(new AudioSelection(AudioMode.Copy, []), []));
+        Assert.Equal("-an", AudioArguments.Build(new AudioSelection(AudioMode.Mix, []), []));
     }
 
     [Fact]
