@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using ClipChopper.Configuration;
+using ClipChopper.FFmpegSetup;
 using ClipChopper.WinUIApp.UiTests.Driver;
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -25,7 +26,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
 
     public static Version ReleaseVersion { get; } = new(FFmpegTestFolder.SampleVersion);
     public static string Releases => $"https://api.github.com/repos/{AppConstants.FFmpegRepository}/releases";
-    private static string BuildName => FFmpegRelease.BuildName(ReleaseVersion);
+    private static string BuildName => string.Format(System.Globalization.CultureInfo.InvariantCulture, AppConstants.FFmpegBuildPattern, ReleaseVersion);
     public static string DownloadUrl => $"{AppConstants.FFmpegReleases}/download/{ReleaseVersion}/{BuildName}.zip";
     private string ArchivePath => Path.Combine(_root.FullName, "release.zip");
 
@@ -52,12 +53,18 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     {
         using (var zip = ZipFile.Open(ArchivePath, ZipArchiveMode.Create))
         {
-            foreach (var name in FFmpegBinaries.RequiredFiles)
+            foreach (var path in Directory.EnumerateFiles(TestPaths.FFmpegDirectory))
             {
+                if (Path.GetExtension(path) is not (".exe" or ".dll"))
+                {
+                    continue;
+                }
+
+                var name = Path.GetFileName(path);
                 var entry = $"{BuildName}/bin/{name}";
                 if (compatible)
                 {
-                    zip.CreateEntryFromFile(Path.Combine(TestPaths.FFmpegDirectory, name), entry, CompressionLevel.NoCompression);
+                    zip.CreateEntryFromFile(path, entry, CompressionLevel.NoCompression);
                 }
                 else
                 {

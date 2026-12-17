@@ -1,4 +1,5 @@
 using ClipChopper.Configuration;
+using ClipChopper.FFmpegSetup;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.Windows.Storage.Pickers;
@@ -12,9 +13,9 @@ namespace ClipChopper.WinUIApp
 {
     internal sealed partial class FFmpegSetupWindow : Window
     {
-        private static readonly HttpClient Client = CreateClient();
+        private static readonly HttpClient Client = FFmpegDownloader.CreateClient();
         private readonly Action<string?> _retry;
-        private FFmpegInstallation? _installation;
+        private FFmpegStartup.Setup? _setup;
         private FFmpegDownloader? _download;
         private bool _closeRequested;
 
@@ -48,27 +49,19 @@ namespace ClipChopper.WinUIApp
             };
         }
 
-        private static HttpClient CreateClient()
+        public void UpdateInstructions(FFmpegStartup.Setup setup)
         {
-            var client = new HttpClient { Timeout = AppConstants.FFmpegDownloadIdleTimeout };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(AppConstants.ProductName);
-            return client;
-        }
-
-        public void UpdateInstructions(FFmpegInstallation? installation, string? failedFolder, bool retryAttempt)
-        {
-            _installation = installation;
-            Retry.IsEnabled = failedFolder == null;
+            _setup = setup;
+            Retry.IsEnabled = setup.CanRetry;
             Status.Visibility = Visibility.Collapsed;
             Failure.Visibility = Visibility.Collapsed;
-            if (installation == null || (failedFolder ?? installation.InstallFolder) is not { } folder)
+            if (setup.Settings is not { } settings || setup.Folder is not { } folder)
             {
                 Instructions.Visibility = Visibility.Collapsed;
                 ShowError($"Cannot read the settings. Check {SettingsPaths.DefaultFileHint} and select Retry.");
                 return;
             }
 
-            var settings = installation.Settings;
             var version = settings.DownloadVersion?.ToString() ?? "latest stable";
             Download.NavigateUri = settings.DownloadUrl;
             InstallPath.Text = folder;
@@ -76,45 +69,36 @@ namespace ClipChopper.WinUIApp
             SourceLabel.Text = $"FFmpeg {version} · Windows {AppConstants.Architecture} shared · GPLv3";
             SourceDetail.Text = $"From {AppConstants.FFmpegRepository} on GitHub";
             Instructions.Visibility = Visibility.Visible;
-            Actions.Visibility = installation.UserFolder != null && failedFolder == null ? Visibility.Visible : Visibility.Collapsed;
+            Actions.Visibility = setup.CanInstall ? Visibility.Visible : Visibility.Collapsed;
             var copy = $"Copy {AppConstants.FFmpegExecutable}, {AppConstants.FFprobeExecutable} and the DLLs from the shared ZIP's bin folder to the path above.";
             CopyInstructions.Visibility = Visibility.Visible;
-            if (failedFolder != null)
+            CopyInstructions.Text = $"{copy} Then select Retry.";
+            switch (setup.Recovery)
             {
-                // Flyleaf can leave DLLs in use until the process exits.
-                if (failedFolder == settings.ExistingFolder)
-                {
+                case FFmpegRecovery.RemoveSavedFolder:
                     CopyInstructions.Visibility = Visibility.Collapsed;
                     ShowError($"Could not load FFmpeg. Close {Title}. If {nameof(FFmpegSettings.ExistingFolder)} in {SettingsPaths.DefaultFileHint} points to this folder, remove that setting. Restart {Title} to try another build.");
-                }
-                else if (failedFolder == installation.MachineFolder)
-                {
+                    break;
+                case FFmpegRecovery.RepairMachineBuild:
                     CopyInstructions.Visibility = Visibility.Collapsed;
                     ShowError($"Could not load FFmpeg. Close {Title}. Ask an administrator to repair the shared build, then restart {Title}.");
-                }
-                else
-                {
+                    break;
+                case FFmpegRecovery.ReplaceFiles:
                     ShowError($"Could not load FFmpeg. Close {Title}, replace the FFmpeg files in the folder below, then restart {Title}.");
                     CopyInstructions.Text = $"Close {Title}. {copy} Restart {Title}.";
-                }
-
-                return;
-            }
-
-            CopyInstructions.Text = $"{copy} Then select Retry.";
-            if (installation.UserFolder == null)
-            {
-                ShowError("For automatic setup, restart without administrator rights.");
-            }
-            else if (retryAttempt)
-            {
-                ShowError("No compatible build found. Choose a shared build or try the tested version.");
+                    break;
+                case FFmpegRecovery.ManualInstall:
+                    ShowError("For automatic setup, restart without administrator rights.");
+                    break;
+                case FFmpegRecovery.CheckInstallation:
+                    ShowError("No compatible build found. Choose a shared build or try the tested version.");
+                    break;
             }
         }
 
         private async void OnInstall(object sender, RoutedEventArgs args)
         {
-            if (_download != null || _installation?.UserFolder is not { } folder)
+            if (_download != null || _setup is not { CanInstall: true } setup)
             {
                 return;
             }
@@ -143,7 +127,7 @@ namespace ClipChopper.WinUIApp
             Version? installed = null;
             try
             {
-                installed = await download.InstallAsync(_installation.Settings.DownloadVersion, folder, progress);
+                installed = await setup.InstallAsync(download, progress);
             }
             catch (OperationCanceledException)
             {
@@ -179,7 +163,7 @@ namespace ClipChopper.WinUIApp
 
         private async void OnChoose(object sender, RoutedEventArgs args)
         {
-            if (_download != null || _installation?.UserFolder == null)
+            if (_download != null || _setup?.CanInstall != true)
             {
                 return;
             }

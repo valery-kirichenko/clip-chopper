@@ -1,9 +1,8 @@
 using System;
 using System.IO;
-using System.Security.Principal;
 using ClipChopper.Configuration;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.FFmpegSetup
 {
     internal sealed record FFmpegInstallation(
         FFmpegSettings Settings,
@@ -13,13 +12,7 @@ namespace ClipChopper.WinUIApp
     {
         public string? InstallFolder => UserFolder ?? MachineFolder;
 
-        internal static bool IsElevated()
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        }
-
-        internal static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot, string? selectedFolder = null)
+        public static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot, string? selectedFolder = null)
         {
             if (selectedFolder != null)
             {

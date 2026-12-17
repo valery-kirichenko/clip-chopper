@@ -11,13 +11,13 @@
     <PackageReference Include="FFMpegCore" />
     <PackageReference Include="FlaUI.Core" />
     <PackageReference Include="FlaUI.UIA3" />
-    <PackageReference Include="FlyleafLib" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Libraries\ClipChopper.Compression\ClipChopper.Compression.csproj" />
     <ProjectReference Include="..\..\Libraries\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
+    <ProjectReference Include="..\..\Libraries\ClipChopper.FFmpegSetup\ClipChopper.FFmpegSetup.csproj" />
     <!-- The tests need the x64 app even when the solution selects ARM64 or x86. -->
     <ProjectReference Include="$(AppSource)\ClipChopper.WinUIApp.csproj"
                       ReferenceOutputAssembly="false"

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using ClipChopper.Configuration;
+using ClipChopper.FFmpegSetup;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
@@ -39,8 +40,7 @@ public sealed class FFmpegDownloaderTests
         Assert.Equal(new FFmpegDownloadProgress(installed, release.Size, release.Size), release.Progress.Last());
         Assert.Equal(release.Destination, Assert.Single(release.LocalFiles));
         Assert.True(FFmpegBinaries.IsCompatible(release.Destination));
-        var files = Directory.EnumerateFiles(release.Destination).Select(path => Path.GetFileName(path));
-        Assert.Equal(FFmpegBinaries.RequiredFiles.Order(), files.Order());
+        Assert.False(File.Exists(Path.Combine(release.Destination, "extra.dll")));
     }
 
     [Fact]

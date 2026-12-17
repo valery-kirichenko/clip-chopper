@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>$(WinUIAppTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>$(WinUIAppTargetPlatformMinVersion)</TargetPlatformMinVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
+    <!-- Check DLLs against the same FFmpeg bindings as the player. -->
+    <PackageReference Include="FlyleafLib" />
+    <!-- Test DLL search order and administrator isolation without changing Program Files. -->
+    <InternalsVisibleTo Include="ClipChopper.WinUIApp.UiTests" />
+  </ItemGroup>
+
+</Project>

@@ -19,12 +19,12 @@ The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArgu
 
 ## Validation and writes
 
-- [FFmpeg rules](FFmpegSettingsValidator.cs) run through DataAnnotations. Invalid setup opens **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../../Applications/ClipChopper.WinUIApp/Core/FFmpegBinaries.cs) depends on the player bindings.
+- [FFmpeg rules](FFmpegSettingsValidator.cs) run through DataAnnotations. [Startup](../ClipChopper.FFmpegSetup/FFmpegStartup.cs) reads settings again on **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../ClipChopper.FFmpegSetup/FFmpegBinaries.cs) depends on the player bindings.
 - [User rules](UserSettingsValidator.cs) discard invalid choices individually. If the window bounds are invalid, the editor uses the default size. Writes use a temporary file and preserve other values.
 
 ## Change a setting
 
-The [downloader](../../Applications/ClipChopper.WinUIApp/Core/FFmpegDownload/FFmpegRelease.cs) uses the latest stable release by default. To request a specific tag, set `FFmpegSettings.DownloadVersion` to its numeric version string. Remove the key to follow the latest release again. `TestedVersion` only changes the label. These settings leave existing installations in place.
+The [downloader](../ClipChopper.FFmpegSetup/FFmpegRelease.cs) uses the latest stable release by default. To request a specific tag, set `FFmpegSettings.DownloadVersion` to its numeric version string. Remove the key to follow the latest release again. `TestedVersion` only changes the label. These settings leave existing installations in place.
 
 For a local override, close the app and edit the relevant section. For example, `{"UserSettings":{"SortKind":"Descending"}}` reverses the order. Restart the app.
 

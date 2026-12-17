@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.FFmpegSetup
 {
     internal sealed record FFmpegRelease(Version Version, long Size, string Digest)
     {
@@ -27,7 +27,7 @@ namespace ClipChopper.WinUIApp
         // Only use URLs for the known repository. Never follow a URL from the release JSON.
         public Uri DownloadUri => new($"{AppConstants.FFmpegReleases}/download/{Version}/{FolderName}.zip");
 
-        internal static string BuildName(Version version) => string.Format(System.Globalization.CultureInfo.InvariantCulture, AppConstants.FFmpegBuildPattern, version);
+        private static string BuildName(Version version) => string.Format(System.Globalization.CultureInfo.InvariantCulture, AppConstants.FFmpegBuildPattern, version);
 
         public static async Task<FFmpegRelease> ResolveAsync(HttpClient client, Version? requested, CancellationToken token)
         {
