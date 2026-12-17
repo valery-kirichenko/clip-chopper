@@ -14,13 +14,14 @@ The [test project](ClipChopper.WinUIApp.UiTests.csproj) builds the app first. Lo
 
 ## Run a subset
 
-For a plain test run, choose a class with `[Fact]` or `[Theory]` in [Tests](Tests/).
-Append `--filter "FullyQualifiedName~ClassName"` to the command above. Replace `ClassName` with the class you chose.
+For the same plain tests as [CI](../../../.github/workflows/unit-tests.yml), append `--filter "RequiresDesktop!=true"`. The [UI attributes](Infrastructure/) mark tests that need a desktop.
+
+To run one class, append `--filter "FullyQualifiedName~ClassName"` to the command above. Replace `ClassName` with a class from [Tests](Tests/).
 Use `--list-tests` to see which cases the filter selects.
 
 ## Skips and debugging
 
-Without an interactive desktop, UI tests skip. A normal run skips the administrator cases. An elevated run skips the normal UI cases. See the [session rules](Infrastructure/UiEnvironment.cs).
+Without an interactive desktop, UI tests skip. A normal run skips the administrator cases. With administrator rights, the runner skips the normal UI cases. See the [session rules](Infrastructure/UiEnvironment.cs).
 
 To test the file pickers as administrator, run the suite above first. Then open PowerShell as administrator in the same repository root and reuse the build.
 
