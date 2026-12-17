@@ -2,7 +2,7 @@
 
 ## Build and test
 
-Use the [Windows build prerequisites](README.md#build-from-source). Before you finish a task, run the Release x64 build and the [test suite](ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/README.md) from the repository root.
+Use the [Windows build prerequisites](Docs/Clip%20Chopper%20-%20Build%20and%20Test.md#build-from-source). Before you finish a task, run the Release x64 build and the [test suite](ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/README.md) from the repository root.
 
 ```powershell
 dotnet build ClipChopper/ClipChopper.sln -c Release -p:Platform=x64
@@ -18,7 +18,7 @@ dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64
 
 - Keep [Domain](ClipChopper/Libraries/ClipChopper.Domain/) free of project references and packages for WinUI, FFmpeg, ExifTool or logging.
 - Set NuGet versions in [Directory.Packages.props](ClipChopper/Directory.Packages.props). Omit `Version` from each `PackageReference`.
-- For an FFmpeg update, change the version and SHA-256 together in [Directory.Build.props](ClipChopper/Directory.Build.props). The downloader and project read this file. Both [CI workflows](.github/workflows/) use its hash in the cache key. Update any versioned links in the [README](README.md#ffmpeg). For a manual download in Windows PowerShell, always pass `-Destination`.
+- For an FFmpeg update, change the version and SHA-256 together in [Directory.Build.props](ClipChopper/Directory.Build.props). The downloader and project read this file. Both [CI workflows](.github/workflows/) use its hash in the cache key. Update any versioned links in the [build guide](Docs/Clip%20Chopper%20-%20Build%20and%20Test.md#ffmpeg). For a manual download in Windows PowerShell, always pass `-Destination`.
 - Keep FFmpeg binaries, `artifacts/`, `bin/`, `obj/`, `.vs/`, `Installer/publish/` and `.claude/settings.local.json` out of Git.
 - Keep guides short. Link to the code for exact behavior, package versions and test cases.
 
