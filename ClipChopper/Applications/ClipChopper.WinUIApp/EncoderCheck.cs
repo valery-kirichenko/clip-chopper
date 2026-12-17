@@ -47,13 +47,13 @@ namespace ClipChopper.WinUIApp
         private Task<IReadOnlySet<string>> Start()
         {
             var token = _stop.Token;
-            return Task.Run(() => CheckAsync(arguments => RunAsync(_executable, arguments, token)));
+            return Task.Run(() => CheckAsync(token));
         }
 
-        internal static async Task<IReadOnlySet<string>> CheckAsync(Func<string, Task<string?>> run)
+        private async Task<IReadOnlySet<string>> CheckAsync(CancellationToken token)
         {
             var available = new HashSet<string>();
-            var listing = await run("-encoders");
+            var listing = await RunAsync("-encoders", token);
             if (listing == null)
             {
                 return available;
@@ -71,7 +71,7 @@ namespace ClipChopper.WinUIApp
             // A build can list NVENC even on a PC without a compatible GPU.
             foreach (var encoder in VideoSettings.Encoders)
             {
-                if (listed.Contains(encoder) && await run($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -") != null)
+                if (listed.Contains(encoder) && await RunAsync($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -", token) != null)
                 {
                     available.Add(encoder);
                 }
@@ -80,7 +80,7 @@ namespace ClipChopper.WinUIApp
             return available;
         }
 
-        internal static async Task<string?> RunAsync(string executable, string arguments, CancellationToken token)
+        private async Task<string?> RunAsync(string arguments, CancellationToken token)
         {
             if (token.IsCancellationRequested)
             {
@@ -90,7 +90,7 @@ namespace ClipChopper.WinUIApp
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
             limit.CancelAfter(AppConstants.EncoderCheckTimeout);
             using var process = new Process();
-            process.StartInfo = new ProcessStartInfo(executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
+            process.StartInfo = new ProcessStartInfo(_executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,

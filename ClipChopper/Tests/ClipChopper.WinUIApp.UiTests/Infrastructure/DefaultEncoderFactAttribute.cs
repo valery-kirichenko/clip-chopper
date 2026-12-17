@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using ClipChopper.Configuration;
-using ClipChopper.WinUIApp.UiTests.Driver;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -16,31 +14,11 @@ public sealed class DefaultEncoderFactAttribute : FactAttribute
         }
 
         // Probe one frame without the app's arguments. Errors in the real save must fail the test.
-        var startInfo = new ProcessStartInfo(TestClipFixture.FFmpegPath)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardError = true,
-            ArgumentList =
-            {
-                "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360",
-                "-frames:v", "1", "-c:v", encoder, "-f", "null", "-",
-            },
-        };
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start FFmpeg.");
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(UiTiming.Timeout))
-        {
-            process.Kill();
-            throw new TimeoutException("The NVENC probe did not finish.");
-        }
-
-        if (process.ExitCode == 0)
+        if (ClipProbe.TryEncodeFrame(encoder, out var log))
         {
             return;
         }
 
-        var log = error.GetAwaiter().GetResult();
         string[] unsupported =
         [
             "Cannot load nvcuda.dll",

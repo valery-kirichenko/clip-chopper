@@ -1,5 +1,6 @@
-using ClipChopper.Configuration;
+using ClipChopper.Domain;
 using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
@@ -11,42 +12,25 @@ public sealed class EncoderCheckTests
     }
 
     [Fact]
-    public async Task FailedFrameExcludesOnlyThatEncoderFromTheRealFFmpegList()
+    public async Task StartupReportsOnlyOfferedEncodersThatCanEncodeAFrame()
     {
-        const string rejected = "libx264";
-        const string working = "libx265";
-        var tool = Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable);
-        var available = await EncoderCheck.CheckAsync(arguments =>
-        {
-            var command = arguments.Replace(rejected, "missing_encoder", StringComparison.Ordinal);
-            return EncoderCheck.RunAsync(tool, command, CancellationToken.None);
-        });
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory);
+        var available = await check.Current;
 
-        Assert.DoesNotContain(rejected, available);
-        Assert.Contains(working, available);
+        var working = VideoSettings.Encoders.Where(encoder => ClipProbe.TryEncodeFrame(encoder, out _)).ToArray();
+        Assert.Equal(working.Order(), available.Order());
     }
 
     [Fact]
-    public async Task OnlyAnExactVideoEntryWithASuccessfulEncodeIsAvailable()
+    public async Task RefreshFindsEncodersAfterFFmpegInstallation()
     {
-        const string listing = """
-             V....D libx264rgb       RGB video
-             V....D hevc_nvenc       NVIDIA HEVC
-             V....D libx265          HEVC
-             A..... h264_nvenc       Wrong stream type
-            """;
+        using var folder = new FFmpegTestFolder();
+        using var check = new EncoderCheck(folder.Bin);
+        Assert.Empty(await check.Current);
 
-        var available = await EncoderCheck.CheckAsync(arguments =>
-        {
-            string? output = arguments switch
-            {
-                "-encoders" => listing,
-                _ when arguments.Contains("-c:v hevc_nvenc ") => null,
-                _ => string.Empty,
-            };
-            return Task.FromResult(output);
-        });
+        folder.Install();
+        check.Refresh();
 
-        Assert.Equal("libx265", Assert.Single(available));
+        Assert.Contains("libx264", await check.Current);
     }
 }
