@@ -1,13 +1,12 @@
 using System.Collections.Generic;
 
-namespace ClipChopper.Domain
-{
-    public enum AudioMode
-    {
-        Mix,
-        Copy,
-        Selected,
-    }
+namespace ClipChopper.Domain;
 
-    public sealed record AudioSelection(AudioMode Mode, IReadOnlyList<int> StreamIndices);
+public enum AudioMode
+{
+    Mix,
+    Copy,
+    Selected,
 }
+
+public sealed record AudioSelection(AudioMode Mode, IReadOnlyList<int> StreamIndices);

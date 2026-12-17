@@ -3,16 +3,15 @@ using System.Linq;
 using System.Threading.Tasks;
 using MediaInfo.Analysis;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.WinUIApp;
+
+internal static class AudioMetadataReader
 {
-    internal static class AudioMetadataReader
+    public static async Task<AudioTrackMetadata[]> ReadAsync(string path)
     {
-        public static async Task<AudioTrackMetadata[]> ReadAsync(string path)
-        {
-            var media = await MediaInfoAnalyzer.CreateDefault().AnalyzeAsync(path);
-            return media.Success
-                ? media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray()
-                : Array.Empty<AudioTrackMetadata>();
-        }
+        var media = await MediaInfoAnalyzer.CreateDefault().AnalyzeAsync(path);
+        return media.Success
+            ? media.AudioStreams.Select(track => new AudioTrackMetadata(track.Name, track.Tags?.Title, track.Language)).ToArray()
+            : Array.Empty<AudioTrackMetadata>();
     }
 }

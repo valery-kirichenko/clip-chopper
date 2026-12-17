@@ -6,32 +6,31 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ClipChopper.Editing
+namespace ClipChopper.Editing;
+
+internal class CropArgument : IVideoFilterArgument
 {
-    internal class CropArgument : IVideoFilterArgument
+    public readonly int width;
+    public readonly int height;
+    public readonly int x;
+    public readonly int y;
+
+    public string Key { get; } = "crop";
+
+
+    public string Value
     {
-        public readonly int width;
-        public readonly int height;
-        public readonly int x;
-        public readonly int y;
-
-        public string Key { get; } = "crop";
-
-
-        public string Value
+        get
         {
-            get
-            {
-                return $"{width}:{height}:{x}:{y}";
-            }
+            return $"{width}:{height}:{x}:{y}";
         }
+    }
 
-        public CropArgument(int width, int height, int x, int y)
-        {
-            this.width = width;
-            this.height = height;
-            this.x = x;
-            this.y = y;
-        }
+    public CropArgument(int width, int height, int x, int y)
+    {
+        this.width = width;
+        this.height = height;
+        this.x = x;
+        this.y = y;
     }
 }

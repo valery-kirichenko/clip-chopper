@@ -6,77 +6,76 @@ using ClipChopper.Compression;
 using ClipChopper.Domain;
 using FFMpegCore;
 
-namespace ClipChopper.Editing
+namespace ClipChopper.Editing;
+
+public readonly record struct EncodingRange(TimeSpan Start, TimeSpan Stop, TimeSpan Duration)
 {
-    public readonly record struct EncodingRange(TimeSpan Start, TimeSpan Stop, TimeSpan Duration)
+    public static EncodingRange FromSelection(FragmentSelection selection) => new(
+        TimeSpan.FromTicks(selection.Start), TimeSpan.FromTicks(selection.Stop), TimeSpan.FromTicks(selection.Duration));
+}
+
+internal sealed record ShareInput(int VideoIndex, long? VideoBitrate, IReadOnlyList<int> AudioIndices)
+{
+    internal static ShareInput FromRecording(IMediaAnalysis media)
     {
-        public static EncodingRange FromSelection(FragmentSelection selection) => new(
-            TimeSpan.FromTicks(selection.Start), TimeSpan.FromTicks(selection.Stop), TimeSpan.FromTicks(selection.Duration));
+        var video = media.PrimaryVideoStream ?? throw new InvalidOperationException("The source has no video stream.");
+        return new ShareInput(video.Index, video.BitRate, media.AudioStreams.Select(stream => stream.Index).ToArray());
     }
 
-    internal sealed record ShareInput(int VideoIndex, long? VideoBitrate, IReadOnlyList<int> AudioIndices)
+    internal ShareInput InTrim(ClipStreams streams)
     {
-        internal static ShareInput FromRecording(IMediaAnalysis media)
+        var video = streams.Video.ToList().IndexOf(VideoIndex);
+        if (video < 0)
         {
-            var video = media.PrimaryVideoStream ?? throw new InvalidOperationException("The source has no video stream.");
-            return new ShareInput(video.Index, video.BitRate, media.AudioStreams.Select(stream => stream.Index).ToArray());
+            throw new InvalidOperationException("The selected video stream is missing from the trim.");
         }
 
-        internal ShareInput InTrim(ClipStreams streams)
-        {
-            var video = streams.Video.ToList().IndexOf(VideoIndex);
-            if (video < 0)
+        var audio = Enumerable.Range(streams.Video.Count, streams.Audio.Count).ToArray();
+        return new ShareInput(video, null, audio);
+    }
+}
+
+internal static class ShareEncoder
+{
+    public static async Task EncodeAsync(
+        string source,
+        string destination,
+        VideoSettings profile,
+        AudioSelection audio,
+        Action<double> progress,
+        EncodingRange? range = null
+    )
+    {
+        var media = await FFProbe.AnalyseAsync(source);
+        var duration = range is { } interval ? interval.Stop - interval.Start : media.Duration;
+        await Build(source, destination, ShareInput.FromRecording(media), profile, audio, range)
+            .NotifyOnPercentageProgress(progress, duration)
+            .ProcessAsynchronously(throwOnError: true);
+    }
+
+    internal static FFMpegArgumentProcessor Build(
+        string source,
+        string destination,
+        ShareInput input,
+        VideoSettings profile,
+        AudioSelection audio,
+        EncodingRange? range
+    )
+    {
+        var videoOptions = VideoArguments.Build(profile, input.VideoBitrate);
+        var audioOptions = AudioArguments.Build(audio, input.AudioIndices);
+        return FFMpegArguments
+            .FromFileInput(source, verifyExists: false, options =>
             {
-                throw new InvalidOperationException("The selected video stream is missing from the trim.");
-            }
-
-            var audio = Enumerable.Range(streams.Video.Count, streams.Audio.Count).ToArray();
-            return new ShareInput(video, null, audio);
-        }
-    }
-
-    internal static class ShareEncoder
-    {
-        public static async Task EncodeAsync(
-            string source,
-            string destination,
-            VideoSettings profile,
-            AudioSelection audio,
-            Action<double> progress,
-            EncodingRange? range = null
-        )
-        {
-            var media = await FFProbe.AnalyseAsync(source);
-            var duration = range is { } interval ? interval.Stop - interval.Start : media.Duration;
-            await Build(source, destination, ShareInput.FromRecording(media), profile, audio, range)
-                .NotifyOnPercentageProgress(progress, duration)
-                .ProcessAsynchronously(throwOnError: true);
-        }
-
-        internal static FFMpegArgumentProcessor Build(
-            string source,
-            string destination,
-            ShareInput input,
-            VideoSettings profile,
-            AudioSelection audio,
-            EncodingRange? range
-        )
-        {
-            var videoOptions = VideoArguments.Build(profile, input.VideoBitrate);
-            var audioOptions = AudioArguments.Build(audio, input.AudioIndices);
-            return FFMpegArguments
-                .FromFileInput(source, verifyExists: false, options =>
+                if (range is { } marks)
                 {
-                    if (range is { } marks)
-                    {
-                        options.WithStartTime(marks.Start).WithStopTime(marks.Stop);
-                    }
-                })
-                .OutputToFile(destination, true, options => options
-                    .WithCustomArgument($"-map 0:{input.VideoIndex}")
-                    .WithCustomArgument(videoOptions)
-                    .WithCustomArgument(audioOptions)
-                );
-        }
+                    options.WithStartTime(marks.Start).WithStopTime(marks.Stop);
+                }
+            })
+            .OutputToFile(destination, true, options => options
+                .WithCustomArgument($"-map 0:{input.VideoIndex}")
+                .WithCustomArgument(videoOptions)
+                .WithCustomArgument(audioOptions)
+            );
     }
 }

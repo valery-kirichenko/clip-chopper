@@ -5,47 +5,46 @@ using NLog.LayoutRenderers;
 using NLog.LayoutRenderers.Wrappers;
 using NLog.Layouts;
 
-namespace NLog.Extension
+namespace NLog.Extension;
+
+/// <remarks>
+/// <see href="https://stackoverflow.com/questions/34333794/print-a-multi-line-message-with-nlog" />
+/// </remarks>
+[LayoutRenderer("replace-newlines-withlayout")]
+[ThreadAgnostic]
+public sealed class ReplaceNewLinesFormatWrapperLayoutRenderer : WrapperLayoutRendererBase
 {
-    /// <remarks>
-    /// <see href="https://stackoverflow.com/questions/34333794/print-a-multi-line-message-with-nlog" />
-    /// </remarks>
-    [LayoutRenderer("replace-newlines-withlayout")]
-    [ThreadAgnostic]
-    public sealed class ReplaceNewLinesFormatWrapperLayoutRenderer : WrapperLayoutRendererBase
+    private string _replacementString = " ";
+
+    // Changed from
+    // public string Replacement { get; set; }
+    public Layout Replacement { get; set; }
+
+
+    public ReplaceNewLinesFormatWrapperLayoutRenderer()
     {
-        private string _replacementString = " ";
-
         // Changed from
-        // public string Replacement { get; set; }
-        public Layout Replacement { get; set; }
+        // Replacement = " ";
+        Replacement = Layout.FromString(" ");
+    }
 
+    // Override Append in order to render the replacement.
+    protected override void Append(StringBuilder builder, LogEventInfo logEvent)
+    {
+        // Render...
+        _replacementString = Replacement.Render(logEvent);
 
-        public ReplaceNewLinesFormatWrapperLayoutRenderer()
-        {
-            // Changed from
-            // Replacement = " ";
-            Replacement = Layout.FromString(" ");
-        }
+        // The base functionality of append is fine.
+        base.Append(builder, logEvent);
+    }
 
-        // Override Append in order to render the replacement.
-        protected override void Append(StringBuilder builder, LogEventInfo logEvent)
-        {
-            // Render...
-            _replacementString = Replacement.Render(logEvent);
+    // Called from base.Append().
+    protected override string Transform(string text)
+    {
+        // Changed from
+        // return text.Replace(Environment.NewLine, Replacement);
 
-            // The base functionality of append is fine.
-            base.Append(builder, logEvent);
-        }
-
-        // Called from base.Append().
-        protected override string Transform(string text)
-        {
-            // Changed from
-            // return text.Replace(Environment.NewLine, Replacement);
-
-            // Now just put in the rendered replacement string.
-            return text.Replace(Environment.NewLine, _replacementString);
-        }
+        // Now just put in the rendered replacement string.
+        return text.Replace(Environment.NewLine, _replacementString);
     }
 }

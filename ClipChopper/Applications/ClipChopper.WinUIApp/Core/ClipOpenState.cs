@@ -3,37 +3,36 @@ using ClipChopper.Editing;
 using System;
 using System.Threading.Tasks;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.WinUIApp;
+
+internal sealed class ClipOpenState
 {
-    internal sealed class ClipOpenState
+    public VideoFile? Source { get; private set; }
+
+    public int Version { get; private set; }
+
+    public FragmentSelection? Range { get; private set; }
+
+    public void Select(VideoFile? source)
     {
-        public VideoFile? Source { get; private set; }
+        Version++;
+        Source = source;
+        Range = null;
+    }
 
-        public int Version { get; private set; }
+    public FragmentSelection StartRange(long duration)
+    {
+        Range = new FragmentSelection(duration);
+        return Range;
+    }
 
-        public FragmentSelection? Range { get; private set; }
-
-        public void Select(VideoFile? source)
+    public async Task LoadAudioTracksAsync(Task<AudioTrackMetadata[]> metadata, Action<AudioTrackMetadata[]> showTracks)
+    {
+        var version = Version;
+        var tracks = await metadata;
+        if (version == Version)
         {
-            Version++;
-            Source = source;
-            Range = null;
-        }
-
-        public FragmentSelection StartRange(long duration)
-        {
-            Range = new FragmentSelection(duration);
-            return Range;
-        }
-
-        public async Task LoadAudioTracksAsync(Task<AudioTrackMetadata[]> metadata, Action<AudioTrackMetadata[]> showTracks)
-        {
-            var version = Version;
-            var tracks = await metadata;
-            if (version == Version)
-            {
-                showTracks(tracks);
-            }
+            showTracks(tracks);
         }
     }
 }

@@ -8,58 +8,57 @@ using System.Text;
 using System.Threading.Tasks;
 using Windows.Foundation;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.WinUIApp;
+
+internal class SelectionRectangle
 {
-    internal class SelectionRectangle
+    private Point _startPoint;
+    private Point _endPoint;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")
     {
-        private Point _startPoint;
-        private Point _endPoint;
-        public event PropertyChangedEventHandler? PropertyChanged;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
 
-        private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
+    public SelectionRectangle(Point startPoint, Point endPoint)
+    {
+        _startPoint = startPoint;
+        _endPoint = endPoint;
+    }
 
-        public SelectionRectangle(Point startPoint, Point endPoint)
-        {
-            _startPoint = startPoint;
-            _endPoint = endPoint;
-        }
+    public double Width
+    {
+        get => Math.Abs(_startPoint.X - _endPoint.X);
+    }
 
-        public double Width
-        {
-            get => Math.Abs(_startPoint.X - _endPoint.X);
-        }
+    public double Height
+    {
+        get => Math.Abs(_startPoint.Y - _endPoint.Y);
+    }
 
-        public double Height
+    public Point StartPoint
+    {
+        get => _startPoint;
+        set
         {
-            get => Math.Abs(_startPoint.Y - _endPoint.Y);
+            _startPoint = value;
+            NotifyPropertyChanged();
         }
+    }
 
-        public Point StartPoint
+    public Point EndPoint
+    {
+        get => _endPoint;
+        set
         {
-            get => _startPoint;
-            set
-            {
-                _startPoint = value;
-                NotifyPropertyChanged();
-            }
+            _endPoint = value;
+            NotifyPropertyChanged();
         }
+    }
 
-        public Point EndPoint
-        {
-            get => _endPoint;
-            set
-            {
-                _endPoint = value;
-                NotifyPropertyChanged();
-            }
-        }
-
-        public Point TopLeft
-        {
-            get => new Point(Math.Min(_startPoint.X, _endPoint.X), Math.Min(_startPoint.Y, _endPoint.Y));
-        }
+    public Point TopLeft
+    {
+        get => new Point(Math.Min(_startPoint.X, _endPoint.X), Math.Min(_startPoint.Y, _endPoint.Y));
     }
 }

@@ -8,116 +8,115 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 
-namespace ClipChopper.Editing
-{
-    public sealed class EncoderCheck : IDisposable
-    {
-        private readonly CancellationTokenSource _stop = new();
-        private readonly string _executable;
-        private bool _disposed;
+namespace ClipChopper.Editing;
 
-        public EncoderCheck(string folder)
+public sealed class EncoderCheck : IDisposable
+{
+    private readonly CancellationTokenSource _stop = new();
+    private readonly string _executable;
+    private bool _disposed;
+
+    public EncoderCheck(string folder)
+    {
+        _executable = Path.Combine(folder, AppConstants.FFmpegExecutable);
+        Current = Start();
+    }
+
+    public Task<IReadOnlySet<string>> Current { get; private set; }
+
+    public void Refresh()
+    {
+        if (!_disposed && Current.IsCompleted)
         {
-            _executable = Path.Combine(folder, AppConstants.FFmpegExecutable);
             Current = Start();
         }
+    }
 
-        public Task<IReadOnlySet<string>> Current { get; private set; }
-
-        public void Refresh()
+    public void Dispose()
+    {
+        if (_disposed)
         {
-            if (!_disposed && Current.IsCompleted)
-            {
-                Current = Start();
-            }
+            return;
         }
 
-        public void Dispose()
+        _disposed = true;
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+
+    private Task<IReadOnlySet<string>> Start()
+    {
+        var token = _stop.Token;
+        return Task.Run(() => CheckAsync(token));
+    }
+
+    private async Task<IReadOnlySet<string>> CheckAsync(CancellationToken token)
+    {
+        var available = new HashSet<string>();
+        var listing = await RunAsync("-encoders", token);
+        if (listing == null)
         {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            _stop.Cancel();
-            _stop.Dispose();
-        }
-
-        private Task<IReadOnlySet<string>> Start()
-        {
-            var token = _stop.Token;
-            return Task.Run(() => CheckAsync(token));
-        }
-
-        private async Task<IReadOnlySet<string>> CheckAsync(CancellationToken token)
-        {
-            var available = new HashSet<string>();
-            var listing = await RunAsync("-encoders", token);
-            if (listing == null)
-            {
-                return available;
-            }
-
-            var listed = new HashSet<string>();
-            foreach (var line in listing.Split('\n'))
-            {
-                if (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var flags, var name, ..] && flags.StartsWith('V'))
-                {
-                    listed.Add(name);
-                }
-            }
-
-            // A build can list NVENC even on a PC without a compatible GPU.
-            foreach (var encoder in VideoSettings.Encoders)
-            {
-                if (listed.Contains(encoder) && await RunAsync($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -", token) != null)
-                {
-                    available.Add(encoder);
-                }
-            }
-
             return available;
         }
 
-        private async Task<string?> RunAsync(string arguments, CancellationToken token)
+        var listed = new HashSet<string>();
+        foreach (var line in listing.Split('\n'))
         {
-            if (token.IsCancellationRequested)
+            if (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var flags, var name, ..] && flags.StartsWith('V'))
             {
-                return null;
+                listed.Add(name);
             }
+        }
 
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-            limit.CancelAfter(AppConstants.EncoderCheckTimeout);
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo(_executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
+        // A build can list NVENC even on a PC without a compatible GPU.
+        foreach (var encoder in VideoSettings.Encoders)
+        {
+            if (listed.Contains(encoder) && await RunAsync($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -", token) != null)
             {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-            };
-            try
+                available.Add(encoder);
+            }
+        }
+
+        return available;
+    }
+
+    private async Task<string?> RunAsync(string arguments, CancellationToken token)
+    {
+        if (token.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(AppConstants.EncoderCheckTimeout);
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(_executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+        };
+        try
+        {
+            process.Start();
+            using var stop = limit.Token.Register(() =>
             {
-                process.Start();
-                using var stop = limit.Token.Register(() =>
+                try
                 {
-                    try
-                    {
-                        process.Kill();
-                    }
-                    catch (Exception error) when (error is InvalidOperationException or Win32Exception)
-                    {
-                        // The process may already have exited.
-                    }
-                });
-                var output = await process.StandardOutput.ReadToEndAsync(limit.Token);
-                await process.WaitForExitAsync(limit.Token);
-                return process.ExitCode == 0 ? output : null;
-            }
-            catch (Exception error) when (error is IOException or Win32Exception or OperationCanceledException)
-            {
-                return null;
-            }
+                    process.Kill();
+                }
+                catch (Exception error) when (error is InvalidOperationException or Win32Exception)
+                {
+                    // The process may already have exited.
+                }
+            });
+            var output = await process.StandardOutput.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
+            return process.ExitCode == 0 ? output : null;
+        }
+        catch (Exception error) when (error is IOException or Win32Exception or OperationCanceledException)
+        {
+            return null;
         }
     }
 }
