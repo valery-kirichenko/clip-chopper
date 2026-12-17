@@ -7,6 +7,11 @@
     "ExistingFolder": null
   },
   "UserSettings": {},
+  "NamingSettings": {
+    "TrimTemplate": "Trimmed <FILENAME>",
+    "ShareTemplate": "Converted_<START:HHmm_dd_MM_yyyy>",
+    "Suffix": "Parentheses"
+  },
   "ShareSettings": {
     "SeparateFile": true,
     "UseTrimmedFile": false

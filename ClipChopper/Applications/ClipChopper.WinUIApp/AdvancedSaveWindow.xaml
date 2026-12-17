@@ -26,12 +26,14 @@
                 <NavigationViewItem x:Name="VideoTab" Content="Video" Icon="Video" IsSelected="True"/>
                 <NavigationViewItem x:Name="AudioTab" Content="Audio" Icon="Volume"/>
                 <NavigationViewItem x:Name="OutputTab" Content="Output" Icon="Save"/>
+                <NavigationViewItem x:Name="PreviewTab" Content="Preview" Icon="View"/>
             </NavigationView.MenuItems>
-            <ScrollViewer>
+            <ScrollViewer x:Name="PageScroll">
                 <Grid Margin="24" MaxWidth="680">
                     <local:AdvancedSaveVideoPage x:Name="VideoPage" Visibility="{Binding IsSelected, ElementName=VideoTab, Converter={StaticResource TabVisibility}}"/>
                     <local:AdvancedSaveAudioPage x:Name="AudioPage" Visibility="{Binding IsSelected, ElementName=AudioTab, Converter={StaticResource TabVisibility}}"/>
                     <local:AdvancedSaveOutputPage x:Name="OutputPage" Visibility="{Binding IsSelected, ElementName=OutputTab, Converter={StaticResource TabVisibility}}"/>
+                    <local:AdvancedSavePreviewPage x:Name="PreviewPage" Visibility="{Binding IsSelected, ElementName=PreviewTab, Converter={StaticResource TabVisibility}}"/>
                 </Grid>
             </ScrollViewer>
         </NavigationView>

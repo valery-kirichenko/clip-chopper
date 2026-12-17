@@ -6,6 +6,7 @@ namespace ClipChopper.Domain
         public required VideoPresets Presets { get; init; }
         public required AudioSelection Audio { get; init; }
         public required ShareSettings Share { get; init; }
+        public required NamingSettings Naming { get; init; }
 
         /// <summary>
         /// The file type for Save and the initial type for Save as. Null keeps the source type.

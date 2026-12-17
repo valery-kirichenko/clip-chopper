@@ -15,6 +15,23 @@
             <TextBlock x:Name="ShareHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="File names" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="If taken" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="2" x:Name="DuplicateSuffixBox" AutomationProperties.Name="If taken"
+                          MinWidth="118" PlaceholderText="Choose">
+                    <x:String>name (1)</x:String>
+                    <x:String>name_1</x:String>
+                </ComboBox>
+            </Grid>
+            <TextBox x:Name="TrimTemplate" Header="Trim" IsSpellCheckEnabled="False"/>
+            <TextBox x:Name="ShareTemplate" Header="Compressed MP4" IsSpellCheckEnabled="False"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="Use &lt;FILENAME&gt; for the source name or &lt;START:format&gt; for the recording time. The app adds the extension."/>
+            <TextBlock x:Name="NamingError" Visibility="Collapsed" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Assertive" Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>
+        </StackPanel>
+        <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
             <RadioButtons x:Name="FileTypes" Header="Trim file type" MaxColumns="3"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">

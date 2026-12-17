@@ -9,6 +9,13 @@ using Microsoft.Extensions.Configuration;
 
 namespace ClipChopper.Configuration
 {
+    internal sealed class NamingSettingsInput
+    {
+        public string? TrimTemplate { get; set; }
+        public string? ShareTemplate { get; set; }
+        public string? Suffix { get; set; }
+    }
+
     public sealed class SettingsFile
     {
         public static string FileName => AppConstants.SettingsFileName;
@@ -41,6 +48,12 @@ namespace ClipChopper.Configuration
             var baseVideo = ReadVideo(configuration, basePresets) ?? throw new InvalidOperationException("Invalid embedded video profile.");
             var baseAudio = ReadAudio(configuration) ?? throw new InvalidOperationException("Invalid embedded audio mode.");
             var baseShare = ReadShare(configuration) ?? throw new InvalidOperationException("Invalid embedded share settings.");
+            var baseNaming = ReadNaming(configuration);
+            if (baseNaming.ValidationError() is { } errorMessage)
+            {
+                throw new InvalidOperationException(errorMessage);
+            }
+
             try
             {
                 if (_directory != null)
@@ -59,13 +72,37 @@ namespace ClipChopper.Configuration
                     ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
                     presets,
                     ReadAudio(configuration) ?? baseAudio,
-                    ReadShare(configuration) ?? baseShare
+                    ReadShare(configuration) ?? baseShare,
+                    ReadNaming(configuration)
                 );
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio, baseShare);
+                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio, baseShare, baseNaming);
             }
+        }
+
+        private static NamingSettings ReadNaming(IConfiguration configuration)
+        {
+            var section = configuration.GetSection(nameof(NamingSettings));
+            var input = section.Get<NamingSettingsInput>() ?? new NamingSettingsInput();
+            // The binder can keep an embedded scalar when a user supplies an object or array instead.
+            string Scalar(string key, string? value) =>
+                section.GetSection(key).GetChildren().Any() ? string.Empty : value ?? string.Empty;
+
+            var suffixName = Scalar(nameof(NamingSettings.Suffix), input.Suffix);
+            if (section.Value != null || section.GetChildren().Any(child => int.TryParse(child.Key, out _)) ||
+                !Enum.TryParse<DuplicateSuffix>(suffixName, true, out var suffix) ||
+                !suffixName.Equals(suffix.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                suffix = DuplicateSuffix.Unknown;
+            }
+
+            return new NamingSettings(
+                Scalar(nameof(NamingSettings.TrimTemplate), input.TrimTemplate),
+                Scalar(nameof(NamingSettings.ShareTemplate), input.ShareTemplate),
+                suffix
+            );
         }
 
         private static ShareSettings? ReadShare(IConfiguration configuration)
@@ -139,6 +176,16 @@ namespace ClipChopper.Configuration
             });
         }
 
+        internal bool TrySaveNaming(NamingSettings naming)
+        {
+            return TrySave(nameof(NamingSettings), new JsonObject
+            {
+                [nameof(NamingSettings.TrimTemplate)] = naming.TrimTemplate,
+                [nameof(NamingSettings.ShareTemplate)] = naming.ShareTemplate,
+                [nameof(NamingSettings.Suffix)] = naming.Suffix.ToString(),
+            });
+        }
+
         public bool TrySaveShare(ShareSettings share)
         {
             return JsonSerializer.SerializeToNode(share) is JsonObject changes && TrySave(nameof(ShareSettings), changes);
@@ -196,7 +243,8 @@ namespace ClipChopper.Configuration
                 if (settings[section] is not JsonObject options)
                 {
                     // A partial update cannot repair a damaged section.
-                    if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings) or nameof(AudioSettings) or nameof(ShareSettings)))
+                    if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings)
+                        or nameof(AudioSettings) or nameof(ShareSettings) or nameof(NamingSettings)))
                     {
                         return false;
                     }

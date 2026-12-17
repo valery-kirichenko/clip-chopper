@@ -8,10 +8,13 @@ namespace ClipChopper.Configuration
         private readonly SettingsFile _file;
         private bool _unsavedShare;
         private bool _unsavedDestination;
+        private NamingSettings _savedNaming;
+        private bool _unsavedNaming;
 
         public AdvancedSavePreferences(AppSettings app, SettingsFile file)
         {
             _file = file;
+            _savedNaming = app.NamingSettings;
             Settings = new AdvancedSaveSettings
             {
                 OutputExtension = app.UserSettings.OutputExtension,
@@ -20,13 +23,40 @@ namespace ClipChopper.Configuration
                 Presets = app.VideoPresets,
                 Audio = new AudioSelection(app.AudioSettings.Mode, []),
                 Share = app.ShareSettings,
+                Naming = app.NamingSettings,
             };
         }
 
         public AdvancedSaveSettings Settings { get; private set; }
         public bool HasUnsavedVideo { get; private set; }
         public bool HasUnsavedAudio { get; private set; }
-        public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination;
+        public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination || _unsavedNaming;
+        public string? NamingError => Settings.Naming.ValidationError();
+
+        // Save and preview must see the current text even while the user is still editing it.
+        public void SetNaming(NamingSettings naming)
+        {
+            Settings = Settings with { Naming = naming };
+        }
+
+        public void SaveNaming()
+        {
+            var naming = Settings.Naming;
+            if (naming == _savedNaming)
+            {
+                _unsavedNaming = false;
+                return;
+            }
+
+            if (NamingError == null)
+            {
+                _unsavedNaming = !_file.TrySaveNaming(naming);
+                if (!_unsavedNaming)
+                {
+                    _savedNaming = naming;
+                }
+            }
+        }
 
         public void SetEncoder(string encoder)
         {

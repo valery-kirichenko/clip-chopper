@@ -6,52 +6,31 @@ namespace ClipChopper.Editing
 {
     internal sealed class PendingOutput : IDisposable
     {
-        private readonly string _trimPath;
-        private readonly bool _replaceTrim;
+        private readonly PlannedFile _file;
         private bool _published;
         private bool _disposed;
 
-        public PendingOutput(string trimPath, VideoExtension extension)
+        public PendingOutput(PlannedFile file)
         {
-            _trimPath = trimPath;
-            _replaceTrim = File.Exists(trimPath);
-            var directory = Path.GetDirectoryName(trimPath) ?? throw new ArgumentException("Missing output folder.", nameof(trimPath));
-            TemporaryPath = Path.Combine(directory, Path.GetRandomFileName() + extension.Suffix);
+            _file = file;
             using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
         }
 
-        public string TemporaryPath { get; }
+        public string TemporaryPath => _file.TemporaryPath;
 
-        public void PublishPicked()
+        public string Publish()
         {
-            // Only the path confirmed in the picker can replace an existing file.
-            File.Move(TemporaryPath, _trimPath, overwrite: _replaceTrim);
-            _published = true;
-        }
+            // Only a path confirmed in the picker can replace an existing file.
+            if (_file.Selection != null)
+            {
+                _file.Selection.Publish(TemporaryPath);
+                _published = true;
+                return _file.FullPath;
+            }
 
-        public string PublishQuick()
-        {
-            var extension = Path.GetExtension(_trimPath);
-            var stem = Path.ChangeExtension(_trimPath, null);
-            return PublishUnique(index => index == 0 ? _trimPath : $"{stem} ({index}){extension}");
-        }
-
-        public string PublishShare()
-        {
-            return PublishUnique(index => SharePath(_trimPath, index));
-        }
-
-        internal static string SharePath(string path, int index = 0)
-        {
-            var suffix = index == 0 ? ".share" : $".share_{index}";
-            return Path.ChangeExtension(path, suffix + VideoExtension.Mp4.Suffix);
-        }
-
-        private string PublishUnique(Func<int, string> pathFor)
-        {
             for (var index = 0; ; index++)
             {
-                var destination = pathFor(index);
+                var destination = _file.Candidate!(index);
                 try
                 {
                     File.Move(TemporaryPath, destination);
@@ -61,7 +40,7 @@ namespace ClipChopper.Editing
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException &&
                     (File.Exists(destination) || Directory.Exists(destination)))
                 {
-                    // The move is the first claim on the name. Another save may have finished first.
+                    // Another export claimed this name after the preview.
                 }
             }
         }
