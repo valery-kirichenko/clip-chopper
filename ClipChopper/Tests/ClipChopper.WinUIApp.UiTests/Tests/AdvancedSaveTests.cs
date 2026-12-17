@@ -117,7 +117,7 @@ public sealed class AdvancedSaveTests
     [UiFact]
     public void ChangingEncoderReplacesIncompatiblePresetsAndRestoresTheProfileOnRestart()
     {
-        const string expected = "-c:v libx265 -preset fast -vf scale=-2:720 -r 30 -b:v 2500k";
+        const string expected = "-c:v libx265 -preset fast -vf fps=30,scale=-2:720 -b:v 2500k";
         const string encoder = "H.265 / HEVC (CPU)";
         const string preset = "fast";
         const string height = "720";
@@ -146,7 +146,7 @@ public sealed class AdvancedSaveTests
         Assert.Equal(frameRate, restored.SelectedVideoValue("FrameRate"));
         Assert.Equal(bitrate, restored.SelectedVideoValue("Bitrate"));
         restored.SelectVideoValue("Encoder", "AV1 (NVIDIA)");
-        Assert.Equal("-c:v av1_nvenc -preset p4 -vf scale=-2:720 -r 30 -b:v 2500k", restored.VideoOptions);
+        Assert.Equal("-c:v av1_nvenc -preset p4 -vf fps=30,scale=-2:720 -b:v 2500k", restored.VideoOptions);
         restored.SelectVideoValue("Resolution", "Source");
         restored.SelectVideoValue("FrameRate", "Source");
         Assert.Equal("-c:v av1_nvenc -preset p4 -b:v 2500k", restored.VideoOptions);

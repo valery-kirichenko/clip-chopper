@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using ClipChopper.Domain;
 
@@ -28,9 +29,20 @@ namespace ClipChopper.Compression
                 null when sourceBitrate > 0 => sourceBitrate.Value.ToString(CultureInfo.InvariantCulture),
                 _ => throw new ArgumentOutOfRangeException(nameof(sourceBitrate), "The source video bitrate is unknown. Choose a bitrate."),
             };
-            var scale = settings.Height is int height ? $" -vf scale=-2:{height}" : "";
-            var frameRate = settings.FrameRate is int fps ? $" -r {fps}" : "";
-            return $"-c:v {settings.Encoder} -preset {settings.Preset}{scale}{frameRate} -b:v {bitrate}";
+
+            var filters = new List<string>();
+            if (settings.FrameRate is int fps)
+            {
+                // Output -r can extend a short clip by duplicating its last frames.
+                filters.Add($"fps={fps}");
+            }
+            if (settings.Height is int height)
+            {
+                filters.Add($"scale=-2:{height}");
+            }
+
+            var filter = filters.Count == 0 ? "" : $" -vf {string.Join(",", filters)}";
+            return $"-c:v {settings.Encoder} -preset {settings.Preset}{filter} -b:v {bitrate}";
         }
     }
 }

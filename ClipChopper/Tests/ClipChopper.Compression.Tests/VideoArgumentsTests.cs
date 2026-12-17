@@ -50,7 +50,7 @@ public sealed class VideoArgumentsTests
 
         var arguments = VideoArguments.Build(settings, sourceBitrate: 8_000_000);
 
-        Assert.Equal($"-c:v {encoder} -preset {preset} -vf scale=-2:720 -r 30 -b:v 2500k", arguments);
+        Assert.Equal($"-c:v {encoder} -preset {preset} -vf fps=30,scale=-2:720 -b:v 2500k", arguments);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class VideoArgumentsTests
 
         var arguments = VideoArguments.Build(settings, sourceBitrate: 4_321_678);
 
-        Assert.Equal("-c:v hevc_nvenc -preset p4 -r 60 -b:v 4321678", arguments);
+        Assert.Equal("-c:v hevc_nvenc -preset p4 -vf fps=60 -b:v 4321678", arguments);
     }
 
     [Fact]
