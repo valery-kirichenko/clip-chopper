@@ -4,6 +4,7 @@
 - [FFmpeg](#ffmpeg)
 - [Upgrades](#upgrades)
 - [Saving](#saving)
+- [Save errors and crash reports](#save-errors-and-crash-reports)
 
 ## Installation
 
@@ -70,5 +71,13 @@ Crop uses `h264_nvenc` regardless of the share profile. For a trim without a vid
 
 The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
 Review the **Audio** page and listen to the copy before sharing it.
+
+## Save errors and crash reports
+
+From version 2.2, select **View Log** in the error dialog for details. For an FFmpeg failure, the log includes the exit code.
+If the share copy fails, the finished trim stays in place. Check the format and encoder before you try again.
+
+For an unhandled exception, Clip Chopper tries to append a report to `%LOCALAPPDATA%\ClipChopper\crash.log`.
+The report can contain local paths. Review it before sharing it.
 
 [releases]: https://github.com/valery-kirichenko/clip-chopper/releases

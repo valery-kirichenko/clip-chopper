@@ -32,7 +32,7 @@ namespace ClipChopper.WinUIApp
                     .WithCustomArgument(audioOptions)
                 )
                 .NotifyOnPercentageProgress(progress, stop - start)
-                .ProcessAsynchronously();
+                .ProcessAsynchronously(throwOnError: true);
             output.PublishShare();
         }
     }

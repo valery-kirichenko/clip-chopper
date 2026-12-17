@@ -50,7 +50,7 @@ namespace ClipChopper.WinUIApp
                 })
                 .NotifyOnPercentageProgress(progress, stop - start);
             Debug.WriteLine(arguments.Arguments);
-            await arguments.ProcessAsynchronously();
+            await arguments.ProcessAsynchronously(throwOnError: true);
         }
     }
 }
