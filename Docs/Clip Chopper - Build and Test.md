@@ -63,7 +63,8 @@ The [MIT License](../LICENSE) covers the original Clip Chopper source code. Thir
 Setup summarizes the licenses before installation. **View full terms** opens the Windows App SDK and Windows ML licenses.
 The [Windows SDK terms](https://learn.microsoft.com/en-us/legal/windows-sdk/license) cover `Microsoft.Windows.SDK.NET.dll` and `WinRT.Runtime.dll`.
 
-Before silent setup, read the Windows SDK terms and the other Microsoft licenses in `Installer/bin/MicrosoftTerms.txt` from the publish step.
+Before silent setup, read the Windows SDK terms at the link above.
+Read the Windows App SDK and Windows ML licenses in `Installer/bin/MicrosoftTerms.txt` from the publish step.
 To accept them, pass `/AcceptMicrosoftTerms=yes`. Upgrades still ask before removal.
 During a silent upgrade, `/SUPPRESSMSGBOXES` declines removal and [stops setup](../ClipChopper/Applications/ClipChopper.WinUIApp/Installer/InitializeSetup.iss).
 
