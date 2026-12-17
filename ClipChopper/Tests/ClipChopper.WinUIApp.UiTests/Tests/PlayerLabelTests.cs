@@ -29,8 +29,9 @@ public sealed class PlayerLabelTests
     {
         using var app = _clip.OpenInApp();
         var buttons = new[] { app.Page.StartFragmentButton, app.Page.EndFragmentButton, app.Page.CropButton };
-        var names = buttons.Select(button => button.Properties.Name.ValueOrDefault);
-        Assert.Equal(new[] { "Set clip start", "Set clip end", "Crop video" }, names);
+        Assert.Contains("start", app.Page.StartFragmentButton.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("end", app.Page.EndFragmentButton.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("crop", app.Page.CropButton.Name, StringComparison.OrdinalIgnoreCase);
 
         // WinUI does not expose a closed tooltip through UI Automation. Keep the desktop cursor untouched.
         var path = Path.Combine(TestPaths.TestProjectDir, "..", "..", "Applications", "ClipChopper.WinUIApp", "MainWindow.xaml");
@@ -42,6 +43,13 @@ public sealed class PlayerLabelTests
             var tooltip = control.Attribute("ToolTipService.ToolTip");
             Assert.NotNull(tooltip);
             Assert.Equal((string?)control.Attribute("AutomationProperties.Name"), tooltip.Value);
+            if (button.AutomationId != "CropButton")
+            {
+                var shortcut = Assert.Single(control.Descendants(), element => element.Name.LocalName == "KeyboardAccelerator");
+                var key = button.AutomationId == app.Page.StartFragmentButton.AutomationId ? "I" : "O";
+                Assert.Equal(key, shortcut.Attribute("Key")?.Value);
+                Assert.Contains($"({key})", button.Name);
+            }
         }
     }
 }

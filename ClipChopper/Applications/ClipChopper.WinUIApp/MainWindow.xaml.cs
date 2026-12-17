@@ -570,6 +570,14 @@ namespace ClipChopper.WinUIApp
             _clip.Range?.Stop = Player.CurTime;
         }
 
+        private async void EditMarksButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_clip.Range is { } fragment)
+            {
+                await ShowDialogAsync(new EditMarksDialog(fragment));
+            }
+        }
+
         private void FragmentRangeBackground_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdateFragmentRange();
