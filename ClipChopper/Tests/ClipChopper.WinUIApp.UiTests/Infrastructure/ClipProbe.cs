@@ -10,6 +10,31 @@ namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 
 internal static class ClipProbe
 {
+    internal static bool TryEncodeFrame(string encoder, out string log)
+    {
+        var startInfo = new ProcessStartInfo(FFmpegPath)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            ArgumentList =
+            {
+                "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360",
+                "-frames:v", "1", "-c:v", encoder, "-f", "null", "-",
+            },
+        };
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start FFmpeg.");
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(UiTiming.Timeout))
+        {
+            process.Kill();
+            throw new TimeoutException($"The {encoder} probe did not finish.");
+        }
+
+        log = error.GetAwaiter().GetResult();
+        return process.ExitCode == 0;
+    }
+
     internal static void AssertMarkedDuration(JsonElement video, int toleranceMs)
     {
         var duration = TimeSpan.FromSeconds(double.Parse(video.GetProperty("duration").ToString(), CultureInfo.InvariantCulture));
