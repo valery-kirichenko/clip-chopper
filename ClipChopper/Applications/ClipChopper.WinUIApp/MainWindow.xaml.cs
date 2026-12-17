@@ -420,17 +420,26 @@ namespace ClipChopper.WinUIApp
             {
                 var position = window.Position;
                 var size = window.Size;
-                return new WindowSettings(position.X, position.Y, size.Width, size.Height, GetDpiForWindow(handle), false);
+                return new WindowSettings(position.X, position.Y,
+                    Math.Max(size.Width, EditorDefaults.MinimumWindowWidth),
+                    Math.Max(size.Height, EditorDefaults.MinimumWindowHeight),
+                    GetDpiForWindow(handle), false);
             }
 
             void RememberPlacement()
             {
-                placement = presenter.State switch
+                if (presenter.State == OverlappedPresenterState.Restored)
                 {
-                    OverlappedPresenterState.Restored => ReadNormalBounds(),
-                    OverlappedPresenterState.Maximized => placement with { Maximized = true },
-                    _ => placement,
-                };
+                    placement = ReadNormalBounds();
+                }
+                else if (presenter.State == OverlappedPresenterState.Maximized)
+                {
+                    // A maximized window can move to another display without returning to normal first.
+                    var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
+                    int currentDpi = GetDpiForWindow(handle);
+                    var bounds = EditorWindowBounds.Fit(placement, area, currentDpi);
+                    placement = new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, currentDpi, true);
+                }
             }
         }
 

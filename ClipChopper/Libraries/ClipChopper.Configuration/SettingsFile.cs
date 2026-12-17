@@ -120,10 +120,16 @@ namespace ClipChopper.Configuration
                     return false;
                 }
 
-                settings[section] ??= new JsonObject();
                 if (settings[section] is not JsonObject options)
                 {
-                    return false;
+                    // Only the window write supplies a complete section.
+                    if (settings[section] != null && section != nameof(WindowSettings))
+                    {
+                        return false;
+                    }
+
+                    options = new JsonObject();
+                    settings[section] = options;
                 }
 
                 foreach (var (key, value) in changes)

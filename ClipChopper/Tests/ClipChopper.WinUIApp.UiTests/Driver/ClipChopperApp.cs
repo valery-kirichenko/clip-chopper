@@ -46,7 +46,7 @@ public sealed class ClipChopperApp : IDisposable
     public bool HasNoActivateStyle => WindowStyleReader.HasNoActivateStyle(_windowHandle);
 
     public bool IsMaximized => DesktopWindows.IsMaximized(_windowHandle);
-    public bool IsMinimized => DesktopWindows.IsMinimized(_windowHandle);
+    public bool IsMinimized => WindowStyleReader.IsMinimized(_windowHandle);
     public void Maximize() => DesktopWindows.Maximize(_windowHandle);
     public void Restore() => DesktopWindows.Restore(_windowHandle);
     public void Minimize() => DesktopWindows.Minimize(_windowHandle);

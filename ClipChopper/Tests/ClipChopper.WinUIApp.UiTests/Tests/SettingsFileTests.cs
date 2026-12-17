@@ -64,6 +64,18 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void ReplacesAnInvalidWindowSectionOnClose()
+    {
+        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"SortKind":"Descending"},"WindowSettings":[]}""");
+        var window = new WindowSettings(10, 20, 900, 600, EditorDefaults.StandardDpi, true);
+
+        Assert.True(_file.TrySaveWindow(window));
+        var saved = _file.Load();
+        Assert.Equal(window, saved.WindowSettings);
+        Assert.Equal("Descending", saved.UserSettings.SortKind);
+    }
+
+    [Fact]
     public void PersistsTheSelectedFolderWithoutChangingTheReleaseOrUserSettings()
     {
         var settings = new

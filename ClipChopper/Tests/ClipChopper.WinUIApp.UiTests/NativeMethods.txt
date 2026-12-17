@@ -16,11 +16,12 @@ GetUserObjectInformation
 GetWindow
 GetWindowLongPtr
 GetWindowThreadProcessId
+IsIconic
 IsWindow
 IsWindowVisible
 IsZoomed
-IsIconic
 SendMessage
+SetWindowPos
 PostMessage
 WM_SYSCOMMAND
 WM_CLOSE

@@ -7,8 +7,16 @@ namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal static class DesktopWindows
 {
+    public static void MoveMaximized(IntPtr handle, System.Drawing.Rectangle work)
+    {
+        if (!PInvoke.SetWindowPos((HWND)handle, default, work.Left, work.Top, work.Width, work.Height,
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE))
+        {
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.SetWindowPos));
+        }
+    }
+
     public static bool IsMaximized(IntPtr handle) => PInvoke.IsZoomed((HWND)handle);
-    public static bool IsMinimized(IntPtr handle) => PInvoke.IsIconic((HWND)handle);
 
     public static void Maximize(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_MAXIMIZE, default);
     public static void Restore(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_RESTORE, default);

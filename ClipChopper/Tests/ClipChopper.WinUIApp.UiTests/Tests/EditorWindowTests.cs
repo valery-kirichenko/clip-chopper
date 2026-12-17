@@ -73,6 +73,47 @@ public sealed class EditorWindowTests
     }
 
     [UiFact]
+    public void KeepsMaximizedStateAfterClosingWithAShortNormalWindow()
+    {
+        using var settings = new TestSettingsFolder();
+        var options = new AppLaunchOptions { WindowSize = new System.Drawing.Size(900, 180) };
+        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: options))
+        {
+            app.Maximize();
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
+        Assert.True(restarted.IsMaximized);
+        restarted.Restore();
+        Assert.True(restarted.Window.BoundingRectangle.Height >= EditorDefaults.MinimumWindowHeight);
+    }
+
+    [UiFact]
+    public void RestoresOnTheLastDisplayAfterMovingAMaximizedWindow()
+    {
+        using var settings = new TestSettingsFolder();
+        var screens = MonitorWorkAreas.Read();
+        var target = screens.Last();
+        var options = new AppLaunchOptions { WindowPosition = screens.First().Location };
+        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: options))
+        {
+            app.Maximize();
+            DesktopWindows.MoveMaximized(app.Window.Properties.NativeWindowHandle.Value, target);
+            Assert.True(app.IsMaximized);
+            Assert.True(app.Window.BoundingRectangle.Contains(target.Left + target.Width / 2, target.Top + target.Height / 2),
+                $"Expected a maximized window on {target}, got {app.Window.BoundingRectangle}.");
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
+        Assert.True(restarted.IsMaximized);
+        restarted.Restore();
+        Assert.True(target.Contains(restarted.Window.BoundingRectangle),
+            $"Expected the restored window on {target}, got {restarted.Window.BoundingRectangle}.");
+    }
+
+    [UiFact]
     public void FitsTheEditorWhenTheSavedMonitorIsMissing()
     {
         using var settings = new TestSettingsFolder();
