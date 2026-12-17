@@ -49,9 +49,36 @@ public sealed class AdvancedSavePage
         return !heading.IsOffscreen && Window.FindFirstDescendant(factory => factory.ByName(previous)) == null;
     }
 
-    public bool IsOptionEnabled(string name)
+    public void ToggleAllTracks()
     {
-        return Find(name, ControlType.RadioButton).IsEnabled;
+        Find("Select all", ControlType.CheckBox).Patterns.Toggle.Pattern.Toggle();
+    }
+
+    public bool[] SelectedTracks(int count)
+    {
+        return AudioTracks(count).Select(track => track.Patterns.SelectionItem.Pattern.IsSelected.Value).ToArray();
+    }
+
+    public void SelectTrack(int index, int count)
+    {
+        AudioTracks(count)[index].Patterns.SelectionItem.Pattern.Select();
+    }
+
+    private AutomationElement[] AudioTracks(int count)
+    {
+        AutomationElement[] items = [];
+        Retry.WhileFalse(
+            () =>
+            {
+                var list = Window.FindFirstDescendant(factory => factory.ByAutomationId("Tracks"));
+                items = list?.FindAllDescendants(factory => factory.ByControlType(ControlType.ListItem)) ?? [];
+                return items.Length == count;
+            },
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        return items;
     }
 
     public bool HasControl(string automationId)

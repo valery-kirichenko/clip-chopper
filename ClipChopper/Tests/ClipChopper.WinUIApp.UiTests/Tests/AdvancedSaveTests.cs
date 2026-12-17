@@ -190,15 +190,59 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void AudioDoesNotOfferToExcludeTracksFromAnAllTrackMix()
+    public void AudioSelectionSurvivesReopeningAdvancedSaveForTheSameClip()
     {
-        using var app = _clip.OpenInApp();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInApp();
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
 
-        Assert.True(advanced.IsOptionSelected("Mix all tracks together"));
-        Assert.False(advanced.IsOptionEnabled("Keep only selected tracks..."));
-        Assert.False(advanced.IsOptionEnabled("Keep as is"));
+        const string selected = "Keep only selected tracks...";
+        advanced.SelectOption(selected);
+        Assert.Equal([false, false], advanced.SelectedTracks(2));
+        advanced.ToggleAllTracks();
+        Assert.Equal([true, true], advanced.SelectedTracks(2));
+        advanced.ToggleAllTracks();
+        Assert.Equal([false, false], advanced.SelectedTracks(2));
+        advanced.SelectTrack(index: 1, count: 2);
+        advanced.Close();
+
+        var reopened = app.OpenAdvancedSave();
+        reopened.SelectTab("Audio");
+        Assert.True(reopened.IsOptionSelected(selected));
+        Assert.Equal([false, true], reopened.SelectedTracks(2));
+    }
+
+    [UiTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OpeningAnotherVideoRefreshesTheTracksAndClearsTheSelection(bool closeBeforeSwitch)
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        const string next = "single-track.mp4";
+        var folder = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("The test clip has no folder.");
+        File.Copy(_clip.ClipPath, Path.Combine(folder, next));
+        using var app = clip.OpenInApp();
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep only selected tracks...");
+        advanced.SelectTrack(index: 0, count: 2);
+        Assert.Equal([true, false], advanced.SelectedTracks(2));
+
+        if (closeBeforeSwitch)
+        {
+            advanced.Close();
+        }
+
+        app.Page.SelectFile(next);
+        if (closeBeforeSwitch)
+        {
+            app.Page.WaitUntilAudioTracksLoaded(UiTiming.Timeout);
+            advanced = app.OpenAdvancedSave();
+            advanced.SelectTab("Audio");
+        }
+
+        Assert.Equal([false], advanced.SelectedTracks(1));
     }
 
     [UiFact]

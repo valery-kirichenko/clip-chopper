@@ -1,5 +1,5 @@
-using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using Microsoft.UI.Xaml;
@@ -11,7 +11,7 @@ namespace ClipChopper.WinUIApp
         public AdvancedSaveWindow(
             AdvancedSaveSettings settings,
             IReadOnlyList<string> extensions,
-            IEnumerable audioTracks,
+            ObservableCollection<AudioTrack> audioTracks,
             SettingsFile settingsFile
         )
         {
@@ -19,7 +19,7 @@ namespace ClipChopper.WinUIApp
             WindowTitleBar.Title = Title;
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(WindowTitleBar);
-            AudioPage.DataContext = audioTracks;
+            AudioPage.SetTracks(settings, audioTracks, settingsFile);
             VideoPage.SetProfile(settings, settingsFile);
             OutputPage.SetFileTypes(settings, extensions, settingsFile);
         }

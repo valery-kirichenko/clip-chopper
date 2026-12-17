@@ -39,6 +39,7 @@ namespace ClipChopper.Configuration
             var trusted = elevated ? ReadFFmpegSettings(configuration) : null;
             var basePresets = ReadPresets(configuration) ?? throw new InvalidOperationException("Invalid embedded video presets.");
             var baseVideo = ReadVideo(configuration, basePresets) ?? throw new InvalidOperationException("Invalid embedded video profile.");
+            var baseAudio = ReadAudio(configuration) ?? throw new InvalidOperationException("Invalid embedded audio mode.");
             try
             {
                 if (_directory != null)
@@ -55,13 +56,19 @@ namespace ClipChopper.Configuration
                     new UserSettingsValidator().ApplyDefaults(user),
                     window,
                     ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
-                    presets
+                    presets,
+                    ReadAudio(configuration) ?? baseAudio
                 );
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets);
+                return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio);
             }
+        }
+
+        private static AudioSettings? ReadAudio(IConfiguration configuration)
+        {
+            return ReadValidated(() => configuration.GetSection(nameof(AudioSettings)).Get<AudioSettings>());
         }
 
         private static VideoPresets? ReadPresets(IConfiguration configuration)
@@ -108,6 +115,11 @@ namespace ClipChopper.Configuration
         public bool TrySave(string key, string? value)
         {
             return TrySave(nameof(UserSettings), new JsonObject { [key] = value });
+        }
+
+        public bool TrySaveAudio(AudioMode mode)
+        {
+            return Enum.IsDefined(mode) && TrySave(nameof(AudioSettings), new JsonObject { [nameof(AudioSettings.Mode)] = mode.ToString() });
         }
 
         public bool TrySaveVideo(VideoSettings video)
@@ -157,7 +169,7 @@ namespace ClipChopper.Configuration
                 if (settings[section] is not JsonObject options)
                 {
                     // A partial update cannot repair a damaged section.
-                    if (settings[section] != null && section != nameof(WindowSettings) && section != nameof(VideoSettings))
+                    if (settings[section] != null && section != nameof(WindowSettings) && section != nameof(VideoSettings) && section != nameof(AudioSettings))
                     {
                         return false;
                     }

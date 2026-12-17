@@ -49,13 +49,101 @@ public sealed class ShareSaveTests
         var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
         var audio = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
         Assert.Equal("aac", audio.GetProperty("codec_name").GetString());
-        AssertBothTones(copyPath);
+        AssertAudioTones(copyPath, includeFirstTrack: true);
         var video = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "video");
         Assert.Equal("h264", video.GetProperty("codec_name").GetString());
         Assert.Equal(height, video.GetProperty("height").GetInt32());
         Assert.NotEqual(height, trimVideo.GetProperty("height").GetInt32());
         Assert.Equal(trimVideo.GetProperty("avg_frame_rate").GetString(), video.GetProperty("avg_frame_rate").GetString());
         AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
+    }
+
+    [UiFact]
+    public void HevcShareKeepsOnlyTheSelectedToneAndTrimRetainsBothTracks()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx265","Preset":"ultrafast"}}""");
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep only selected tracks...");
+        advanced.SelectTrack(index: 1, count: 2);
+        advanced.Close();
+
+        var trim = Save(app, settings);
+        using var original = Probe(trim);
+        var streams = original.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+
+        var copyPath = Path.ChangeExtension(trim, ".share.mp4");
+        using var share = Probe(copyPath);
+        var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
+        AssertAudioTones(copyPath, includeFirstTrack: false);
+        var video = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "video");
+        Assert.Equal("hevc", video.GetProperty("codec_name").GetString());
+        Assert.Equal("hvc1", video.GetProperty("codec_tag_string").GetString());
+    }
+
+    [UiFact]
+    public void RestartKeepsSelectedModeWithoutSharingAnEarlierTrack()
+    {
+        using var settings = new TestSettingsFolder();
+        WriteCpuProfile(settings);
+        const string selected = "Keep only selected tracks...";
+        using (var app = _clip.OpenInAppWithSettings(settings.Path))
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SelectTab("Audio");
+            advanced.SelectOption(selected);
+            advanced.SelectTrack(index: 0, count: 1);
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path);
+        var restored = restarted.OpenAdvancedSave();
+        restored.SelectTab("Audio");
+        Assert.True(restored.IsOptionSelected(selected));
+        Assert.Equal([false], restored.SelectedTracks(1));
+        restored.Close();
+
+        var trim = Save(restarted, settings);
+        using var share = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        var streams = share.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "audio");
+    }
+
+    [UiFact]
+    public void KeepAudioAsIsWritesBothTracksToTheShareCopy()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        WriteCpuProfile(settings);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep as is");
+        advanced.Close();
+
+        var trim = Save(app, settings);
+        using var share = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        var streams = share.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+    }
+
+    [UiFact]
+    public void SingleTrackMkvProducesOneAacTrackInTheShareCopy()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
+        WriteCpuProfile(settings);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var trim = Save(app, settings, "clip.mkv");
+        using var share = Probe(Path.ChangeExtension(trim, ".share.mp4"));
+        var streams = share.RootElement.GetProperty("streams").EnumerateArray();
+        var audio = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "audio");
+        Assert.Equal("aac", audio.GetProperty("codec_name").GetString());
     }
 
     [UiFact]
@@ -69,9 +157,14 @@ public sealed class ShareSaveTests
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
     }
 
-    private static string Save(ClipChopperApp app, TestSettingsFolder settings)
+    private static void WriteCpuProfile(TestSettingsFolder settings)
     {
-        var trim = Path.Combine(settings.Path, "my clip.mp4");
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}""");
+    }
+
+    private static string Save(ClipChopperApp app, TestSettingsFolder settings, string fileName = "my clip.mp4")
+    {
+        var trim = Path.Combine(settings.Path, fileName);
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
         Retry.WhileFalse(
             () => File.Exists(trim) && new FileInfo(trim).Length > 0 && app.Page.SaveButton.IsEnabled,
@@ -88,7 +181,7 @@ public sealed class ShareSaveTests
         Assert.InRange(Math.Abs(duration.TotalMilliseconds - (EndMs - StartMs)), 0, toleranceMs);
     }
 
-    private static void AssertBothTones(string path)
+    private static void AssertAudioTones(string path, bool includeFirstTrack)
     {
         const int rate = 8000;
         var raw = Path.ChangeExtension(path, ".pcm");
@@ -114,8 +207,17 @@ public sealed class ShareSaveTests
         Assert.Equal(rate * sizeof(short), samples.Length);
         // Compare both input tones with the empty band between them.
         var noise = Amplitude(660);
-        Assert.True(Amplitude(440) > 10 * noise, "The first audio track is missing.");
-        Assert.True(Amplitude(880) > 10 * noise, "The second audio track is missing.");
+        var first = Amplitude(440);
+        var second = Amplitude(880);
+        Assert.True(second > 10 * noise, "The second audio track is missing.");
+        if (includeFirstTrack)
+        {
+            Assert.True(first > 10 * noise, "The first audio track is missing.");
+        }
+        else
+        {
+            Assert.True(first < second / 100, "The share copy contains the excluded track.");
+        }
 
         double Amplitude(int frequency)
         {
@@ -143,7 +245,7 @@ public sealed class ShareSaveTests
             ArgumentList =
             {
                 "-v", "error", "-of", "json", "-show_entries",
-                "stream=codec_type,codec_name,height,avg_frame_rate,duration", path,
+                "stream=codec_type,codec_name,codec_tag_string,height,avg_frame_rate,duration", path,
             },
         };
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start ffprobe.");

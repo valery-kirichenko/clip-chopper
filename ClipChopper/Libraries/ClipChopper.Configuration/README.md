@@ -9,6 +9,10 @@
 | [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |
+| [AudioSettings](AudioSettings.cs) | `Mode` controls the share copy. `Mix` combines all tracks into AAC. `Copy` keeps all tracks. `Selected` copies only the tracks you choose for the current file. |
+
+The app remembers the audio mode. A file change or restart clears the selection. With no tracks selected, `Selected` produces a silent share copy.
+The trim keeps all tracks. HEVC share copies use the `hvc1` tag.
 
 The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for the share copy. Save uses the original recording and the current marks for both files.
 

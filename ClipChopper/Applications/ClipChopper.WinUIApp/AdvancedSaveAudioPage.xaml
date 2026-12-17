@@ -12,16 +12,18 @@
     <StackPanel Spacing="16">
         <TextBlock Text="Audio tracks" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
-            <RadioButton GroupName="Audio" Content="Keep as is" IsEnabled="False"/>
-            <RadioButton GroupName="Audio" Content="Mix all tracks together" IsChecked="True"/>
-            <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..." IsEnabled="False"/>
+            <RadioButton x:Name="CopyTracks" GroupName="Audio" Content="Keep as is"/>
+            <RadioButton x:Name="MixTracks" GroupName="Audio" Content="Mix all tracks together"/>
+            <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..."/>
             <StackPanel Visibility="{Binding IsChecked, ElementName=ChooseTracks, Converter={StaticResource ShowWhenChecked}}">
                 <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
-                <ListView x:Name="Tracks" ItemsSource="{Binding}" DisplayMemberPath="Item2"
-                          SelectionMode="Multiple" SelectionChanged="Tracks_SelectionChanged"/>
+                <ListView x:Name="Tracks" DisplayMemberPath="Name" SelectionMode="Multiple"/>
+                <TextBlock Text="With no tracks selected, the share copy has no audio. Choose tracks again for each new file."
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
         </StackPanel>
-        <TextBlock Text="The trim keeps all audio tracks. The share copy mixes every track, including any microphone audio, into one AAC track."
+        <TextBlock x:Name="AudioError" TextWrapping="Wrap" Visibility="Collapsed"/>
+        <TextBlock Text="These choices apply only to the share copy. The trim keeps all audio tracks. Mixing includes microphone audio."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

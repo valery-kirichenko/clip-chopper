@@ -20,12 +20,12 @@ public sealed class TestClipFixture : IDisposable
     {
     }
 
-    internal TestClipFixture(bool twoAudioTracks)
-        : this(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable), twoAudioTracks)
+    internal TestClipFixture(bool twoAudioTracks, string? extension = null)
+        : this(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable), twoAudioTracks, extension)
     {
     }
 
-    internal TestClipFixture(string ffmpegPath, bool twoAudioTracks = false)
+    internal TestClipFixture(string ffmpegPath, bool twoAudioTracks = false, string? extension = null)
     {
         if (UiEnvironment.NoUiTestRuns)
         {
@@ -35,7 +35,7 @@ public sealed class TestClipFixture : IDisposable
 
         _folder = Path.Combine(Path.GetTempPath(), FolderPrefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_folder);
-        ClipPath = Path.Combine(_folder, "test-clip.mp4");
+        ClipPath = Path.Combine(_folder, "test-clip" + (extension ?? ".mp4"));
         try
         {
             MakeClip(ffmpegPath, ClipPath, twoAudioTracks);

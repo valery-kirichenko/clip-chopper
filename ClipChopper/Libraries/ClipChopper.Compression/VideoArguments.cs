@@ -42,7 +42,8 @@ namespace ClipChopper.Compression
             }
 
             var filter = filters.Count == 0 ? "" : $" -vf {string.Join(",", filters)}";
-            return $"-c:v {settings.Encoder} -preset {settings.Preset}{filter} -b:v {bitrate}";
+            var tag = settings.Encoder is "hevc_nvenc" or "libx265" ? " -tag:v hvc1" : "";
+            return $"-c:v {settings.Encoder}{tag} -preset {settings.Preset}{filter} -b:v {bitrate}";
         }
     }
 }
