@@ -10,7 +10,8 @@ namespace ClipChopper.WinUIApp.UiTests.Driver;
 /// </summary>
 public sealed class PickerDialog
 {
-    private const string SaveButtonId = "1";
+    private const string AcceptButtonId = "1";
+    private const string FolderNameFieldId = "1152";
     private const string CancelButtonId = "2";
 
     private readonly IntPtr _handle;
@@ -43,14 +44,27 @@ public sealed class PickerDialog
 
     public void SaveAs(string path)
     {
-        var field = Retry.WhileNull(
+        AcceptPath(
+            path,
             () => _window.FindFirstDescendant(factory => factory.ByAutomationId("FileNameControlHost"))
-                ?.FindFirstDescendant(factory => factory.ByControlType(ControlType.Edit)),
+                ?.FindFirstDescendant(factory => factory.ByControlType(ControlType.Edit))
+        );
+    }
+
+    public void SelectFolder(string path)
+    {
+        AcceptPath(path, () => _window.FindFirstDescendant(factory => factory.ByAutomationId(FolderNameFieldId)));
+    }
+
+    private void AcceptPath(string path, Func<AutomationElement?> findField)
+    {
+        var field = Retry.WhileNull(
+            findField,
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,
             ignoreException: true
-        ).Result ?? throw new TimeoutException("The picker did not show a file name field.");
+        ).Result ?? throw new TimeoutException("The picker did not show a path field.");
         var value = field.Patterns.Value.Pattern;
         value.SetValue(path);
         if (value.Value.Value != path)
@@ -58,7 +72,7 @@ public sealed class PickerDialog
             throw new InvalidOperationException("The picker did not accept the requested path.");
         }
 
-        CloseWith(SaveButtonId);
+        CloseWith(AcceptButtonId);
     }
 
     public void Cancel()

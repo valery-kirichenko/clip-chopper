@@ -16,6 +16,7 @@ namespace ClipChopper.Configuration
     public sealed record UserSettings
     {
         public string? OutputExtension { get; set; }
+        public string? OutputFolder { get; set; }
         public string? PreviousPath { get; set; }
         public string? SortAttribute { get; set; }
         public string? SortKind { get; set; }

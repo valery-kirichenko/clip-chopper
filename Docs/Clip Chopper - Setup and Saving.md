@@ -46,8 +46,18 @@ The script copies only missing values. It leaves existing values and the registr
 
 ## Saving
 
-[Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of the clip and press `Ctrl+S`.
-From version 2.1, **Advanced Save → Output** sets the initial file type. You can change it for one clip in the Save dialog.
+[Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of one clip.
+From version 2.1, **Advanced Save → Output** sets the default file type.
+
+### Save with one action from version 2.2
+
+Select **Save** or press `Ctrl+S` to write the clip beside the source video without a dialog.
+For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the next trim is `Trimmed game (1).mp4`.
+
+- To change the destination, open **Advanced Save → Output → Choose folder**. The app remembers the folder.
+- Select **Use source folder** to save beside each recording again.
+- To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
+  In earlier versions, **Save** opens this dialog.
 
 ### Share copies from version 2.2
 

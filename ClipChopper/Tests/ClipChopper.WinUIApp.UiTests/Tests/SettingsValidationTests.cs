@@ -55,11 +55,22 @@ public sealed class SettingsValidationTests
     public void KeepsValidChoicesWhenOtherFieldsAreInvalid()
     {
         using var folder = new TestSettingsFolder();
-        const string json = """{"UserSettings":{"OutputExtension":".MKV","PreviousPath":"relative","SortKind":"Descending","SortAttribute":"unknown"}}""";
+        const string json = """
+            {
+              "UserSettings": {
+                "OutputExtension": ".MKV",
+                "OutputFolder": "clips",
+                "PreviousPath": "relative",
+                "SortKind": "Descending",
+                "SortAttribute": "unknown"
+              }
+            }
+            """;
         File.WriteAllText(folder.FilePath, json);
         var options = new SettingsFile(folder.Path).Load();
         Assert.NotNull(options.FFmpegSettings);
         Assert.Equal(".mkv", options.UserSettings.OutputExtension);
+        Assert.Null(options.UserSettings.OutputFolder);
         Assert.Null(options.UserSettings.PreviousPath);
         Assert.Equal(SortKindEnum.Descending, options.UserSettings.Order);
         Assert.Equal(SortAttributeEnum.Name, options.UserSettings.SortBy);

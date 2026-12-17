@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace ClipChopper.WinUIApp
 {
@@ -12,10 +15,15 @@ namespace ClipChopper.WinUIApp
         {
             InitializeComponent();
             SaveError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
-            SaveHint.Text = $"{AppConstants.DisplayName} remembers this choice. You can change the file type in the Save dialog for a single clip.";
+            SaveHint.Text = "Save uses this folder and file type. To choose a different location or name for one clip, select Save as.";
         }
 
-        internal void SetFileTypes(AdvancedSaveSettings settings, IReadOnlyList<string> extensions, SettingsFile settingsFile)
+        internal void SetOutput(
+            AdvancedSaveSettings settings,
+            IReadOnlyList<string> extensions,
+            SettingsFile settingsFile,
+            WindowId owner
+        )
         {
             FileTypes.Items.Add("Same as source");
             FileTypes.SelectedIndex = 0;
@@ -28,7 +36,7 @@ namespace ClipChopper.WinUIApp
                 }
             }
 
-            ShowSaveStatus(settings.HasUnsavedOutput);
+            ShowOutput(settings);
             FileTypes.SelectionChanged += (_, _) =>
             {
                 var index = FileTypes.SelectedIndex;
@@ -39,15 +47,54 @@ namespace ClipChopper.WinUIApp
                 }
 
                 settings.OutputExtension = extension;
-                settings.HasUnsavedOutput = !settingsFile.TrySave(nameof(UserSettings.OutputExtension), extension);
-                ShowSaveStatus(settings.HasUnsavedOutput);
+                SaveOutput();
             };
+
+            ChooseFolder.Click += async (_, _) =>
+            {
+                ChooseFolder.IsEnabled = false;
+                FolderError.Visibility = Visibility.Collapsed;
+                string? path;
+                try
+                {
+                    path = (await new FolderPicker(owner).PickSingleFolderAsync())?.Path;
+                }
+                catch (Exception)
+                {
+                    FolderError.Visibility = Visibility.Visible;
+                    return;
+                }
+                finally
+                {
+                    ChooseFolder.IsEnabled = true;
+                }
+
+                if (path != null)
+                {
+                    settings.OutputFolder = path;
+                    SaveOutput();
+                }
+            };
+            UseSourceFolder.Click += (_, _) =>
+            {
+                FolderError.Visibility = Visibility.Collapsed;
+                settings.OutputFolder = null;
+                SaveOutput();
+            };
+
+            void SaveOutput()
+            {
+                settings.HasUnsavedOutput = !settingsFile.TrySaveOutput(settings.OutputExtension, settings.OutputFolder);
+                ShowOutput(settings);
+            }
         }
 
-        private void ShowSaveStatus(bool failed)
+        private void ShowOutput(AdvancedSaveSettings settings)
         {
-            SaveError.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
-            SaveHint.Visibility = failed ? Visibility.Collapsed : Visibility.Visible;
+            OutputFolder.Text = settings.OutputFolder ?? "Same folder as the source video";
+            UseSourceFolder.IsEnabled = settings.OutputFolder != null;
+            SaveError.Visibility = settings.HasUnsavedOutput ? Visibility.Visible : Visibility.Collapsed;
+            SaveHint.Visibility = settings.HasUnsavedOutput ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 }

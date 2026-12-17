@@ -101,11 +101,31 @@ public sealed class ClipChopperApp : IDisposable
     /// </summary>
     public PickerDialog OpenPicker(PickerButton picker)
     {
-        var button = Page.FindPickerButton(picker);
+        AutomationElement button;
+        if (picker == PickerButton.SaveClip)
+        {
+            Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
+            button = FindMenuItem(_automation.ConditionFactory.ByAutomationId("SaveAsMenuItem"));
+        }
+        else
+        {
+            button = Page.FindPickerButton(picker);
+        }
+
+        return OpenPicker(button, _windowHandle, picker.ToString());
+    }
+
+    public PickerDialog OpenOutputFolderPicker(AdvancedSavePage page)
+    {
+        return OpenPicker(page.ChooseFolderButton, page.Handle, "output folder");
+    }
+
+    private PickerDialog OpenPicker(AutomationElement button, IntPtr owner, string picker)
+    {
         var invoke = Task.Run(() => button.Patterns.Invoke.Pattern.Invoke());
         var desktop = _desktop?.Handle;
         var found = Retry.WhileNull(
-            () => OwnedDialogFinder.FindVisible(desktop, _windowHandle) ?? (_process.HasExited ? IntPtr.Zero : null),
+            () => OwnedDialogFinder.FindVisible(desktop, owner) ?? (_process.HasExited ? IntPtr.Zero : null),
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,
