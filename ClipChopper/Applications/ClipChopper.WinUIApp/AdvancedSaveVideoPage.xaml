@@ -26,6 +26,10 @@
             </Grid>
         </StackPanel>
         <TextBlock x:Name="VideoError" Visibility="Collapsed" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="EncoderStatus" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button x:Name="RecheckEncoders" Grid.Column="1" Content="Re-check encoders"/>
+        </Grid>
         <StackPanel Spacing="4">
             <TextBlock Text="FFmpeg video options" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
             <TextBlock x:Name="VideoOptions" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>

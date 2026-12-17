@@ -50,6 +50,7 @@ namespace ClipChopper.WinUIApp
     public sealed partial class MainWindow : Window
     {
         private readonly AdvancedSaveSettings _saveSettings;
+        private readonly EncoderCheck _encoders;
         private readonly SettingsFile _settingsFile;
         private Window? _advancedSaveWindow;
 
@@ -164,7 +165,7 @@ namespace ClipChopper.WinUIApp
 
         private readonly LaunchOptions _launchOptions;
 
-        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings)
+        internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder)
         {
             var user = appSettings.UserSettings;
             _launchOptions = launchOptions;
@@ -205,7 +206,12 @@ namespace ClipChopper.WinUIApp
             this.ExtendsContentIntoTitleBar = true;
             this.SetTitleBar(DefaultTitleBar);
             RestoreWindow(appSettings.WindowSettings);
-            Closed += (_, _) => _advancedSaveWindow?.Close();
+            _encoders = new EncoderCheck(ffmpegFolder);
+            Closed += (_, _) =>
+            {
+                _encoders.Dispose();
+                _advancedSaveWindow?.Close();
+            };
 
             AudioTracks.CollectionChanged += AudioTracks_CollectionChanged;
 
@@ -603,9 +609,68 @@ namespace ClipChopper.WinUIApp
             }
         }
 
+        private string? RequiredEncoder => CropButton.IsChecked == true
+            ? EditorDefaults.CropEncoder
+            : _saveSettings.Video.Reencode ? _saveSettings.Video.Encoder : null;
+
+        private async Task<bool> CanEncodeAsync()
+        {
+            if (RequiredEncoder is not { } encoder)
+            {
+                return true;
+            }
+
+            SaveAction.IsEnabled = false;
+            try
+            {
+                var available = await _encoders.Current;
+                if (RequiredEncoder != encoder || Content.XamlRoot == null)
+                {
+                    return false;
+                }
+
+                if (available.Contains(encoder))
+                {
+                    return true;
+                }
+
+                await ShowEncoderErrorAsync(encoder, trimmed: false);
+                return false;
+            }
+            finally
+            {
+                SaveAction.IsEnabled = true;
+            }
+        }
+
+        private async Task ShowEncoderErrorAsync(string encoder, bool trimmed)
+        {
+            var message = new TextBlock
+            {
+                Text = $"The encoder {encoder} is unavailable. " + (!trimmed && CropButton.IsChecked == true
+                    ? "Turn off Crop or re-check encoders in Advanced Save."
+                    : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders."),
+                TextWrapping = TextWrapping.Wrap,
+            };
+            AutomationProperties.SetAutomationId(message, "EncoderError");
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = trimmed ? "The trim is safe. Cannot save the share copy." : "Cannot save this clip",
+                Content = message,
+                CloseButtonText = "Close",
+            };
+            await dialog.ShowAsync();
+        }
+
         private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
             if (!SaveAction.IsEnabled || SelectedFile is not { } source || _clip.Range is not { } fragment)
+            {
+                return;
+            }
+
+            if (!await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
             {
                 return;
             }
@@ -622,7 +687,7 @@ namespace ClipChopper.WinUIApp
                 savePicker.FileTypeChoices.Add(label, new List<string> { extension });
             }
             var file = await savePicker.PickSaveFileAsync();
-            if (file == null || !SaveAction.IsEnabled || SelectedFile != source || _clip.Range != fragment)
+            if (file == null || !SaveAction.IsEnabled || !await CanEncodeAsync() || SelectedFile != source || _clip.Range != fragment)
             {
                 return;
             }
@@ -652,6 +717,13 @@ namespace ClipChopper.WinUIApp
                 trimmed = true;
                 if (share)
                 {
+                    // A re-check can finish while FFmpeg writes the trim.
+                    if (!(await _encoders.Current).Contains(profile.Encoder))
+                    {
+                        await ShowEncoderErrorAsync(profile.Encoder, trimmed: true);
+                        return;
+                    }
+
                     SaveButtonText.Text = "Encoding...";
                     await ShareEncoder.EncodeAsync(
                         source.FullName,
@@ -842,7 +914,7 @@ namespace ClipChopper.WinUIApp
         {
             if (_advancedSaveWindow == null)
             {
-                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, EditorDefaults.FileTypes, AudioTracks, _settingsFile);
+                _advancedSaveWindow = new AdvancedSaveWindow(_saveSettings, EditorDefaults.FileTypes, AudioTracks, _settingsFile, _encoders);
                 _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
             }
 

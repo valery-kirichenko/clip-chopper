@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
@@ -72,6 +73,31 @@ namespace ClipChopper.WinUIApp
                 settings.Video = video;
                 settings.HasUnsavedVideo = !file.TrySaveVideo(video);
                 ShowProfile(settings);
+            }
+        }
+
+        internal async void ShowEncoders(EncoderCheck encoders)
+        {
+            RecheckEncoders.Click += async (_, _) =>
+            {
+                encoders.Refresh();
+                await ShowResultsAsync();
+            };
+            await ShowResultsAsync();
+
+            async Task ShowResultsAsync()
+            {
+                RecheckEncoders.IsEnabled = false;
+                EncoderStatus.Text = "Checking encoders…";
+                var available = await encoders.Current;
+                var missing = VideoSettings.Encoders.Except(available).Select(EncoderLabel);
+                EncoderStatus.Text = available.Count switch
+                {
+                    0 => "No encoders available",
+                    var count when count == VideoSettings.Encoders.Count => "All encoders available",
+                    _ => "Unavailable: " + string.Join(", ", missing),
+                };
+                RecheckEncoders.IsEnabled = true;
             }
         }
 

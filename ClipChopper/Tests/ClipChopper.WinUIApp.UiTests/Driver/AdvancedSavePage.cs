@@ -111,6 +111,19 @@ public sealed class AdvancedSavePage
 
     public string VideoOptions => VideoControl("VideoOptions").Name;
 
+    public string WaitForEncoderCheck()
+    {
+        Retry.WhileFalse(
+            () => VideoControl("RecheckEncoders").IsEnabled,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        return VideoControl("EncoderStatus").Name;
+    }
+
+    public void RecheckEncoders() => VideoControl("RecheckEncoders").Patterns.Invoke.Pattern.Invoke();
+
     private AutomationElement VideoControl(string automationId)
     {
         return Window.FindFirstDescendant(factory => factory.ByAutomationId(automationId))

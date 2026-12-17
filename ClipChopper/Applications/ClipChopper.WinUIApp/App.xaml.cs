@@ -97,7 +97,7 @@ namespace ClipChopper.WinUIApp
             }
 
             GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
-            var window = new MainWindow(_launchOptions, settingsFile, settings);
+            var window = new MainWindow(_launchOptions, settingsFile, settings, folder);
             var setup = m_window;
             Show(window);
             setup?.Close();
