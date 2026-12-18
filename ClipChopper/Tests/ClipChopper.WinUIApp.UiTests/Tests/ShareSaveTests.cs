@@ -183,7 +183,7 @@ public sealed class ShareSaveTests
         {
             ArgumentList = { "-v", "error", "-i", clip.ClipPath, "-map", "0:a", "-map", "0:v", "-c", "copy", reordered },
         };
-        var result = MediaTool.Run(command, "stream remux");
+        var result = MediaTool.Run(command, "stream remux", UiTiming.Timeout);
         Assert.True(result.ExitCode == 0, result.Error);
         File.Move(reordered, clip.ClipPath, overwrite: true);
         File.WriteAllText(settings.FilePath, """

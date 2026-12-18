@@ -7,14 +7,9 @@ internal sealed record MediaToolResult(int ExitCode, string Output, string Error
 
 internal static class MediaTool
 {
-    internal static MediaToolResult Run(ProcessStartInfo start, string operation)
+    public static MediaToolResult Run(ProcessStartInfo start, string operation, TimeSpan timeout)
     {
         using var process = new Process { StartInfo = start };
-        return Run(process, operation, UiTiming.Timeout);
-    }
-
-    internal static MediaToolResult Run(Process process, string operation, TimeSpan timeout)
-    {
         process.StartInfo.UseShellExecute = false;
         process.StartInfo.CreateNoWindow = true;
         process.StartInfo.RedirectStandardOutput = true;

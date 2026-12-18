@@ -28,7 +28,7 @@ From the repository root, run the following command.
 dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~SaveIntegrationTests"
 ```
 
-The routine tests use software encoders for real exports. In UI test mode the editor reports only CPU encoders when FFmpeg is present.
+The routine tests use software encoders for real exports. In UI test mode the editor checks only CPU encoders with FFmpeg.
 The regular editor still checks the available encoders in the background. Test discovery never starts an encoder.
 
 ## Run the NVIDIA tests

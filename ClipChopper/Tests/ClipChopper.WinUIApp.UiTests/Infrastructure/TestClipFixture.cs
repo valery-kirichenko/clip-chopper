@@ -163,7 +163,7 @@ public sealed class TestClipFixture : IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
-        var result = MediaTool.Run(startInfo, "libx264 test clip");
+        var result = MediaTool.Run(startInfo, "libx264 test clip", UiTiming.Timeout);
         if (result.ExitCode != 0 || !File.Exists(path))
         {
             throw new InvalidOperationException($"FFmpeg could not make the test clip (exit code {result.ExitCode}): {result.Error}");

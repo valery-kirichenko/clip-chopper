@@ -26,20 +26,36 @@ public sealed class TestBoundaryAttribute : BeforeAfterTestAttribute
 
 internal static class RunSafety
 {
-    internal const string JobName = @"Local\ClipChopper.UiTests";
-    private static readonly Lazy<RunGuard> Guard = new(Start);
-    private static KillOnCloseJob? _hostJob;
     private static readonly string Log = Path.Combine(TestPaths.ArtifactsDir, $"processes-{Environment.ProcessId}.log");
+    private static readonly KillOnCloseJob HostJob;
+    private static readonly EventCursor SystemLog;
+    private static readonly EventCursor ApplicationLog;
+    private static readonly RunGuard Guard = new();
 
-    internal static string? Test { get; set; }
-
-    internal static void ThrowIfStopped() => Guard.Value.Check();
-
-    internal static void Stop(string reason) => Guard.Value.Stop(reason);
-
-    internal static void FinishTest()
+    static RunSafety()
     {
-        if (_hostJob?.ActiveProcesses > 1)
+        using var host = Process.GetCurrentProcess();
+        // Keep the handle open across all tests and fixture teardown.
+        HostJob = KillOnCloseJob.AssignHost(host);
+        SystemLog = new EventCursor("System", host.StartTime);
+        ApplicationLog = new EventCursor("Application", host.StartTime);
+    }
+
+    public static string? Test { get; set; }
+
+    public static void ThrowIfStopped()
+    {
+        Guard.Check();
+        SystemLog.Check(Guard);
+        ApplicationLog.Check(Guard);
+        Guard.Check();
+    }
+
+    public static void Stop(string reason) => Guard.Stop(reason);
+
+    public static void FinishTest()
+    {
+        if (!HostJob.WaitForChildren(UiTiming.Timeout, UiTiming.PollInterval))
         {
             Stop($"A child of test host {Environment.ProcessId} is still running after {Test}.");
         }
@@ -47,10 +63,10 @@ internal static class RunSafety
         ThrowIfStopped();
     }
 
-    internal static Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save) =>
-        Guard.Value.WaitForSaveAsync(save, UiTiming.Timeout);
+    public static Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save) =>
+        Guard.WaitForSaveAsync(save, UiTiming.Timeout);
 
-    internal static async Task<IReadOnlySet<string>> WaitForEncodersAsync(EncoderCheck check)
+    public static async Task<IReadOnlySet<string>> WaitForEncodersAsync(EncoderCheck check)
     {
         var available = await check.Current;
         if (check.Failure is { } failure)
@@ -61,7 +77,7 @@ internal static class RunSafety
         return available;
     }
 
-    internal static void Record(string message)
+    public static void Record(string message)
     {
         try
         {
@@ -73,24 +89,13 @@ internal static class RunSafety
             Trace.WriteLine(error);
         }
     }
-
-    private static RunGuard Start()
-    {
-        using var host = Process.GetCurrentProcess();
-        // Keep this handle open for the life of the host, including fixture teardown.
-        _hostJob = KillOnCloseJob.Assign(host, JobName);
-
-        var system = new EventCursor("System", host.StartTime);
-        var application = new EventCursor("Application", host.StartTime);
-        return new RunGuard(() => system.ReadFailure() ?? application.ReadFailure());
-    }
 }
 
 internal sealed class EventCursor(string log, DateTime start)
 {
     private long? _last;
 
-    internal string? ReadFailure()
+    public void Check(RunGuard guard)
     {
         // A filtered query scans the entire log on every launch. Stop at the previous head instead.
         using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName) { ReverseDirection = true }) { BatchSize = 1 };
@@ -101,7 +106,7 @@ internal sealed class EventCursor(string log, DateTime start)
             using var entry = reader.ReadEvent();
             if (entry == null || entry.RecordId == previous)
             {
-                return null;
+                return;
             }
             if (first)
             {
@@ -110,31 +115,31 @@ internal sealed class EventCursor(string log, DateTime start)
             }
             if (entry.TimeCreated < start)
             {
-                return null;
+                return;
             }
 
             var image = entry.Id == 1002 ? entry.Properties.FirstOrDefault()?.Value as string : null;
-            if (IsFailure(entry.ProviderName, entry.Id, entry.Level, image))
-            {
-                return $"{log} record {entry.RecordId}: {entry.ProviderName} {entry.Id} at {entry.TimeCreated:O}.";
-            }
+            guard.Observe(entry.ProviderName, entry.Id, entry.Level, image, entry.RecordId);
         }
-    }
-
-    internal static bool IsFailure(string? provider, int id, byte? level, string? image)
-    {
-        return (provider == "nvlddmkm" && level is 1 or 2)
-            || (provider == "Application Hang" && id == 1002 && string.Equals(image, "explorer.exe", StringComparison.OrdinalIgnoreCase));
     }
 }
 
-internal sealed class RunGuard(Func<string?> readFailure)
+internal sealed class RunGuard
 {
     private string? _failure;
 
-    internal void Stop(string reason) => _failure ??= reason;
+    public void Observe(string? provider, int id, byte? level, string? image, long? recordId)
+    {
+        if (provider == "nvlddmkm" && level is 1 or 2 ||
+            provider == "Application Hang" && id == 1002 && string.Equals(image, "explorer.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            Stop($"{provider} {id} (record {recordId}).");
+        }
+    }
 
-    internal async Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save, TimeSpan timeout)
+    public void Stop(string reason) => _failure ??= reason;
+
+    public async Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save, TimeSpan timeout)
     {
         try
         {
@@ -147,9 +152,8 @@ internal sealed class RunGuard(Func<string?> readFailure)
         }
     }
 
-    internal void Check()
+    public void Check()
     {
-        _failure ??= readFailure();
         if (_failure != null)
         {
             throw new InvalidOperationException($"Test run stopped. {_failure}");

@@ -15,7 +15,11 @@ internal sealed class KillOnCloseJob : IDisposable
         _handle = handle;
     }
 
-    public static KillOnCloseJob Assign(Process process, string? name = null)
+    public static KillOnCloseJob AssignHost(Process host) => Assign(host, @"Local\ClipChopper.UiTests");
+
+    public static KillOnCloseJob Assign(Process editor) => Assign(editor, null);
+
+    private static KillOnCloseJob Assign(Process process, string? name)
     {
         var handle = PInvoke.CreateJobObject(null, name);
         var error = Marshal.GetLastPInvokeError();
@@ -53,7 +57,26 @@ internal sealed class KillOnCloseJob : IDisposable
         }
     }
 
-    public bool WaitForExit(Process editor, TimeSpan timeout, TimeSpan pollInterval)
+    public bool WaitForChildren(TimeSpan timeout, TimeSpan pollInterval)
+    {
+        // The test host itself stays in the job between tests.
+        return WaitForCount(1, timeout, pollInterval);
+    }
+
+    public void WaitForShutdown(Process editor, TimeSpan timeout, TimeSpan pollInterval)
+    {
+        if (WaitForExit(editor, timeout, pollInterval))
+        {
+            return;
+        }
+
+        Terminate();
+        throw new TimeoutException(WaitForExit(editor, timeout, pollInterval)
+            ? "The editor or a child process needed a forced stop."
+            : "The editor job is still active after a forced stop.");
+    }
+
+    private bool WaitForExit(Process editor, TimeSpan timeout, TimeSpan pollInterval)
     {
         var timer = Stopwatch.StartNew();
         if (!editor.WaitForExit(timeout))
@@ -61,8 +84,13 @@ internal sealed class KillOnCloseJob : IDisposable
             return false;
         }
 
-        // A child can outlive the editor.
-        while (ActiveProcesses != 0)
+        return WaitForCount(0, timeout - timer.Elapsed, pollInterval);
+    }
+
+    private bool WaitForCount(uint maximum, TimeSpan timeout, TimeSpan pollInterval)
+    {
+        var timer = Stopwatch.StartNew();
+        while (ActiveProcesses > maximum)
         {
             if (timer.Elapsed >= timeout)
             {
@@ -73,18 +101,20 @@ internal sealed class KillOnCloseJob : IDisposable
         return true;
     }
 
-    public void Terminate()
+    private void Terminate()
     {
+        // Process.Kill cannot reach surviving children after the editor exits. Keep the handle to check the job again.
         if (!PInvoke.TerminateJobObject(_handle, 1))
         {
             throw Win32Errors.CreateFromLastCall(nameof(PInvoke.TerminateJobObject));
         }
     }
 
-    public uint ActiveProcesses
+    private uint ActiveProcesses
     {
         get
         {
+            // Process.WaitForExit only covers the parent. The job still tracks its descendants.
             var info = new JOBOBJECT_BASIC_ACCOUNTING_INFORMATION();
             var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref info, 1));
             if (!PInvoke.QueryInformationJobObject(_handle, JOBOBJECTINFOCLASS.JobObjectBasicAccountingInformation, bytes, out _))

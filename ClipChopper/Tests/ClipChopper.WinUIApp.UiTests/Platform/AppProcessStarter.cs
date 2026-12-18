@@ -26,9 +26,10 @@ internal static class AppProcessStarter
         }
         catch
         {
-            if (!PInvoke.TerminateProcess(info.hProcess, 1) || PInvoke.WaitForSingleObject(info.hProcess, (uint) cleanupTimeout.TotalMilliseconds) != 0)
+            // The raw handle also covers a failure in GetProcessById.
+            if (!PInvoke.TerminateProcess(info.hProcess, 1) || process == null || !process.WaitForExit(cleanupTimeout))
             {
-                RunSafety.Stop($"The suspended editor (PID {info.dwProcessId}) did not exit after startup failed.");
+                RunSafety.Stop($"Cannot confirm exit of the suspended editor (PID {info.dwProcessId}) after startup failed.");
             }
 
             job?.Dispose();

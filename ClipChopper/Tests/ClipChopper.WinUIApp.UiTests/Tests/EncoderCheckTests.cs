@@ -17,7 +17,7 @@ public sealed class EncoderCheckTests
     public async Task StartupReportsOnlyOfferedEncodersThatCanEncodeAFrame()
     {
         RunSafety.ThrowIfStopped();
-        using var check = new EncoderCheck(TestPaths.FFmpegDirectory);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, VideoSettings.Encoders);
         var available = await RunSafety.WaitForEncodersAsync(check);
 
         var working = VideoSettings.Encoders.Where(encoder => ClipProbe.TryEncodeFrame(encoder, out _)).ToArray();
@@ -25,15 +25,16 @@ public sealed class EncoderCheckTests
     }
 
     [Fact]
-    public async Task RefreshFindsEncodersAfterFFmpegInstallation()
+    public async Task RefreshFindsOnlyTheRequestedEncoderAfterInstallation()
     {
         using var folder = new FFmpegTestFolder();
-        using var check = EncoderCheck.ForSoftwareTests(folder.Bin);
+        const string encoder = "libx264";
+        using var check = new EncoderCheck(folder.Bin, [encoder]);
         Assert.Empty(await check.Current);
 
         folder.Install();
         check.Refresh();
 
-        Assert.Contains("libx264", await check.Current);
+        Assert.Equal(encoder, Assert.Single(await check.Current));
     }
 }

@@ -3,32 +3,23 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
 
 namespace ClipChopper.Editing;
 
 public sealed class EncoderCheck : IDisposable
 {
-    private readonly CancellationTokenSource _stop = new();
     private readonly string _executable;
-    private readonly Func<string, string, CancellationToken, Task<string?>>? _probe;
-    private bool _disposed;
+    private readonly IReadOnlyList<string> _candidates;
+    private volatile bool _disposed;
 
-    public EncoderCheck(string folder) : this(folder, RunAsync)
-    {
-    }
-
-    internal EncoderCheck(string folder, Func<string, string, CancellationToken, Task<string?>>? probe)
+    public EncoderCheck(string folder, IReadOnlyList<string> candidates)
     {
         _executable = Path.Combine(folder, AppConstants.FFmpegExecutable);
-        _probe = probe;
+        _candidates = [.. candidates];
         Current = Start();
     }
-
-    public static EncoderCheck ForSoftwareTests(string folder) => new(folder, probe: null);
 
     public Task<IReadOnlySet<string>> Current { get; private set; }
 
@@ -50,52 +41,40 @@ public sealed class EncoderCheck : IDisposable
         }
 
         _disposed = true;
-        _stop.Cancel();
         // Allow one active probe to drain, then allow its bounded exit wait.
         if (!Current.Wait(AppConstants.EncoderCheckTimeout + AppConstants.EncoderCheckTimeout))
         {
             Failure = "The encoder check did not stop in time.";
         }
-        _stop.Dispose();
     }
 
     private Task<IReadOnlySet<string>> Start()
     {
-        if (_probe == null)
+        if (_candidates.Count == 0)
         {
-            HashSet<string> software = File.Exists(_executable) ? ["libx264", "libx265"] : [];
-            return Task.FromResult<IReadOnlySet<string>>(software);
+            return Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
         }
 
-        var token = _stop.Token;
-        return Task.Run(async () =>
-        {
-            try
-            {
-                return await CheckAsync(ProbeAsync);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return new HashSet<string>();
-            }
-            catch (TimeoutException error)
-            {
-                Failure = error.Message;
-                return new HashSet<string>();
-            }
-        });
+        return Task.Run(CheckAsync);
+    }
 
-        Task<string?> ProbeAsync(string arguments)
+    private async Task<IReadOnlySet<string>> CheckAsync()
+    {
+        try
         {
-            token.ThrowIfCancellationRequested();
-            return _probe(_executable, arguments, token);
+            return await FindAvailableEncodersAsync();
+        }
+        catch (TimeoutException error)
+        {
+            Failure = error.Message;
+            return new HashSet<string>();
         }
     }
 
-    private static async Task<IReadOnlySet<string>> CheckAsync(Func<string, Task<string?>> probe)
+    private async Task<IReadOnlySet<string>> FindAvailableEncodersAsync()
     {
         var available = new HashSet<string>();
-        var listing = await probe("-encoders");
+        var listing = await RunAsync("-encoders");
         if (listing == null)
         {
             return available;
@@ -111,9 +90,9 @@ public sealed class EncoderCheck : IDisposable
         }
 
         // A build can list NVENC even on a PC without a compatible GPU.
-        foreach (var encoder in VideoSettings.Encoders)
+        foreach (var encoder in _candidates)
         {
-            if (listed.Contains(encoder) && await probe($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -") != null)
+            if (listed.Contains(encoder) && await RunAsync($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -") != null)
             {
                 available.Add(encoder);
             }
@@ -122,11 +101,15 @@ public sealed class EncoderCheck : IDisposable
         return available;
     }
 
-    private static async Task<string?> RunAsync(string executable, string arguments, CancellationToken token)
+    private async Task<string?> RunAsync(string arguments)
     {
-        token.ThrowIfCancellationRequested();
+        if (_disposed)
+        {
+            return null;
+        }
+
         using var process = new Process();
-        process.StartInfo = new ProcessStartInfo(executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
+        process.StartInfo = new ProcessStartInfo(_executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
         {
             CreateNoWindow = true,
             UseShellExecute = false,

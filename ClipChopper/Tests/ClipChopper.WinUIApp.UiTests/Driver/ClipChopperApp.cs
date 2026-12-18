@@ -303,15 +303,11 @@ public sealed class ClipChopperApp : IDisposable
             {
                 try
                 {
-                    EditorShutdown.Close(
-                        process.HasExited ? null : () => RequestClose(process.Id, desktop),
-                        timeout => job.WaitForExit(process, timeout, UiTiming.PollInterval),
-                        () =>
-                        {
-                            RunSafety.Record($"Timeout. Stopping the job for editor PID {process.Id}.");
-                            job.Terminate();
-                        }
-                    );
+                    if (!process.HasExited)
+                    {
+                        RequestClose(process.Id, desktop);
+                    }
+                    job.WaitForShutdown(process, UiTiming.Timeout, UiTiming.PollInterval);
                     RunSafety.Record($"Editor PID {process.Id} exited with code {process.ExitCode}. Its job is empty.");
                 }
                 catch (Exception error)

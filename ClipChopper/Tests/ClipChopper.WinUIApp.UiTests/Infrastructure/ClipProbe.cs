@@ -20,7 +20,7 @@ internal static class ClipProbe
                 "-frames:v", "1", "-c:v", encoder, "-f", "null", "-",
             },
         };
-        var result = MediaTool.Run(startInfo, $"{encoder} probe");
+        var result = MediaTool.Run(startInfo, $"{encoder} probe", UiTiming.Timeout);
         log = result.Error;
         return result.ExitCode == 0;
     }
@@ -43,7 +43,7 @@ internal static class ClipProbe
                 "-ar", rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", raw,
             },
         };
-        var result = MediaTool.Run(decoder, "audio decode");
+        var result = MediaTool.Run(decoder, "audio decode", UiTiming.Timeout);
         Assert.True(result.ExitCode == 0, result.Error);
         var samples = File.ReadAllBytes(raw);
         // Audio timestamps can shift by a few samples. Analyze the first full second.
@@ -108,7 +108,7 @@ internal static class ClipProbe
         }
 
         startInfo.ArgumentList.Add(path);
-        var result = MediaTool.Run(startInfo, "ffprobe");
+        var result = MediaTool.Run(startInfo, "ffprobe", UiTiming.Timeout);
         Assert.True(result.ExitCode == 0, result.Error);
         return JsonDocument.Parse(result.Output);
     }

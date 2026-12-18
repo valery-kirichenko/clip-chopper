@@ -38,7 +38,6 @@ SetInformationJobObject
 SetProcessDpiAwarenessContext
 TerminateJobObject
 TerminateProcess
-WaitForSingleObject
 TOKEN_ELEVATION
 JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
 JOBOBJECT_EXTENDED_LIMIT_INFORMATION

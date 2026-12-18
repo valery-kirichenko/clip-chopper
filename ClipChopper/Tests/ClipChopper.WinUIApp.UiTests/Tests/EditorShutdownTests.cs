@@ -11,10 +11,15 @@ public sealed class EditorShutdownTests
     {
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TheJobStaysActiveUntilTheChildAlsoExits(bool forceStop)
+    [Fact]
+    public void ASecondHostCannotJoinAnActiveRun()
+    {
+        using var host = Process.GetCurrentProcess();
+        Assert.Throws<InvalidOperationException>(() => KillOnCloseJob.AssignHost(host));
+    }
+
+    [Fact]
+    public void ShutdownReportsAndStopsAChildThatOutlivesItsParent()
     {
         // The parent waits for job assignment. Its child inherits the input pipe.
         var shell = Path.Combine(Environment.SystemDirectory, "cmd.exe");
@@ -33,56 +38,8 @@ public sealed class EditorShutdownTests
         parent.StandardInput.WriteLine("start");
         Assert.True(parent.WaitForExit(UiTiming.Timeout));
         Assert.Equal(0, parent.ExitCode);
-        Assert.False(job.WaitForExit(parent, TimeSpan.Zero, UiTiming.PollInterval));
 
-        if (forceStop)
-        {
-            job.Terminate();
-        }
-        else
-        {
-            parent.StandardInput.Close();
-        }
-        Assert.True(job.WaitForExit(parent, UiTiming.Timeout, UiTiming.PollInterval));
-    }
-
-    [Fact]
-    public void RequestsCloseBeforeWaitingForTheWholeJob()
-    {
-        var closed = false;
-        var waited = false;
-        EditorShutdown.Close(
-            () => closed = true,
-            timeout =>
-            {
-                Assert.True(closed);
-                Assert.Equal(UiTiming.Timeout, timeout);
-                waited = true;
-                return true;
-            },
-            () => Assert.Fail("The app closed normally.")
-        );
-        Assert.True(waited);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ReportsATimeoutEvenIfTheChildExitsAfterTheForcedStop(bool childExits)
-    {
-        var steps = new List<string>();
-        var error = Assert.Throws<TimeoutException>(() => EditorShutdown.Close(
-            requestClose: null,
-            timeout =>
-            {
-                Assert.Equal(UiTiming.Timeout, timeout);
-                steps.Add("wait");
-                return steps.Count > 1 && childExits;
-            },
-            () => steps.Add("terminate")
-        ));
-
-        Assert.Equal(["wait", "terminate", "wait"], steps);
-        Assert.Contains(childExits ? "forced stop" : "still active", error.Message);
+        Assert.Throws<TimeoutException>(() => job.WaitForShutdown(parent, TimeSpan.FromMilliseconds(300), UiTiming.PollInterval));
+        job.WaitForShutdown(parent, TimeSpan.Zero, UiTiming.PollInterval);
     }
 }
