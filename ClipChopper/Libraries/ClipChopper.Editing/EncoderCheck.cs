@@ -170,9 +170,13 @@ public sealed class EncoderCheck : IDisposable
         {
             await complete.WaitAsync(AppConstants.EncoderCheckTimeout);
         }
+        catch (IOException) when (process.HasExited)
+        {
+            // A failed pipe read does not leave a running process.
+        }
         catch (Exception error) when (error is TimeoutException or IOException or Win32Exception)
         {
-            throw new TimeoutException($"Cannot confirm cleanup of FFmpeg process {process.Id}. Encoder checks stopped.", error);
+            throw new TimeoutException($"Cannot confirm that FFmpeg process {process.Id} exited. Restart Clip Chopper before checking encoders again.", error);
         }
     }
 }

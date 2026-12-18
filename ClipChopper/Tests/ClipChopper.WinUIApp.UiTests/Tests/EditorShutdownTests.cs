@@ -11,8 +11,10 @@ public sealed class EditorShutdownTests
     {
     }
 
-    [Fact]
-    public void TheJobStaysActiveUntilTheChildAlsoExits()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheJobStaysActiveUntilTheChildAlsoExits(bool forceStop)
     {
         // The parent waits for job assignment. Its child inherits the input pipe.
         var shell = Path.Combine(Environment.SystemDirectory, "cmd.exe");
@@ -33,7 +35,14 @@ public sealed class EditorShutdownTests
         Assert.Equal(0, parent.ExitCode);
         Assert.False(job.WaitForExit(parent, TimeSpan.Zero, UiTiming.PollInterval));
 
-        parent.StandardInput.Close();
+        if (forceStop)
+        {
+            job.Terminate();
+        }
+        else
+        {
+            parent.StandardInput.Close();
+        }
         Assert.True(job.WaitForExit(parent, UiTiming.Timeout, UiTiming.PollInterval));
     }
 

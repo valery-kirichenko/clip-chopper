@@ -62,7 +62,7 @@ internal sealed class KillOnCloseJob : IDisposable
         }
 
         // A child can outlive the editor.
-        while (HasActiveProcesses())
+        while (ActiveProcesses != 0)
         {
             if (timer.Elapsed >= timeout)
             {
@@ -81,15 +81,18 @@ internal sealed class KillOnCloseJob : IDisposable
         }
     }
 
-    private bool HasActiveProcesses()
+    public uint ActiveProcesses
     {
-        var info = new JOBOBJECT_BASIC_ACCOUNTING_INFORMATION();
-        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref info, 1));
-        if (!PInvoke.QueryInformationJobObject(_handle, JOBOBJECTINFOCLASS.JobObjectBasicAccountingInformation, bytes, out _))
+        get
         {
-            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.QueryInformationJobObject));
+            var info = new JOBOBJECT_BASIC_ACCOUNTING_INFORMATION();
+            var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref info, 1));
+            if (!PInvoke.QueryInformationJobObject(_handle, JOBOBJECTINFOCLASS.JobObjectBasicAccountingInformation, bytes, out _))
+            {
+                throw Win32Errors.CreateFromLastCall(nameof(PInvoke.QueryInformationJobObject));
+            }
+            return info.ActiveProcesses;
         }
-        return info.ActiveProcesses != 0;
     }
 
     public void Dispose()

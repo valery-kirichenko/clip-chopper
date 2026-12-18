@@ -59,9 +59,14 @@ public sealed class SaveIntegrationTests
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            var result = await export.SaveAsync(
+            var save = export.SaveAsync(
                 new EncodingRange(TimeSpan.FromMilliseconds(StartMs), TimeSpan.FromMilliseconds(EndMs), TimeSpan.FromSeconds(10)),
-                new ClipStreams([0], [1], [], []), crop: null, pickedFile: new PickedFile(trim), progress: (_, _) => { });
+                new ClipStreams([0], [1], [], []),
+                crop: null,
+                pickedFile: new PickedFile(trim),
+                progress: (_, _) => { }
+            );
+            var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Equal(trim, result.TrimPath);
             Assert.Null(result.SharePath);
             Assert.Contains("wmav2", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -128,7 +133,7 @@ public sealed class SaveIntegrationTests
             Assert.Contains("bitrate", unknown.Warning, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(Directory.GetFiles(folder.Path));
 
-            var saved = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, (_, _) => { }));
             Assert.Null(saved.Error);
             Assert.Equal(preview.TrimPath, saved.TrimPath);
             Assert.Equal(preview.SharePath, saved.SharePath);
@@ -165,7 +170,9 @@ public sealed class SaveIntegrationTests
             Video = _settings.VideoSettings with { Reencode = false },
             OutputFolder = folder.Path,
         };
-        using var encoders = EncoderCheck.ForSoftwareTests(TestPaths.FFmpegDirectory);
+        // A stream copy must work even when no encoder is available.
+        using var encoders = EncoderCheck.ForSoftwareTests(folder.Path);
+        Assert.Empty(await encoders.Current);
         var range = new EncodingRange(TimeSpan.FromSeconds(1.25), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1], [], []);
         var previous = GlobalFFOptions.Current;
@@ -173,7 +180,7 @@ public sealed class SaveIntegrationTests
         try
         {
             var export = new ClipExport(source, settings, false, encoders);
-            var first = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+            var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, (_, _) => { }));
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
             var history = SavedOutput.HistoryPath(folder.Path);
@@ -195,7 +202,7 @@ public sealed class SaveIntegrationTests
                 using var fileLock = problem == HistoryProblem.Locked
                     ? File.Open(history, FileMode.Open, FileAccess.Read, FileShare.None)
                     : null;
-                var blocked = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+                var blocked = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, (_, _) => { }));
                 Assert.Null(blocked.Error);
                 Assert.NotNull(blocked.HistoryWarning);
                 Assert.True(File.Exists(blocked.TrimPath));
@@ -215,7 +222,7 @@ public sealed class SaveIntegrationTests
             }
 
             var later = range with { Start = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromSeconds(7.5) };
-            var last = await export.SaveAsync(later, streams, null, null, (_, _) => { });
+            var last = await RunSafety.WaitForSaveAsync(export.SaveAsync(later, streams, null, null, (_, _) => { }));
             Assert.Null(last.Error);
             Assert.Null(last.HistoryWarning);
             Assert.NotEqual(first.TrimPath, last.TrimPath);
@@ -252,9 +259,14 @@ public sealed class SaveIntegrationTests
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            var result = await export.SaveAsync(
-                new EncodingRange(start, stop, TimeSpan.FromSeconds(10)), new ClipStreams([0], [1, 2], [], []),
-                crop: null, pickedFile: new PickedFile(trim), progress: (_, _) => { });
+            var save = export.SaveAsync(
+                new EncodingRange(start, stop, TimeSpan.FromSeconds(10)),
+                new ClipStreams([0], [1, 2], [], []),
+                crop: null,
+                pickedFile: new PickedFile(trim),
+                progress: (_, _) => { }
+            );
+            var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Null(result.UnavailableEncoder);
             Assert.Null(result.Error);
             Assert.Equal(trim, result.TrimPath);

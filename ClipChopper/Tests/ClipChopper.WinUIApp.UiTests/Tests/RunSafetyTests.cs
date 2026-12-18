@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ClipChopper.Editing;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using Xunit;
@@ -36,6 +37,15 @@ public sealed class RunSafetyTests
         Assert.Throws<InvalidOperationException>(guard.Check);
         failure = null;
         Assert.Contains("NVIDIA error", Assert.Throws<InvalidOperationException>(guard.Check).Message);
+    }
+
+    [Fact]
+    public async Task AStalledExportBlocksLaterLaunches()
+    {
+        var guard = new RunGuard(() => null);
+        var save = new TaskCompletionSource<ExportResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Assert.ThrowsAsync<TimeoutException>(() => guard.WaitForSaveAsync(save.Task, TimeSpan.Zero));
+        Assert.Contains("export", Assert.Throws<InvalidOperationException>(guard.Check).Message);
     }
 
     [Fact]

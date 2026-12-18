@@ -316,12 +316,13 @@ public sealed class ClipChopperApp : IDisposable
                 }
                 catch (Exception error)
                 {
-                    RunSafety.Stop($"Cleanup failed for editor PID {process.Id}. {error.Message}");
-                    throw;
+                    // Report through the xUnit after-hook so cleanup cannot hide a launch or assertion failure.
+                    var reason = $"Cleanup failed for editor PID {process.Id}. {error.Message}";
+                    RunSafety.Record(reason);
+                    RunSafety.Stop(reason);
                 }
             }
         }
-        RunSafety.ThrowIfStopped();
     }
 
     private static void RequestClose(int processId, HiddenDesktop? desktop)

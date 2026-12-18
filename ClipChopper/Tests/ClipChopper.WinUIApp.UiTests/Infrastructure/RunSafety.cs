@@ -20,8 +20,7 @@ public sealed class TestBoundaryAttribute : BeforeAfterTestAttribute
 
     public override void After(MethodInfo methodUnderTest)
     {
-        RunSafety.Test = null;
-        RunSafety.ThrowIfStopped();
+        RunSafety.FinishTest();
     }
 }
 
@@ -37,6 +36,19 @@ internal static class RunSafety
     internal static void ThrowIfStopped() => Guard.Value.Check();
 
     internal static void Stop(string reason) => Guard.Value.Stop(reason);
+
+    internal static void FinishTest()
+    {
+        if (_hostJob?.ActiveProcesses > 1)
+        {
+            Stop($"A child of test host {Environment.ProcessId} is still running after {Test}.");
+        }
+        Test = null;
+        ThrowIfStopped();
+    }
+
+    internal static Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save) =>
+        Guard.Value.WaitForSaveAsync(save, UiTiming.Timeout);
 
     internal static async Task<IReadOnlySet<string>> WaitForEncodersAsync(EncoderCheck check)
     {
@@ -121,6 +133,19 @@ internal sealed class RunGuard(Func<string?> readFailure)
     private string? _failure;
 
     internal void Stop(string reason) => _failure ??= reason;
+
+    internal async Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save, TimeSpan timeout)
+    {
+        try
+        {
+            return await save.WaitAsync(timeout);
+        }
+        catch (TimeoutException)
+        {
+            Stop($"The export did not finish within {timeout}.");
+            throw;
+        }
+    }
 
     internal void Check()
     {

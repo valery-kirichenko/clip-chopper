@@ -616,7 +616,7 @@ public sealed partial class MainWindow : Window
     {
         var message = new TextBlock
         {
-            Text = $"The encoder {encoder} is unavailable. " + (!trimmed && CropButton.IsChecked == true
+            Text = _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (!trimmed && CropButton.IsChecked == true
                 ? "Turn off Crop or re-check encoders in Advanced Save."
                 : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders."),
             TextWrapping = TextWrapping.Wrap,
