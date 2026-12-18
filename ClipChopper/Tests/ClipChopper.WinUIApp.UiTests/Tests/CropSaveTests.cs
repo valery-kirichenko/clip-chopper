@@ -35,6 +35,7 @@ public sealed class CropSaveTests
         Assert.NotNull(source);
         using var folder = new TestSettingsFolder();
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        await RunSafety.WaitForEncodersAsync(encoders);
         var settings = _settings with { OutputFolder = folder.Path };
         var export = new ClipExport(source, settings, true, encoders);
         var previous = GlobalFFOptions.Current;
@@ -44,9 +45,12 @@ public sealed class CropSaveTests
             var preview = await export.PreviewAsync(_range, _streams, _area);
             Assert.Null(preview.TrimPath);
             Assert.DoesNotContain("opencl", preview.Commands);
+            Assert.DoesNotContain("-hwaccel", preview.Commands);
+            Assert.DoesNotContain("nvenc", preview.Commands);
             Assert.Contains("crop=320:240:16:24,scale=-2:360", preview.Commands);
             Assert.Empty(Directory.GetFiles(folder.Path));
 
+            RunSafety.ThrowIfStopped();
             var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null));
             Assert.Null(saved.Error);
             Assert.Null(saved.TrimPath);
@@ -72,6 +76,7 @@ public sealed class CropSaveTests
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        await RunSafety.WaitForEncodersAsync(encoders);
         var export = new ClipExport(source, _settings, true, encoders);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
@@ -88,6 +93,63 @@ public sealed class CropSaveTests
         }
     }
 
+    // The public preview requires a successful hardware probe for a cropped trim.
+    // Check both commands below that gate so routine runs never need NVENC or OpenCL.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TwoFilePreviewCropsOnlyInputsFromTheRecording(bool fromTrim)
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        using var folder = new TestSettingsFolder();
+        var settings = _settings with
+        {
+            Share = new ShareSettings(true, fromTrim),
+            OutputFolder = folder.Path,
+            Video = _settings.Video with { FrameRate = 24 },
+        };
+        var plan = OutputPlan.Create(source, settings, settings.Mode, null, "trim", "copy");
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            var details = await ExportDetails.DescribeAsync(
+                source,
+                settings,
+                settings.Mode,
+                _range,
+                _streams,
+                _area with { IsBt2020 = true },
+                plan
+            );
+            var commands = details.Commands.Split(Environment.NewLine);
+            Assert.Equal(2, commands.Length);
+            Assert.Contains("-c:v h264_nvenc -preset p7 -b:v 20000k", commands[0]);
+            Assert.Contains("crop=320:240:16:24, format=p010, hwupload, tonemap_opencl=", commands[0]);
+            Assert.Contains("hwdownload, format=nv12", commands[0]);
+            Assert.Contains("fps=24,scale=-2:360", commands[1]);
+            if (fromTrim)
+            {
+                Assert.Contains(plan.First.FullPath, commands[1]);
+                Assert.DoesNotContain("crop=", commands[1]);
+                Assert.DoesNotContain("opencl", commands[1]);
+            }
+            else
+            {
+                Assert.Contains(clip.ClipPath, commands[1]);
+                Assert.Contains("crop=320:240:16:24,format=p010,hwupload,tonemap_opencl=", commands[1]);
+                Assert.Contains("hwdownload,format=nv12,fps=24,scale=-2:360", commands[1]);
+            }
+            Assert.Empty(Directory.GetFiles(folder.Path));
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
     [HardwareFact]
     [Trait("Hardware", "NVENC")]
     public async Task BothSourcesProduceTheSameCropWithoutCroppingTheTrimAgain()
@@ -97,6 +159,9 @@ public sealed class CropSaveTests
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [EditorDefaults.CropEncoder, _settings.Video.Encoder]);
+        var available = await RunSafety.WaitForEncodersAsync(encoders);
+        Assert.Contains(EditorDefaults.CropEncoder, available);
+        Assert.Contains(_settings.Video.Encoder, available);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
@@ -110,7 +175,15 @@ public sealed class CropSaveTests
                 var commands = preview.Commands.Split(Environment.NewLine);
                 Assert.Equal(2, commands.Length);
                 Assert.Contains("crop=320:240:16:24", commands[0]);
-                Assert.Equal(!fromTrim, commands[1].Contains("crop=", StringComparison.Ordinal));
+                if (fromTrim)
+                {
+                    Assert.DoesNotContain("crop=", commands[1]);
+                }
+                else
+                {
+                    Assert.Contains("crop=320:240:16:24", commands[1]);
+                }
+                RunSafety.ThrowIfStopped();
                 var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null));
                 Assert.Null(saved.Error);
                 Assert.NotNull(saved.TrimPath);

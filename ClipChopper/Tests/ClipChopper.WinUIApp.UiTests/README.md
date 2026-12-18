@@ -33,8 +33,9 @@ The regular editor still checks the available encoders in the background. Test d
 
 ## Run the NVIDIA tests
 
-Use an isolated Windows machine with a working NVIDIA encoder. The hardware tests check the default share profile and the encoder list.
-Without the opt-in below, both tests skip. If you request them, a missing HEVC encoder or a timeout fails the run.
+Use an isolated Windows machine with H.264 and HEVC NVENC support and OpenCL for the cropped trim.
+The hardware tests cover the default share profile, the encoder list and both sources for a cropped MP4.
+Without the opt-in below, all three tests skip. If you request them, a missing required encoder or a timeout fails the run.
 
 ```powershell
 $previous = $env:CLIPCHOPPER_TEST_NVENC
@@ -48,7 +49,7 @@ try {
 
 If Windows logs a new NVIDIA driver error or Explorer hang, the test host blocks further launches.
 It also stops after a failed editor shutdown. Check the Windows logs and `ClipChopper/artifacts/ui-tests/processes-*.log` before another run.
-The process log covers editor launches and tools that the test harness starts directly.
+The process log covers editor launches and tools that the test host starts directly.
 
 ## Skips and debugging
 

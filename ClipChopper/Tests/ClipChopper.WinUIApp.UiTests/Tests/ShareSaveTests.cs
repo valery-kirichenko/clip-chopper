@@ -252,7 +252,7 @@ public sealed class ShareSaveTests
         Assert.True(advanced.HasControl("FileTypes"));
         Assert.Contains("same crop", advanced.ShareHint);
         advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
-        Assert.Contains("cropped trim", advanced.ShareHint);
+        Assert.Contains("from that trim", advanced.ShareHint);
         advanced.ToggleSeparateFile();
 
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
