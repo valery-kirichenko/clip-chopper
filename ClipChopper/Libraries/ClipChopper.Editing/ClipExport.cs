@@ -11,6 +11,8 @@ namespace ClipChopper.Editing;
 
 public enum ExportStage { Trimming, Encoding }
 
+public readonly record struct ExportProgress(ExportStage Stage, double? Percent);
+
 public sealed record ExportResult(
     string? TrimPath = null,
     string? SharePath = null,
@@ -124,7 +126,7 @@ public sealed class ClipExport
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
-        Action<ExportStage, double?>? progress = null)
+        IProgress<ExportProgress>? progress = null)
     {
         string? trim = null;
         string? historyWarning = null;
@@ -152,7 +154,7 @@ public sealed class ClipExport
                 range.Start,
                 range.Stop,
                 streams.ForTrim(plan.First.Extension),
-                value => progress?.Invoke(ExportStage.Trimming, value),
+                progress,
                 crop
             );
             trim = Publish(output, share: false);
@@ -200,13 +202,12 @@ public sealed class ClipExport
 
         Task EncodeAsync(string input, PendingOutput output, AudioSelection audio, EncodingRange? marks)
         {
-            progress?.Invoke(ExportStage.Encoding, null);
             return ShareEncoder.EncodeAsync(
                 input,
                 output.TemporaryPath,
                 _settings.Video,
                 audio,
-                value => progress?.Invoke(ExportStage.Encoding, value),
+                progress,
                 marks,
                 crop
             );

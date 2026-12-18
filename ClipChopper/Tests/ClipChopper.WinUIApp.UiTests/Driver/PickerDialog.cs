@@ -44,24 +44,18 @@ public sealed class PickerDialog
         return result.Result ?? throw new TimeoutException("The picker did not show a file type.", result.LastException);
     }
 
-    public void SaveAs(string path)
-    {
-        AcceptPath(
-            path,
-            () => _window.FindFirstDescendant(factory => factory.ByAutomationId("FileNameControlHost"))
-                ?.FindFirstDescendant(factory => factory.ByControlType(ControlType.Edit))
-        );
-    }
+    public void SaveAs(string path) => AcceptPath(path, "FileNameControlHost");
 
-    public void SelectFolder(string path)
-    {
-        AcceptPath(path, () => _window.FindFirstDescendant(factory => factory.ByAutomationId(FolderNameFieldId)));
-    }
+    public void SelectFolder(string path) => AcceptPath(path, FolderNameFieldId);
 
-    private void AcceptPath(string path, Func<AutomationElement?> findField)
+    private void AcceptPath(string path, string fieldId)
     {
         var field = Retry.WhileNull(
-            findField,
+            () =>
+            {
+                var host = _window.FindFirstDescendant(factory => factory.ByAutomationId(fieldId));
+                return fieldId == FolderNameFieldId ? host : host?.FindFirstDescendant(factory => factory.ByControlType(ControlType.Edit));
+            },
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,

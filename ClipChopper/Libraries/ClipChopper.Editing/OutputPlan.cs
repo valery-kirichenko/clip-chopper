@@ -4,27 +4,40 @@ using ClipChopper.Domain;
 
 namespace ClipChopper.Editing;
 
-internal sealed record PlannedFile(string FullPath, VideoExtension Extension, string TemporaryPath, Func<int, string>? Candidate,
-    PickedFile? Selection = null)
+internal sealed record NumberedName(string Folder, OutputName Name, VideoExtension Extension, DuplicateSuffix Suffix)
 {
+    public string PathAt(int index) => Path.Combine(Folder, Name.FileName(Extension, Suffix, index));
+}
+
+internal sealed record PlannedFile(string FullPath, VideoExtension Extension, string TemporaryPath, PickedFile? Selection = null)
+{
+    private NumberedName? Numbering { get; init; }
+    private int FirstIndex { get; init; }
+
+    public string Candidate(int offset) => Numbering is { } numbering
+        ? numbering.PathAt(FirstIndex + offset)
+        : throw new InvalidOperationException("A picked file has no alternate name.");
+
     public static PlannedFile Picked(PickedFile file, VideoExtension extension, string token) =>
-        new(file.Path, extension, Path.Combine(Path.GetDirectoryName(file.Path)!, token + extension.Suffix), null, file);
+        new(file.Path, extension, Path.Combine(Path.GetDirectoryName(file.Path)!, token + extension.Suffix), file);
 
     public static PlannedFile Automatic(string folder, OutputName name, VideoExtension extension,
         DuplicateSuffix suffix, string token, string? other)
     {
-        string CandidatePath(int number) => Path.Combine(folder, name.FileName(extension, suffix, number));
-        var index = 0;
+        var numbering = new NumberedName(folder, name, extension, suffix);
+        var index = -1;
         string path;
         do
         {
-            path = CandidatePath(index++);
+            path = numbering.PathAt(++index);
         }
         while (File.Exists(path) || Directory.Exists(path) || string.Equals(path, other, StringComparison.OrdinalIgnoreCase));
 
-        var next = index - 1;
-        return new PlannedFile(path, extension, Path.Combine(folder, token + extension.Suffix),
-            offset => CandidatePath(next + offset));
+        return new PlannedFile(path, extension, Path.Combine(folder, token + extension.Suffix))
+        {
+            Numbering = numbering,
+            FirstIndex = index,
+        };
     }
 }
 

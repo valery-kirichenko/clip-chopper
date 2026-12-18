@@ -18,11 +18,18 @@ internal static class ClipTrimmer
         TimeSpan start,
         TimeSpan stop,
         IEnumerable<int> streams,
-        Action<double> progress,
+        IProgress<ExportProgress>? progress,
         CropRegion? crop
     )
     {
-        var arguments = Build(source, destination, start, stop, streams, crop).NotifyOnPercentageProgress(progress, stop - start);
+        var arguments = Build(source, destination, start, stop, streams, crop);
+        if (progress != null)
+        {
+            arguments = arguments.NotifyOnPercentageProgress(
+                value => progress.Report(new ExportProgress(ExportStage.Trimming, value)),
+                stop - start
+            );
+        }
         Debug.WriteLine(arguments.Arguments);
         await arguments.ProcessAsynchronously(throwOnError: true);
     }

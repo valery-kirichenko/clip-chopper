@@ -30,7 +30,7 @@ internal sealed class PendingOutput : IDisposable
 
         for (var index = 0; ; index++)
         {
-            var destination = _file.Candidate!(index);
+            var destination = _file.Candidate(index);
             try
             {
                 File.Move(TemporaryPath, destination);
