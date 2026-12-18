@@ -52,6 +52,8 @@ public sealed partial class MainWindow : Window
     private readonly SettingsFile _settingsFile;
     private AdvancedSaveWindow? _advancedSaveWindow;
     private ClipExport? _previewExport;
+    private bool _closing;
+    private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
     public Player Player { get; set; }
     UISettings settings = new();
@@ -200,6 +202,7 @@ public sealed partial class MainWindow : Window
         _encoders = new EncoderCheck(ffmpegFolder, candidates);
         Closed += (_, _) =>
         {
+            _closing = true;
             _encoders.Dispose();
             _advancedSaveWindow?.Close();
         };
@@ -400,6 +403,7 @@ public sealed partial class MainWindow : Window
         window.Changed += (_, _) => RememberPlacement();
         window.Closing += (_, _) =>
         {
+            _closing = true;
             RememberPlacement();
             _settingsFile.TrySaveWindow(placement);
         };
@@ -599,7 +603,7 @@ public sealed partial class MainWindow : Window
         await _dialogGate.WaitAsync();
         try
         {
-            if (Content.XamlRoot is { } root)
+            if (!_closing && Content.XamlRoot is { } root)
             {
                 dialog.XamlRoot = root;
                 await dialog.ShowAsync();
@@ -665,7 +669,7 @@ public sealed partial class MainWindow : Window
 
     private async Task SaveAsync(bool saveAs)
     {
-        if (!SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
+        if (!CanUpdateSaveControls || !SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
         {
             return;
         }
@@ -686,7 +690,7 @@ public sealed partial class MainWindow : Window
             async Task<bool> CanSaveAsync()
             {
                 var missing = await export.UnavailableEncoderAsync();
-                if (Content.XamlRoot == null || _clip.Source != video || _clip.Range != fragment ||
+                if (!CanUpdateSaveControls || _clip.Source != video || _clip.Range != fragment ||
                     settings != _preferences.Settings || cropping != (CropButton.IsChecked == true) ||
                     range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
                 {
@@ -704,24 +708,28 @@ public sealed partial class MainWindow : Window
             PickedFile? selection = null;
             if (saveAs)
             {
-                if (!await CanSaveAsync())
+                if (!await CanSaveAsync() || !CanUpdateSaveControls)
                 {
                     return;
                 }
 
                 selection = await PickSaveFileAsync(video, export);
-                if (selection == null)
+                if (selection == null || !CanUpdateSaveControls)
                 {
                     return;
                 }
             }
-            if (!await CanSaveAsync())
+            if (!await CanSaveAsync() || !CanUpdateSaveControls)
             {
                 return;
             }
 
             _previewExport = null;
             var result = await export.SaveAsync(range, ReadStreams(), crop, selection, ShowSaveProgress);
+            if (!CanUpdateSaveControls)
+            {
+                return;
+            }
             _advancedSaveWindow?.InvalidatePreview();
             if (result.UnavailableEncoder is { } encoder)
             {
@@ -731,7 +739,7 @@ public sealed partial class MainWindow : Window
             {
                 await ShowSaveErrorAsync(export.Mode, result.TrimPath != null, log);
             }
-            if (result.HistoryWarning is { } warning)
+            if (CanUpdateSaveControls && result.HistoryWarning is { } warning)
             {
                 var message = new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap };
                 AutomationProperties.SetAutomationId(message, "SaveHistoryWarning");
@@ -745,13 +753,20 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            await ShowSaveErrorAsync(export.Mode, false, exception.Message);
+            if (CanUpdateSaveControls)
+            {
+                await ShowSaveErrorAsync(export.Mode, false, exception.Message);
+            }
         }
         finally
         {
-            SaveButtonText.Text = "Save";
-            SaveAction.IsEnabled = true;
-            SaveAsMenuItem.IsEnabled = true;
+            // A cancelled picker can resume here while WinUI drains the dispatcher queue.
+            if (CanUpdateSaveControls)
+            {
+                SaveButtonText.Text = "Save";
+                SaveAsMenuItem.IsEnabled = true;
+                SaveAction.IsEnabled = true;
+            }
         }
     }
 
@@ -785,7 +800,7 @@ public sealed partial class MainWindow : Window
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (!SaveAction.IsEnabled)
+            if (CanUpdateSaveControls && !SaveAction.IsEnabled)
             {
                 var label = stage == ExportStage.Encoding ? "Encoding" : "Trimming";
                 SaveButtonText.Text = progress is double percent ? $"{label} {Math.Round(percent)}%" : $"{label}...";

@@ -114,7 +114,7 @@ public sealed class ClipChopperApp : IDisposable
             button = Page.FindPickerButton(picker);
         }
 
-        return OpenPicker(button, _windowHandle, picker.ToString());
+        return OpenPicker(button, _windowHandle, picker.ToString(), picker == PickerButton.SaveClip ? Page.SaveButton : null);
     }
 
     public PickerDialog OpenOutputFolderPicker(AdvancedSavePage page)
@@ -122,7 +122,7 @@ public sealed class ClipChopperApp : IDisposable
         return OpenPicker(page.ChooseFolderButton, page.Handle, "output folder");
     }
 
-    private PickerDialog OpenPicker(AutomationElement button, IntPtr owner, string picker)
+    private PickerDialog OpenPicker(AutomationElement button, IntPtr owner, string picker, AutomationElement? saveButton = null)
     {
         var invoke = Task.Run(() => button.Patterns.Invoke.Pattern.Invoke());
         var desktop = _desktop?.Handle;
@@ -139,7 +139,7 @@ public sealed class ClipChopperApp : IDisposable
             throw new TimeoutException($"The {picker} picker did not open. {appState}", invoke.Exception);
         }
 
-        return new PickerDialog(handle, _automation.FromHandle(handle).AsWindow(), invoke);
+        return new PickerDialog(handle, _automation.FromHandle(handle).AsWindow(), invoke, saveButton);
     }
 
     public void SelectSortOption(string name)
