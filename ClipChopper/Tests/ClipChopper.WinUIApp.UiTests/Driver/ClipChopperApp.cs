@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using ClipChopper.WinUIApp.CommandLine;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Conditions;
@@ -66,9 +67,10 @@ public sealed class ClipChopperApp : IDisposable
         try
         {
             desktop = UiTestMode.IsVisible ? null : HiddenDesktop.Create();
-            var started = AppProcessStarter.Start(TestPaths.AppExePath, BuildArguments(options), desktop?.StartupName);
+            var started = AppProcessStarter.Start(TestPaths.AppExePath, BuildArguments(options), desktop?.StartupName, UiTiming.Timeout);
             process = started.Process;
             job = started.Job;
+            RunSafety.Record($"Started editor PID {process.Id}.");
             automation = new UIA3Automation();
             var windowHandle = MainWindowFinder.WaitForHandle(process, desktop?.Handle, options.StartTimeout, UiTiming.PollInterval);
             var window = automation.FromHandle(windowHandle).AsWindow();
@@ -297,10 +299,40 @@ public sealed class ClipChopperApp : IDisposable
         using (job)
         using (automation)
         {
-            if (process is { HasExited: false })
+            if (process != null && job != null)
             {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(TimeSpan.FromSeconds(10));
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        RequestClose(process.Id, desktop);
+                    }
+                    job.WaitForShutdown(process, UiTiming.Timeout, UiTiming.PollInterval);
+                    RunSafety.Record($"Editor PID {process.Id} exited with code {process.ExitCode}. Its job is empty.");
+                }
+                catch (Exception error)
+                {
+                    // Report through the xUnit after-hook so cleanup cannot hide a launch or assertion failure.
+                    var reason = $"Cleanup failed for editor PID {process.Id}. {error.Message}";
+                    RunSafety.Record(reason);
+                    RunSafety.Stop(reason);
+                }
+            }
+        }
+    }
+
+    private static void RequestClose(int processId, HiddenDesktop? desktop)
+    {
+        // The editor can replace the setup window. Enumerate the current windows on its desktop.
+        foreach (var window in DesktopWindows.FindVisible(desktop?.Handle, processId))
+        {
+            if (DesktopWindows.ReadClassName(window) == MainWindowFinder.MainWindowClassName)
+            {
+                if (OwnedDialogFinder.FindVisible(desktop?.Handle, window) is { } dialog)
+                {
+                    DesktopWindows.Close(dialog);
+                }
+                DesktopWindows.Close(window);
             }
         }
     }

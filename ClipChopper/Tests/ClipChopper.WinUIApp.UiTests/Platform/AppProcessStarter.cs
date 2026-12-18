@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Windows.Win32;
 using Windows.Win32.System.Threading;
 
@@ -6,8 +7,9 @@ namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 internal static class AppProcessStarter
 {
-    public static StartedProcess Start(string exePath, IReadOnlyList<string> arguments, string? desktopName)
+    public static StartedProcess Start(string exePath, IReadOnlyList<string> arguments, string? desktopName, TimeSpan cleanupTimeout)
     {
+        RunSafety.ThrowIfStopped();
         var info = StartSuspended(exePath, arguments, desktopName);
         Process? process = null;
         KillOnCloseJob? job = null;
@@ -24,9 +26,10 @@ internal static class AppProcessStarter
         }
         catch
         {
-            if (job == null)
+            // The raw handle also covers a failure in GetProcessById.
+            if (!PInvoke.TerminateProcess(info.hProcess, 1) || process == null || !process.WaitForExit(cleanupTimeout))
             {
-                PInvoke.TerminateProcess(info.hProcess, 1);
+                RunSafety.Stop($"Cannot confirm exit of the suspended editor (PID {info.dwProcessId}) after startup failed.");
             }
 
             job?.Dispose();

@@ -115,7 +115,7 @@ public sealed class ClipExport
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
-        Action<ExportStage, double?> progress)
+        Action<ExportStage, double?>? progress = null)
     {
         string? trim = null;
         string? historyWarning = null;
@@ -136,9 +136,15 @@ public sealed class ClipExport
                 return Finish(share: Publish(output, share: true));
             }
 
-            await ClipTrimmer.TrimAsync(source, output.TemporaryPath, range.Start, range.Stop,
-                streams.ForTrim(plan.First.Extension), value => progress(ExportStage.Trimming, value),
-                Mode == SaveMode.Crop ? crop : null);
+            await ClipTrimmer.TrimAsync(
+                source,
+                output.TemporaryPath,
+                range.Start,
+                range.Stop,
+                streams.ForTrim(plan.First.Extension),
+                value => progress?.Invoke(ExportStage.Trimming, value),
+                Mode == SaveMode.Crop ? crop : null
+            );
             trim = Publish(output, share: false);
             if (plan.Second == null)
             {
@@ -184,9 +190,15 @@ public sealed class ClipExport
 
         Task EncodeAsync(string input, PendingOutput output, AudioSelection audio, EncodingRange? marks)
         {
-            progress(ExportStage.Encoding, null);
-            return ShareEncoder.EncodeAsync(input, output.TemporaryPath, _settings.Video, audio,
-                value => progress(ExportStage.Encoding, value), marks);
+            progress?.Invoke(ExportStage.Encoding, null);
+            return ShareEncoder.EncodeAsync(
+                input,
+                output.TemporaryPath,
+                _settings.Video,
+                audio,
+                value => progress?.Invoke(ExportStage.Encoding, value),
+                marks
+            );
         }
     }
 }

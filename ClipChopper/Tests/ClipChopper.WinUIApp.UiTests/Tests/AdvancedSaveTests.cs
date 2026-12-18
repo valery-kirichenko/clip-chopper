@@ -258,6 +258,7 @@ public sealed class AdvancedSaveTests
         app.Page.WaitUntilOpened(UiTiming.Timeout);
         var advanced = app.OpenAdvancedSave();
         var initial = advanced.WaitForEncoderCheck();
+        Assert.Contains("H.265 / HEVC (NVIDIA)", initial);
         Assert.DoesNotContain("H.264 (CPU)", initial);
         Assert.DoesNotContain("No encoders", initial);
         var options = advanced.VideoOptions;

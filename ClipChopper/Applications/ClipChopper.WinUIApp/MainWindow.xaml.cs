@@ -196,7 +196,8 @@ public sealed partial class MainWindow : Window
         this.ExtendsContentIntoTitleBar = true;
         this.SetTitleBar(DefaultTitleBar);
         RestoreWindow(appSettings.WindowSettings);
-        _encoders = new EncoderCheck(ffmpegFolder);
+        var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
+        _encoders = new EncoderCheck(ffmpegFolder, candidates);
         Closed += (_, _) =>
         {
             _encoders.Dispose();
@@ -614,7 +615,7 @@ public sealed partial class MainWindow : Window
     {
         var message = new TextBlock
         {
-            Text = $"The encoder {encoder} is unavailable. " + (!trimmed && CropButton.IsChecked == true
+            Text = _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (!trimmed && CropButton.IsChecked == true
                 ? "Turn off Crop or re-check encoders in Advanced Save."
                 : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders."),
             TextWrapping = TextWrapping.Wrap,

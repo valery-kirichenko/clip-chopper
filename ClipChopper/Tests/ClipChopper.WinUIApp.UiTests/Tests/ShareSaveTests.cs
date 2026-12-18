@@ -181,17 +181,10 @@ public sealed class ShareSaveTests
         var reordered = Path.ChangeExtension(clip.ClipPath, ".reordered.mkv");
         var command = new ProcessStartInfo(FFmpegPath)
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
             ArgumentList = { "-v", "error", "-i", clip.ClipPath, "-map", "0:a", "-map", "0:v", "-c", "copy", reordered },
         };
-        using var process = Process.Start(command) ?? throw new InvalidOperationException("Could not remux the recording.");
-        if (!process.WaitForExit(UiTiming.Timeout))
-        {
-            process.Kill();
-            throw new TimeoutException("FFmpeg did not finish the remux.");
-        }
-        Assert.Equal(0, process.ExitCode);
+        var result = MediaTool.Run(command, "stream remux", UiTiming.Timeout);
+        Assert.True(result.ExitCode == 0, result.Error);
         File.Move(reordered, clip.ClipPath, overwrite: true);
         File.WriteAllText(settings.FilePath, """
             {

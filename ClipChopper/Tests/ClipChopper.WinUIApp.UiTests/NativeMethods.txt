@@ -32,11 +32,14 @@ OpenInputDesktop
 OpenProcessToken
 PrintWindow
 PW_RENDERFULLCONTENT
+QueryInformationJobObject
 ResumeThread
 SetInformationJobObject
 SetProcessDpiAwarenessContext
+TerminateJobObject
 TerminateProcess
 TOKEN_ELEVATION
+JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
 JOBOBJECT_EXTENDED_LIMIT_INFORMATION
 WINDOW_EX_STYLE
 GENERIC_ACCESS_RIGHTS

@@ -19,16 +19,19 @@ public sealed class SaveIntegrationTests
         _settings = new SettingsFile(null).Load();
     }
 
-    [DefaultEncoderFact]
+    [HardwareFact]
+    [Trait("Hardware", "NVENC")]
     public Task DefaultProfileCutsAndMixesTwoTracksIntoAnHevcShare()
     {
+        RunSafety.ThrowIfStopped();
         return CutAndEncodeAsync(_settings.VideoSettings);
     }
 
     [Fact]
     public Task SoftwareEncoderCutsAndMixesTwoTracksIntoAnHevcShare()
     {
-        return CutAndEncodeAsync(_settings.VideoSettings with { Encoder = "libx265", Preset = "ultrafast" });
+        var software = _settings.VideoSettings with { Encoder = "libx265", Preset = "ultrafast" };
+        return CutAndEncodeAsync(software);
     }
 
     [Fact]
@@ -50,15 +53,19 @@ public sealed class SaveIntegrationTests
             Audio = new AudioSelection(AudioMode.Copy, []),
             Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: false),
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
         var export = new ClipExport(source, settings, false, encoders);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            var result = await export.SaveAsync(
+            var save = export.SaveAsync(
                 new EncodingRange(TimeSpan.FromMilliseconds(StartMs), TimeSpan.FromMilliseconds(EndMs), TimeSpan.FromSeconds(10)),
-                new ClipStreams([0], [1], [], []), crop: null, pickedFile: new PickedFile(trim), progress: (_, _) => { });
+                new ClipStreams([0], [1], [], []),
+                crop: null,
+                pickedFile: new PickedFile(trim)
+            );
+            var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Equal(trim, result.TrimPath);
             Assert.Null(result.SharePath);
             Assert.Contains("wmav2", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -93,7 +100,7 @@ public sealed class SaveIntegrationTests
             Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: true),
             OutputFolder = folder.Path,
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
         var export = new ClipExport(source, settings, false, encoders);
         var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1, 2], [], []);
@@ -125,7 +132,7 @@ public sealed class SaveIntegrationTests
             Assert.Contains("bitrate", unknown.Warning, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(Directory.GetFiles(folder.Path));
 
-            var saved = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
             Assert.Null(saved.Error);
             Assert.Equal(preview.TrimPath, saved.TrimPath);
             Assert.Equal(preview.SharePath, saved.SharePath);
@@ -162,7 +169,9 @@ public sealed class SaveIntegrationTests
             Video = _settings.VideoSettings with { Reencode = false },
             OutputFolder = folder.Path,
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        // A stream copy must work even when no encoder is available.
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, []);
+        Assert.Empty(await encoders.Current);
         var range = new EncodingRange(TimeSpan.FromSeconds(1.25), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1], [], []);
         var previous = GlobalFFOptions.Current;
@@ -170,7 +179,7 @@ public sealed class SaveIntegrationTests
         try
         {
             var export = new ClipExport(source, settings, false, encoders);
-            var first = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+            var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
             var history = SavedOutput.HistoryPath(folder.Path);
@@ -192,7 +201,7 @@ public sealed class SaveIntegrationTests
                 using var fileLock = problem == HistoryProblem.Locked
                     ? File.Open(history, FileMode.Open, FileAccess.Read, FileShare.None)
                     : null;
-                var blocked = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+                var blocked = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
                 Assert.Null(blocked.Error);
                 Assert.NotNull(blocked.HistoryWarning);
                 Assert.True(File.Exists(blocked.TrimPath));
@@ -212,7 +221,7 @@ public sealed class SaveIntegrationTests
             }
 
             var later = range with { Start = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromSeconds(7.5) };
-            var last = await export.SaveAsync(later, streams, null, null, (_, _) => { });
+            var last = await RunSafety.WaitForSaveAsync(export.SaveAsync(later, streams, null, null));
             Assert.Null(last.Error);
             Assert.Null(last.HistoryWarning);
             Assert.NotEqual(first.TrimPath, last.TrimPath);
@@ -231,6 +240,9 @@ public sealed class SaveIntegrationTests
 
     private async Task CutAndEncodeAsync(VideoSettings profile)
     {
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder]);
+        var available = await RunSafety.WaitForEncodersAsync(encoders);
+        Assert.Contains(profile.Encoder, available);
         using var clip = new TestClipFixture(twoAudioTracks: true);
         var source = clip.ClipPath;
         var trim = Path.ChangeExtension(source, ".cut.mp4");
@@ -241,15 +253,18 @@ public sealed class SaveIntegrationTests
         var videoFile = VideoFile.FromFile(new FileInfo(source));
         Assert.NotNull(videoFile);
         var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
         var export = new ClipExport(videoFile, preferences.Settings with { Video = profile }, false, encoders);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            var result = await export.SaveAsync(
-                new EncodingRange(start, stop, TimeSpan.FromSeconds(10)), new ClipStreams([0], [1, 2], [], []),
-                crop: null, pickedFile: new PickedFile(trim), progress: (_, _) => { });
+            var save = export.SaveAsync(
+                new EncodingRange(start, stop, TimeSpan.FromSeconds(10)),
+                new ClipStreams([0], [1, 2], [], []),
+                crop: null,
+                pickedFile: new PickedFile(trim)
+            );
+            var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Null(result.UnavailableEncoder);
             Assert.Null(result.Error);
             Assert.Equal(trim, result.TrimPath);
