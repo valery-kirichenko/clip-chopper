@@ -33,7 +33,7 @@ public sealed class EditingTests
         Assert.NotNull(source);
         var file = new SettingsFile(null);
         var preferences = new AdvancedSavePreferences(file.Load(), file);
-        using var encoders = new EncoderCheck(folder.Path);
+        using var encoders = EncoderCheck.ForSoftwareTests(folder.Path);
         var export = new ClipExport(source, preferences.Settings, crop: true, encoders);
         var result = await export.SaveAsync(
             new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)), new ClipStreams([0], [], [], []),
@@ -57,7 +57,7 @@ public sealed class EditingTests
         Assert.NotNull(video);
         var file = new SettingsFile(null);
         var preferences = new AdvancedSavePreferences(file.Load(), file);
-        using var encoders = new EncoderCheck(folder.Path);
+        using var encoders = EncoderCheck.ForSoftwareTests(folder.Path);
         var copy = preferences.Settings with { Video = preferences.Settings.Video with { Reencode = false } };
         var export = new ClipExport(video, copy, crop: false, encoders);
         var result = await export.SaveAsync(
@@ -85,7 +85,7 @@ public sealed class EditingTests
             Naming = preferences.Settings.Naming with { ShareTemplate = "<FILENAME>.share" },
             OutputExtension = VideoExtension.Mkv,
         };
-        using var encoders = new EncoderCheck(folder.Path);
+        using var encoders = EncoderCheck.ForSoftwareTests(folder.Path);
         var export = new ClipExport(video, settings, crop: false, encoders);
         Assert.Equal("part.1.share.mp4", export.SuggestedName);
         Assert.Equal(VideoExtension.Mp4, Assert.Single(export.FileTypes));
@@ -116,7 +116,7 @@ public sealed class EditingTests
             Share = new ShareSettings(true, false),
             Naming = preferences.Settings.Naming with { ShareTemplate = template },
         };
-        using var encoders = new EncoderCheck(folder.Path);
+        using var encoders = EncoderCheck.ForSoftwareTests(folder.Path);
         var export = new ClipExport(source, settings, false, encoders);
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         var streams = new ClipStreams([0], [], [], []);
@@ -136,7 +136,7 @@ public sealed class EditingTests
         Assert.NotNull(source);
         var file = new SettingsFile(null);
         var settings = new AdvancedSavePreferences(file.Load(), file).Settings;
-        using var encoders = new EncoderCheck(folder.Path);
+        using var encoders = EncoderCheck.ForSoftwareTests(folder.Path);
         var export = new ClipExport(source, settings with { OutputFolder = Path.Combine(folder.Path, "missing") }, false, encoders);
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         var streams = new ClipStreams([0], [], [], []);

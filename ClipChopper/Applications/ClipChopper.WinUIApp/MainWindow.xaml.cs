@@ -196,7 +196,9 @@ public sealed partial class MainWindow : Window
         this.ExtendsContentIntoTitleBar = true;
         this.SetTitleBar(DefaultTitleBar);
         RestoreWindow(appSettings.WindowSettings);
-        _encoders = new EncoderCheck(ffmpegFolder);
+        _encoders = _launchOptions.UiTest
+            ? EncoderCheck.ForSoftwareTests(ffmpegFolder)
+            : new EncoderCheck(ffmpegFolder);
         Closed += (_, _) =>
         {
             _encoders.Dispose();

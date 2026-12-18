@@ -14,25 +14,15 @@ internal static class ClipProbe
     {
         var startInfo = new ProcessStartInfo(FFmpegPath)
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardError = true,
             ArgumentList =
             {
                 "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360",
                 "-frames:v", "1", "-c:v", encoder, "-f", "null", "-",
             },
         };
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start FFmpeg.");
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(UiTiming.Timeout))
-        {
-            process.Kill();
-            throw new TimeoutException($"The {encoder} probe did not finish.");
-        }
-
-        log = error.GetAwaiter().GetResult();
-        return process.ExitCode == 0;
+        var result = MediaTool.Run(startInfo, $"{encoder} probe");
+        log = result.Error;
+        return result.ExitCode == 0;
     }
 
     internal static void AssertMarkedDuration(JsonElement video, int toleranceMs, int startMs = StartMs)
@@ -47,22 +37,14 @@ internal static class ClipProbe
         var raw = Path.ChangeExtension(path, ".pcm");
         var decoder = new ProcessStartInfo(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable))
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
             ArgumentList =
             {
                 "-v", "error", "-i", path, "-t", "2", "-ac", "1",
                 "-ar", rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", raw,
             },
         };
-        using var process = Process.Start(decoder) ?? throw new InvalidOperationException("Could not decode the mix.");
-        if (!process.WaitForExit(UiTiming.Timeout))
-        {
-            process.Kill();
-            throw new TimeoutException("The audio decoder did not finish.");
-        }
-
-        Assert.Equal(0, process.ExitCode);
+        var result = MediaTool.Run(decoder, "audio decode");
+        Assert.True(result.ExitCode == 0, result.Error);
         var samples = File.ReadAllBytes(raw);
         // Audio timestamps can shift by a few samples. Analyze the first full second.
         Assert.True(samples.Length >= rate * sizeof(short), "The clip has less than one second of audio.");
@@ -118,9 +100,6 @@ internal static class ClipProbe
         Assert.True(File.Exists(path), $"Save did not create {Path.GetFileName(path)}.");
         var startInfo = new ProcessStartInfo(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFprobeExecutable))
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
             ArgumentList = { "-v", "error", "-of", "json" },
         };
         foreach (var argument in arguments)
@@ -129,15 +108,8 @@ internal static class ClipProbe
         }
 
         startInfo.ArgumentList.Add(path);
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start ffprobe.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        if (!process.WaitForExit(UiTiming.Timeout))
-        {
-            process.Kill();
-            throw new TimeoutException("ffprobe did not finish.");
-        }
-
-        Assert.Equal(0, process.ExitCode);
-        return JsonDocument.Parse(output.GetAwaiter().GetResult());
+        var result = MediaTool.Run(startInfo, "ffprobe");
+        Assert.True(result.ExitCode == 0, result.Error);
+        return JsonDocument.Parse(result.Output);
     }
 }

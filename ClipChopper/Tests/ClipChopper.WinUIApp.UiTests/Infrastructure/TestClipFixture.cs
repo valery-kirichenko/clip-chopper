@@ -130,12 +130,7 @@ public sealed class TestClipFixture : IDisposable
 
     private static void MakeClip(string ffmpegPath, string path, bool twoAudioTracks, string audioCodec, bool cameraData)
     {
-        var startInfo = new ProcessStartInfo(ffmpegPath)
-        {
-            UseShellExecute = false,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
+        var startInfo = new ProcessStartInfo(ffmpegPath);
         string[] extraTrack = twoAudioTracks
             ? ["-f", "lavfi", "-i", "sine=frequency=880:duration=10"]
             : [];
@@ -168,13 +163,10 @@ public sealed class TestClipFixture : IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Could not start {ffmpegPath} to create the test clip.");
-        var error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode != 0 || !File.Exists(path))
+        var result = MediaTool.Run(startInfo, "libx264 test clip");
+        if (result.ExitCode != 0 || !File.Exists(path))
         {
-            throw new InvalidOperationException($"ffmpeg could not make the test clip (exit code {process.ExitCode}): {error}");
+            throw new InvalidOperationException($"FFmpeg could not make the test clip (exit code {result.ExitCode}): {result.Error}");
         }
     }
 }

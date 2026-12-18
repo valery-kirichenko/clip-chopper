@@ -82,6 +82,12 @@ public sealed partial class AdvancedSaveVideoPage : Page
             RecheckEncoders.IsEnabled = false;
             EncoderStatus.Text = "Checking encoders…";
             var available = await encoders.Current;
+            if (encoders.Failure is { } failure)
+            {
+                EncoderStatus.Text = failure;
+                return;
+            }
+
             var missing = VideoSettings.Encoders.Except(available).Select(EncoderLabel);
             EncoderStatus.Text = available.Count switch
             {

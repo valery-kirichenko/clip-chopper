@@ -28,8 +28,27 @@ From the repository root, run the following command.
 dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "FullyQualifiedName~SaveIntegrationTests"
 ```
 
-Both cases cut a generated clip and inspect the output with ffprobe. One uses the CPU.
-If FFmpeg reports that the NVIDIA device or driver cannot encode a test frame, only the case with the default profile skips.
+The routine tests use software encoders for real exports. In UI test mode the editor reports only CPU encoders when FFmpeg is present.
+The regular editor still checks the available encoders in the background. Test discovery never starts an encoder.
+
+## Run the NVIDIA tests
+
+Use an isolated Windows machine with a working NVIDIA encoder. The hardware tests check the default share profile and the encoder list.
+Without the opt-in below, both tests skip. If you request them, a missing HEVC encoder or a timeout fails the run.
+
+```powershell
+$previous = $env:CLIPCHOPPER_TEST_NVENC
+try {
+    $env:CLIPCHOPPER_TEST_NVENC = '1'
+    dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "Hardware=NVENC"
+} finally {
+    $env:CLIPCHOPPER_TEST_NVENC = $previous
+}
+```
+
+If Windows logs a new NVIDIA driver error or Explorer hang, the test host blocks further launches.
+It also stops after a failed editor shutdown. Check the Windows logs and `ClipChopper/artifacts/ui-tests/processes-*.log` before another run.
+The process log covers editor launches and tools that the test harness starts directly.
 
 ## Skips and debugging
 

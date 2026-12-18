@@ -15,9 +15,10 @@ internal sealed class KillOnCloseJob : IDisposable
         _handle = handle;
     }
 
-    public static KillOnCloseJob Assign(Process process)
+    public static KillOnCloseJob Assign(Process process, string? name = null)
     {
-        var handle = PInvoke.CreateJobObject(null, null);
+        var handle = PInvoke.CreateJobObject(null, name);
+        var error = Marshal.GetLastPInvokeError();
         if (handle.IsInvalid)
         {
             throw Win32Errors.CreateFromLastCall(nameof(PInvoke.CreateJobObject));
@@ -25,6 +26,11 @@ internal sealed class KillOnCloseJob : IDisposable
 
         try
         {
+            if (name != null && error == 183) // ERROR_ALREADY_EXISTS
+            {
+                throw new InvalidOperationException("Another Clip Chopper test host is still running.");
+            }
+
             var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
             var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref info, 1));
@@ -45,6 +51,45 @@ internal sealed class KillOnCloseJob : IDisposable
             handle.Dispose();
             throw;
         }
+    }
+
+    public bool WaitForExit(Process editor, TimeSpan timeout, TimeSpan pollInterval)
+    {
+        var timer = Stopwatch.StartNew();
+        if (!editor.WaitForExit(timeout))
+        {
+            return false;
+        }
+
+        // A child can outlive the editor.
+        while (HasActiveProcesses())
+        {
+            if (timer.Elapsed >= timeout)
+            {
+                return false;
+            }
+            Thread.Sleep(pollInterval);
+        }
+        return true;
+    }
+
+    public void Terminate()
+    {
+        if (!PInvoke.TerminateJobObject(_handle, 1))
+        {
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.TerminateJobObject));
+        }
+    }
+
+    private bool HasActiveProcesses()
+    {
+        var info = new JOBOBJECT_BASIC_ACCOUNTING_INFORMATION();
+        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref info, 1));
+        if (!PInvoke.QueryInformationJobObject(_handle, JOBOBJECTINFOCLASS.JobObjectBasicAccountingInformation, bytes, out _))
+        {
+            throw Win32Errors.CreateFromLastCall(nameof(PInvoke.QueryInformationJobObject));
+        }
+        return info.ActiveProcesses != 0;
     }
 
     public void Dispose()

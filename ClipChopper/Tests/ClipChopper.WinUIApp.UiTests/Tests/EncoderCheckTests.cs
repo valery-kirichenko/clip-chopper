@@ -12,11 +12,13 @@ public sealed class EncoderCheckTests
     {
     }
 
-    [Fact]
+    [HardwareFact]
+    [Trait("Hardware", "NVENC")]
     public async Task StartupReportsOnlyOfferedEncodersThatCanEncodeAFrame()
     {
+        RunSafety.ThrowIfStopped();
         using var check = new EncoderCheck(TestPaths.FFmpegDirectory);
-        var available = await check.Current;
+        var available = await RunSafety.WaitForEncodersAsync(check);
 
         var working = VideoSettings.Encoders.Where(encoder => ClipProbe.TryEncodeFrame(encoder, out _)).ToArray();
         Assert.Equal(working.Order(), available.Order());
@@ -26,7 +28,7 @@ public sealed class EncoderCheckTests
     public async Task RefreshFindsEncodersAfterFFmpegInstallation()
     {
         using var folder = new FFmpegTestFolder();
-        using var check = new EncoderCheck(folder.Bin);
+        using var check = EncoderCheck.ForSoftwareTests(folder.Bin);
         Assert.Empty(await check.Current);
 
         folder.Install();

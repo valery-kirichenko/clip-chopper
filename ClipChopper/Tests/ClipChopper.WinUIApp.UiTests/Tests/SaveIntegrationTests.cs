@@ -19,16 +19,19 @@ public sealed class SaveIntegrationTests
         _settings = new SettingsFile(null).Load();
     }
 
-    [DefaultEncoderFact]
+    [HardwareFact]
+    [Trait("Hardware", "NVENC")]
     public Task DefaultProfileCutsAndMixesTwoTracksIntoAnHevcShare()
     {
-        return CutAndEncodeAsync(_settings.VideoSettings);
+        RunSafety.ThrowIfStopped();
+        return CutAndEncodeAsync(_settings.VideoSettings, new EncoderCheck(TestPaths.FFmpegDirectory));
     }
 
     [Fact]
     public Task SoftwareEncoderCutsAndMixesTwoTracksIntoAnHevcShare()
     {
-        return CutAndEncodeAsync(_settings.VideoSettings with { Encoder = "libx265", Preset = "ultrafast" });
+        var software = _settings.VideoSettings with { Encoder = "libx265", Preset = "ultrafast" };
+        return CutAndEncodeAsync(software, EncoderCheck.ForSoftwareTests(TestPaths.FFmpegDirectory));
     }
 
     [Fact]
@@ -50,7 +53,7 @@ public sealed class SaveIntegrationTests
             Audio = new AudioSelection(AudioMode.Copy, []),
             Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: false),
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        using var encoders = EncoderCheck.ForSoftwareTests(TestPaths.FFmpegDirectory);
         var export = new ClipExport(source, settings, false, encoders);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
@@ -93,7 +96,7 @@ public sealed class SaveIntegrationTests
             Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: true),
             OutputFolder = folder.Path,
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        using var encoders = EncoderCheck.ForSoftwareTests(TestPaths.FFmpegDirectory);
         var export = new ClipExport(source, settings, false, encoders);
         var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1, 2], [], []);
@@ -162,7 +165,7 @@ public sealed class SaveIntegrationTests
             Video = _settings.VideoSettings with { Reencode = false },
             OutputFolder = folder.Path,
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        using var encoders = EncoderCheck.ForSoftwareTests(TestPaths.FFmpegDirectory);
         var range = new EncodingRange(TimeSpan.FromSeconds(1.25), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1], [], []);
         var previous = GlobalFFOptions.Current;
@@ -229,8 +232,11 @@ public sealed class SaveIntegrationTests
         }
     }
 
-    private async Task CutAndEncodeAsync(VideoSettings profile)
+    private async Task CutAndEncodeAsync(VideoSettings profile, EncoderCheck check)
     {
+        using var encoders = check;
+        var available = await RunSafety.WaitForEncodersAsync(encoders);
+        Assert.Contains(profile.Encoder, available);
         using var clip = new TestClipFixture(twoAudioTracks: true);
         var source = clip.ClipPath;
         var trim = Path.ChangeExtension(source, ".cut.mp4");
@@ -241,7 +247,6 @@ public sealed class SaveIntegrationTests
         var videoFile = VideoFile.FromFile(new FileInfo(source));
         Assert.NotNull(videoFile);
         var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
         var export = new ClipExport(videoFile, preferences.Settings with { Video = profile }, false, encoders);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });

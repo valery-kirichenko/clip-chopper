@@ -14,19 +14,29 @@ public sealed class EncoderCheck : IDisposable
 {
     private readonly CancellationTokenSource _stop = new();
     private readonly string _executable;
+    private readonly Func<string, string, CancellationToken, Task<string?>>? _probe;
     private bool _disposed;
 
-    public EncoderCheck(string folder)
+    public EncoderCheck(string folder) : this(folder, RunAsync)
+    {
+    }
+
+    internal EncoderCheck(string folder, Func<string, string, CancellationToken, Task<string?>>? probe)
     {
         _executable = Path.Combine(folder, AppConstants.FFmpegExecutable);
+        _probe = probe;
         Current = Start();
     }
 
+    public static EncoderCheck ForSoftwareTests(string folder) => new(folder, probe: null);
+
     public Task<IReadOnlySet<string>> Current { get; private set; }
+
+    public string? Failure { get; private set; }
 
     public void Refresh()
     {
-        if (!_disposed && Current.IsCompleted)
+        if (!_disposed && Current.IsCompleted && Failure == null)
         {
             Current = Start();
         }
@@ -41,19 +51,51 @@ public sealed class EncoderCheck : IDisposable
 
         _disposed = true;
         _stop.Cancel();
+        // Allow one active probe to drain, then allow its bounded exit wait.
+        if (!Current.Wait(AppConstants.EncoderCheckTimeout + AppConstants.EncoderCheckTimeout))
+        {
+            Failure = "The encoder check did not stop in time.";
+        }
         _stop.Dispose();
     }
 
     private Task<IReadOnlySet<string>> Start()
     {
+        if (_probe == null)
+        {
+            HashSet<string> software = File.Exists(_executable) ? ["libx264", "libx265"] : [];
+            return Task.FromResult<IReadOnlySet<string>>(software);
+        }
+
         var token = _stop.Token;
-        return Task.Run(() => CheckAsync(token));
+        return Task.Run(async () =>
+        {
+            try
+            {
+                return await CheckAsync(ProbeAsync);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return new HashSet<string>();
+            }
+            catch (TimeoutException error)
+            {
+                Failure = error.Message;
+                return new HashSet<string>();
+            }
+        });
+
+        Task<string?> ProbeAsync(string arguments)
+        {
+            token.ThrowIfCancellationRequested();
+            return _probe(_executable, arguments, token);
+        }
     }
 
-    private async Task<IReadOnlySet<string>> CheckAsync(CancellationToken token)
+    private static async Task<IReadOnlySet<string>> CheckAsync(Func<string, Task<string?>> probe)
     {
         var available = new HashSet<string>();
-        var listing = await RunAsync("-encoders", token);
+        var listing = await probe("-encoders");
         if (listing == null)
         {
             return available;
@@ -71,7 +113,7 @@ public sealed class EncoderCheck : IDisposable
         // A build can list NVENC even on a PC without a compatible GPU.
         foreach (var encoder in VideoSettings.Encoders)
         {
-            if (listed.Contains(encoder) && await RunAsync($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -", token) != null)
+            if (listed.Contains(encoder) && await probe($"-f lavfi -i color=s=640x360 -frames:v 1 -c:v {encoder} -f null -") != null)
             {
                 available.Add(encoder);
             }
@@ -80,17 +122,11 @@ public sealed class EncoderCheck : IDisposable
         return available;
     }
 
-    private async Task<string?> RunAsync(string arguments, CancellationToken token)
+    private static async Task<string?> RunAsync(string executable, string arguments, CancellationToken token)
     {
-        if (token.IsCancellationRequested)
-        {
-            return null;
-        }
-
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(AppConstants.EncoderCheckTimeout);
+        token.ThrowIfCancellationRequested();
         using var process = new Process();
-        process.StartInfo = new ProcessStartInfo(_executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
+        process.StartInfo = new ProcessStartInfo(executable, $"-nostdin -hide_banner -loglevel quiet {arguments}")
         {
             CreateNoWindow = true,
             UseShellExecute = false,
@@ -99,24 +135,44 @@ public sealed class EncoderCheck : IDisposable
         try
         {
             process.Start();
-            using var stop = limit.Token.Register(() =>
-            {
-                try
-                {
-                    process.Kill();
-                }
-                catch (Exception error) when (error is InvalidOperationException or Win32Exception)
-                {
-                    // The process may already have exited.
-                }
-            });
-            var output = await process.StandardOutput.ReadToEndAsync(limit.Token);
-            await process.WaitForExitAsync(limit.Token);
-            return process.ExitCode == 0 ? output : null;
         }
-        catch (Exception error) when (error is IOException or Win32Exception or OperationCanceledException)
+        catch (Win32Exception)
         {
             return null;
+        }
+
+        var output = process.StandardOutput.ReadToEndAsync();
+        var complete = Task.WhenAll(output, process.WaitForExitAsync());
+        try
+        {
+            await complete.WaitAsync(AppConstants.EncoderCheckTimeout);
+            return process.ExitCode == 0 ? await output : null;
+        }
+        catch (Exception error) when (error is TimeoutException or IOException or Win32Exception)
+        {
+            await StopAndWaitAsync(process, complete);
+            return null;
+        }
+    }
+
+    private static async Task StopAndWaitAsync(Process process, Task complete)
+    {
+        try
+        {
+            process.Kill();
+        }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception)
+        {
+            // The process can exit between the timeout and Kill.
+        }
+
+        try
+        {
+            await complete.WaitAsync(AppConstants.EncoderCheckTimeout);
+        }
+        catch (Exception error) when (error is TimeoutException or IOException or Win32Exception)
+        {
+            throw new TimeoutException($"Cannot confirm cleanup of FFmpeg process {process.Id}. Encoder checks stopped.", error);
         }
     }
 }
