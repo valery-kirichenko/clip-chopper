@@ -15,7 +15,7 @@ public enum MarkErrorKind
     OutsideClip,
 }
 
-public sealed partial class FragmentSelection : INotifyPropertyChanged
+public sealed class FragmentSelection : INotifyPropertyChanged
 {
     private long _start;
     private long _stop;
@@ -70,19 +70,13 @@ public sealed partial class FragmentSelection : INotifyPropertyChanged
         return MarkErrorKind.None;
     }
 
-    private const string Fraction = @"(?:\.[0-9]{1,7})?";
-
-    [GeneratedRegex(@"\A(?:[0-9]{1,3}:[0-5][0-9]|[0-9]{1,2}):[0-5][0-9]" + Fraction + @"\z")]
-    private static partial Regex ClockTime();
-
-    [GeneratedRegex(@"\A[0-9]{1,8}" + Fraction + @"\z")]
-    private static partial Regex DurationSeconds();
-
     private static TimeSpan? ParseTime(string text, bool duration)
     {
         // Only a relative end can omit minutes. In that case the seconds can exceed 59.
-        var format = duration && !text.Contains(':') ? DurationSeconds() : ClockTime();
-        if (!format.IsMatch(text))
+        const string clock = @"(?:[0-9]{1,3}:[0-5][0-9]|[0-9]{1,2}):[0-5][0-9]";
+        const string fraction = @"(?:\.[0-9]{1,7})?";
+        var format = duration && !text.Contains(':') ? @"[0-9]{1,8}" : clock;
+        if (!Regex.IsMatch(text, @"\A" + format + fraction + @"\z"))
         {
             return null;
         }
