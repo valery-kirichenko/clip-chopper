@@ -611,11 +611,12 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private Task ShowEncoderErrorAsync(string encoder, bool trimmed)
+    private Task ShowEncoderErrorAsync(string encoder, bool trimmed, ClipExport export)
     {
+        var missingCropEncoder = !trimmed && export.RequiresCropEncoder && encoder == EditorDefaults.CropEncoder;
         var message = new TextBlock
         {
-            Text = _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (!trimmed && CropButton.IsChecked == true
+            Text = _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (missingCropEncoder
                 ? "Turn off Crop or re-check encoders in Advanced Save."
                 : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders."),
             TextWrapping = TextWrapping.Wrap,
@@ -696,7 +697,7 @@ public sealed partial class MainWindow : Window
                     return true;
                 }
 
-                await ShowEncoderErrorAsync(missing, trimmed: false);
+                await ShowEncoderErrorAsync(missing, trimmed: false, export);
                 return false;
             }
 
@@ -724,7 +725,7 @@ public sealed partial class MainWindow : Window
             _advancedSaveWindow?.InvalidatePreview();
             if (result.UnavailableEncoder is { } encoder)
             {
-                await ShowEncoderErrorAsync(encoder, result.TrimPath != null);
+                await ShowEncoderErrorAsync(encoder, result.TrimPath != null, export);
             }
             else if (result.Error is { } log)
             {

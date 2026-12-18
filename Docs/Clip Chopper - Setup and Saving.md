@@ -113,19 +113,22 @@ Open the menu next to Save and choose **Advanced Save → Video**. With the defa
 | Re-encode with **Write the compressed file separately** on | `Trimmed game.mkv` and the MP4 from the compressed file template |
 | Re-encode with the checkbox off | Only the MP4 from the compressed file template |
 | Keep as is with either choice | `Trimmed game.mkv` |
-| Crop on | Only the cropped `Trimmed game.mkv` |
 
 On **Advanced Save → Output**, choose the source for the separate MP4.
 By default, the MP4 starts at the marked frame of the original recording.
 Choose **Finished trim** to encode the whole trim, which can start at an earlier keyframe.
-With Crop and the checkbox off, Re-encode uses the original marks. **Save as** then accepts an MP4 name only.
-With Crop on, choose the trim file type for the cropped video.
+With the checkbox off, Re-encode uses the original marks. **Save as** then accepts an MP4 name only.
 The app remembers both choices. With a name collision, Save adds a number instead of replacing a file.
+
+Crop applies to each file in the table. The MP4 uses the selected area before scaling.
+For BT.2020 video, the app uses OpenCL to convert the colors after the crop and before scaling.
+With **Finished trim**, the MP4 inherits the crop and color conversion from the trim.
 
 At startup, Clip Chopper asks FFmpeg to encode one frame with each listed video encoder that the app offers.
 Check the results under **Advanced Save → Video**. After a driver change, select **Re-check encoders**.
 If the required encoder is unavailable, Save names it and stops. Choose another encoder or select **Keep as is**.
-Crop uses `h264_nvenc` regardless of the share profile. For a trim without a video encoder, also turn off Crop.
+A cropped trim requires `h264_nvenc` and OpenCL. For a cropped MP4 without a trim, only the MP4 encoder is required.
+BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn off Crop and select **Keep as is**.
 
 The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
 Review the **Audio** page and listen to the copy before sharing it.

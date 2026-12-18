@@ -97,6 +97,10 @@ public sealed partial class AdvancedSavePreviewPage : Page
         {
             var video = preview.Video;
             var source = preview.Mode == SaveMode.ShareFromTrim ? "Finished trim" : "Original marks";
+            if (preview.Crop is { } area)
+            {
+                source += $" · Crop {area.Width:0} × {area.Height:0}";
+            }
             var height = video.Height is int h ? $"{h}p" : "Source height";
             var fps = video.FrameRate is int rate ? $"{rate} fps" : "Source fps";
             var bitrate = video.BitrateKbps is int kbps ? $"{kbps} kb/s" : "Source bitrate";

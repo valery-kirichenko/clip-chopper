@@ -7,10 +7,25 @@ namespace ClipChopper.Compression;
 
 public static class VideoArguments
 {
+    private const string ToneMapFormat = "nv12";
+
+    public static IEnumerable<string> CropFilters(CropRegion area)
+    {
+        yield return $"crop={(int)Math.Round(area.Width)}:{(int)Math.Round(area.Height)}:{(int)Math.Round(area.X)}:{(int)Math.Round(area.Y)}";
+        if (area.IsBt2020)
+        {
+            yield return "format=p010";
+            yield return "hwupload";
+            yield return $"tonemap_opencl=tonemap=hable:desat=0:threshold=0.2:format={ToneMapFormat}:range=pc:primaries=bt709:transfer=bt709:matrix=bt709";
+            yield return "hwdownload";
+            yield return $"format={ToneMapFormat}";
+        }
+    }
+
     /// <summary>
     /// For the source bitrate option, supply the video stream bitrate in bits per second.
     /// </summary>
-    public static string Build(VideoSettings settings, long? sourceBitrate = null)
+    public static string Build(VideoSettings settings, long? sourceBitrate = null, CropRegion? crop = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (!settings.Reencode)
@@ -31,6 +46,10 @@ public static class VideoArguments
         };
 
         var filters = new List<string>();
+        if (crop != null)
+        {
+            filters.AddRange(CropFilters(crop));
+        }
         if (settings.FrameRate is int fps)
         {
             // Output -r can extend a short clip by duplicating its last frames.

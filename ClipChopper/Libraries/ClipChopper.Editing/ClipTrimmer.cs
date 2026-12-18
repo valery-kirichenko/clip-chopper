@@ -2,16 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
+using ClipChopper.Compression;
 using ClipChopper.Configuration;
+using ClipChopper.Domain;
 using FFMpegCore;
 using FFMpegCore.Enums;
 
 namespace ClipChopper.Editing;
-
-public sealed record CropRegion(double Width, double Height, double X, double Y, bool IsBt2020)
-{
-    internal bool HasPixels => Math.Round(Width) > 0 && Math.Round(Height) > 0;
-}
 
 internal static class ClipTrimmer
 {
@@ -44,11 +41,8 @@ internal static class ClipTrimmer
             {
                 if (crop != null)
                 {
-                    options
-                        .WithHardwareAcceleration()
-                        .WithCustomArgument("-init_hw_device opencl=ocl")
-                        .WithCustomArgument("-filter_hw_device ocl")
-                        .WithCustomArgument("-extra_hw_frames 3");
+                    options.WithHardwareAcceleration();
+                    ConfigureOpenCl(options);
                 }
 
                 options.WithStartTime(start).WithStopTime(stop);
@@ -75,24 +69,14 @@ internal static class ClipTrimmer
             .WithVideoCodec(EditorDefaults.CropEncoder)
             .WithCustomArgument($"-preset {EditorDefaults.CropPreset}")
             .WithVideoBitrate(EditorDefaults.CropBitrateKbps)
-            .WithVideoFilters(filterOptions =>
-            {
-                filterOptions.WithFilter(
-                    new CropArgument(
-                        (int)Math.Round(area.Width),
-                        (int)Math.Round(area.Height),
-                        (int)Math.Round(area.X),
-                        (int)Math.Round(area.Y)
-                    )
-                );
-                if (area.IsBt2020)
-                {
-                    filterOptions.WithFilter(new FormatArgument());
-                    filterOptions.WithFilter(new HwUploadArgument());
-                    filterOptions.WithFilter(new ToneMapOpenCLArgument(tonemap: "hable", desat: 0, range: "pc", format: EditorDefaults.ToneMapFormat));
-                    filterOptions.WithFilter(new HwDownloadArgument());
-                    filterOptions.WithFilter(new FormatArgument(EditorDefaults.ToneMapFormat));
-                }
-            });
+            .WithCustomArgument($"-vf \"{string.Join(", ", VideoArguments.CropFilters(area))}\"");
+    }
+
+    internal static void ConfigureOpenCl(FFMpegInputOptions options)
+    {
+        options
+            .WithCustomArgument("-init_hw_device opencl=ocl")
+            .WithCustomArgument("-filter_hw_device ocl")
+            .WithCustomArgument("-extra_hw_frames 3");
     }
 }
