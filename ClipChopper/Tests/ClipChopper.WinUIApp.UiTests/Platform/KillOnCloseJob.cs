@@ -67,6 +67,10 @@ internal sealed class KillOnCloseJob : IDisposable
     {
         if (WaitForExit(editor, timeout, pollInterval))
         {
+            if (editor.ExitCode != 0)
+            {
+                throw new InvalidOperationException($"Editor PID {editor.Id} exited with code {editor.ExitCode} (0x{editor.ExitCode:X8}).");
+            }
             return;
         }
 

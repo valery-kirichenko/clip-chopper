@@ -19,6 +19,28 @@ public sealed class EditorShutdownTests
     }
 
     [Fact]
+    public void ShutdownRejectsANonzeroExitEvenWhenTheJobIsEmpty()
+    {
+        const int exitCode = 17;
+        using var editor = new Process
+        {
+            StartInfo = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c set /p ready=&exit /b {exitCode}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+            },
+        };
+        Assert.True(editor.Start());
+        using var job = KillOnCloseJob.Assign(editor);
+        editor.StandardInput.WriteLine("ready");
+
+        var failure = Assert.Throws<InvalidOperationException>(() => job.WaitForShutdown(editor, UiTiming.Timeout, UiTiming.PollInterval));
+        Assert.Equal(exitCode, editor.ExitCode);
+        Assert.Contains(exitCode.ToString(), failure.Message);
+    }
+
+    [Fact]
     public void ShutdownReportsAndStopsAChildThatOutlivesItsParent()
     {
         // The parent waits for job assignment. Its child inherits the input pipe.

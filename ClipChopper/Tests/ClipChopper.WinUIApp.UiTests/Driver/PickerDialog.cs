@@ -17,12 +17,14 @@ public sealed class PickerDialog
     private readonly IntPtr _handle;
     private readonly Window _window;
     private readonly Task _invoke;
+    private readonly AutomationElement? _saveButton;
 
-    public PickerDialog(IntPtr handle, Window window, Task invoke)
+    public PickerDialog(IntPtr handle, Window window, Task invoke, AutomationElement? saveButton)
     {
         _handle = handle;
         _window = window;
         _invoke = invoke;
+        _saveButton = saveButton;
     }
 
     public string ReadFileType()
@@ -78,6 +80,11 @@ public sealed class PickerDialog
     public void Cancel()
     {
         CloseWith(CancelButtonId);
+        if (_saveButton != null)
+        {
+            // The picker can disappear before the editor handles its result.
+            Retry.WhileFalse(() => _saveButton.IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        }
     }
 
     private void CloseWith(string buttonId)
