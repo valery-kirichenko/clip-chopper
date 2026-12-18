@@ -229,7 +229,11 @@ public sealed class ShareSaveTests
         const int betweenKeyframes = StartMs + 500;
         restarted.Page.MarkRange(betweenKeyframes, EndMs);
         var path = Save(restarted, settings, "only.mp4");
-        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath])));
+        var entry = Assert.Single(SavedOutput.Read(settings.Path));
+        Assert.Equal(Path.GetFileName(path), entry.Output);
+        Assert.Equal("share", entry.Kind);
+        Assert.InRange(Math.Abs(entry.Start.TotalMilliseconds - betweenKeyframes), 0, MainWindowPage.FrameToleranceMs);
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, SavedOutput.HistoryPath(settings.Path)])));
         using var output = Probe(path);
         var streams = output.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");

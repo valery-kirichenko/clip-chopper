@@ -87,6 +87,20 @@ If you use the bitrate of a future trim, choose a fixed bitrate to see the MP4 c
 After a change to the marks, select **Refresh**. Save checks names again in case another file took one.
 **Save as** overrides the first path. A separate MP4 still uses its template in the chosen folder.
 
+### Save history from version 2.2
+
+Each output folder has a `ClipChopper.saves.jsonl` file. Save and Save as append one JSON line per finished video.
+Preview writes nothing. If compression fails after a trim, the trim keeps its entry.
+
+- `Output` is the final file name, including any number for a duplicate. `Kind` is `trim` or `share`.
+- `Source` identifies the original recording, even for an MP4 made from a trim. The path is relative to the output folder.
+  On another drive, the record includes the full source path. Check these paths before sharing the history file.
+- `Start` and `End` are the selected times in the original recording. A copied clip can start at an earlier keyframe.
+- `SavedAtUtc` is the time of the save. `ClipChopper` is the format version.
+
+If the app cannot update the history, it keeps the video and shows a warning. Check the file permissions and format.
+To start a new history, move the old file to another name. The app does not add missed entries later.
+
 ### Share copies from version 2.2
 
 Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/valery-kirichenko/clip-chopper/milestone/9) for the scope of this feature.
