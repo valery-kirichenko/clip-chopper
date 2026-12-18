@@ -57,7 +57,8 @@ public sealed class SaveFailureTests
         Assert.Contains(unsupportedAudio, log, StringComparison.OrdinalIgnoreCase);
         Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
         Assert.Equal(previous, File.ReadAllText(existing));
-        Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, existing])));
+        Assert.Equal(Path.GetFileName(trim), Assert.Single(SavedOutput.Read(settings.Path)).Output);
+        Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, existing, SavedOutput.HistoryPath(settings.Path)])));
         using var media = Probe(trim);
         Assert.Contains(
             media.RootElement.GetProperty("streams").EnumerateArray(),
@@ -77,7 +78,33 @@ public sealed class SaveFailureTests
 
         var log = ReadErrorAndClose(app, trimSaved: true);
         Assert.Contains("bitrate", log, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath])));
+        Assert.Equal(Path.GetFileName(trim), Assert.Single(SavedOutput.Read(settings.Path)).Output);
+        Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, SavedOutput.HistoryPath(settings.Path)])));
+        using var media = Probe(trim);
+        Assert.NotEmpty(media.RootElement.GetProperty("streams").EnumerateArray());
+    }
+
+    [UiFact]
+    public void BlockedHistoryWarnsWithoutLosingTheVideo()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        var history = SavedOutput.HistoryPath(settings.Path);
+        const string unrelated = "A different program wrote this file.\n";
+        File.WriteAllText(history, unrelated);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var trim = Path.Combine(settings.Path, "test.mp4");
+        app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
+
+        var warning = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId("SaveHistoryWarning")),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false
+        ).Result;
+        Assert.NotNull(warning);
+        Assert.Contains(Path.GetFileName(history), warning.Name);
+        Assert.Equal(unrelated, File.ReadAllText(history));
         using var media = Probe(trim);
         Assert.NotEmpty(media.RootElement.GetProperty("streams").EnumerateArray());
     }

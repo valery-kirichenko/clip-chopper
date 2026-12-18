@@ -15,7 +15,8 @@ public sealed record ExportResult(
     string? TrimPath = null,
     string? SharePath = null,
     string? Error = null,
-    string? UnavailableEncoder = null);
+    string? UnavailableEncoder = null,
+    string? HistoryWarning = null);
 
 public sealed record ExportPreview(
     SaveMode Mode, EncodingRange Range, VideoSettings Video, AudioSelection Audio, CropRegion? Crop,
@@ -117,6 +118,7 @@ public sealed class ClipExport
         Action<ExportStage, double?> progress)
     {
         string? trim = null;
+        string? historyWarning = null;
         try
         {
             var plan = Plan(range, crop, pickedFile);
@@ -131,22 +133,22 @@ public sealed class ClipExport
             if (Mode == SaveMode.ShareOnly)
             {
                 await EncodeAsync(source, output, _settings.Audio, range);
-                return new ExportResult(SharePath: output.Publish());
+                return Finish(share: Publish(output, share: true));
             }
 
             await ClipTrimmer.TrimAsync(source, output.TemporaryPath, range.Start, range.Stop,
                 streams.ForTrim(plan.First.Extension), value => progress(ExportStage.Trimming, value),
                 Mode == SaveMode.Crop ? crop : null);
-            trim = output.Publish();
+            trim = Publish(output, share: false);
             if (plan.Second == null)
             {
-                return new ExportResult(TrimPath: trim);
+                return Finish();
             }
 
             // A re-check can finish while FFmpeg writes the trim.
             if (await UnavailableEncoderAsync() is { } unavailable)
             {
-                return new ExportResult(TrimPath: trim, UnavailableEncoder: unavailable);
+                return Finish(unavailable: unavailable);
             }
 
             using var copy = new PendingOutput(plan.Second);
@@ -159,7 +161,7 @@ public sealed class ClipExport
                 await EncodeAsync(source, copy, _settings.Audio, range);
             }
 
-            return new ExportResult(trim, copy.Publish());
+            return Finish(share: Publish(copy, share: true));
         }
         catch (Exception exception)
         {
@@ -167,7 +169,17 @@ public sealed class ClipExport
                 ? $"FFmpeg exit code {processError.Result.ExitCode}.{Environment.NewLine}" +
                     string.Join(Environment.NewLine, processError.Result.StandardError)
                 : exception.Message;
-            return new ExportResult(TrimPath: trim, Error: log);
+            return Finish(error: log);
+        }
+
+        ExportResult Finish(string? share = null, string? error = null, string? unavailable = null) =>
+            new(trim, share, error, unavailable, historyWarning);
+
+        string Publish(PendingOutput output, bool share)
+        {
+            var path = output.Publish();
+            historyWarning = SaveHistory.Append(_source.File.FullName, range, path, share) ?? historyWarning;
+            return path;
         }
 
         Task EncodeAsync(string input, PendingOutput output, AudioSelection audio, EncodingRange? marks)

@@ -103,7 +103,10 @@ public sealed class QuickSaveTests
         using var restarted = clip.OpenInAppWithSettings(settings.Path);
         var custom = Path.Combine(folder.Path, name);
         SaveAndWait(restarted, custom);
-        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path)));
+        var entry = Assert.Single(SavedOutput.Read(folder.Path));
+        Assert.Equal(Path.GetRelativePath(folder.Path, clip.ClipPath), entry.Source);
+        Assert.Equal(name, entry.Output);
+        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path).Except([SavedOutput.HistoryPath(folder.Path)])));
 
         var advanced = restarted.OpenAdvancedSave();
         advanced.SelectTab("Output");
@@ -114,7 +117,9 @@ public sealed class QuickSaveTests
         Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
         SaveAndWait(restarted, Path.Combine(source, name));
-        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path)));
+        Assert.Equal(entry, Assert.Single(SavedOutput.Read(folder.Path)));
+        Assert.Equal(clip.FileName, Assert.Single(SavedOutput.Read(source)).Source);
+        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path).Except([SavedOutput.HistoryPath(folder.Path)])));
     }
 
     [UiFact]
@@ -139,7 +144,10 @@ public sealed class QuickSaveTests
 
         Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(earlier));
         var folder = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
-        Assert.Equal(next, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier])));
+        var entry = Assert.Single(SavedOutput.Read(folder));
+        Assert.Equal("share", entry.Kind);
+        Assert.Equal(Path.GetFileName(next), entry.Output);
+        Assert.Equal(next, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier, SavedOutput.HistoryPath(folder)])));
         using var media = Probe(next);
         var streams = media.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
@@ -184,6 +192,7 @@ public sealed class QuickSaveTests
 
         SaveAndWait(restarted, Path.Combine(directory, share));
         Assert.True(File.Exists(Path.Combine(directory, trim)));
+        Assert.Equal([trim, share], SavedOutput.Read(directory).Select(item => item.Output));
         Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(existing));
     }
 

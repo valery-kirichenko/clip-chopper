@@ -729,6 +729,17 @@ public sealed partial class MainWindow : Window
             {
                 await ShowSaveErrorAsync(export.Mode, result.TrimPath != null, log);
             }
+            if (result.HistoryWarning is { } warning)
+            {
+                var message = new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap };
+                AutomationProperties.SetAutomationId(message, "SaveHistoryWarning");
+                await ShowDialogAsync(new ContentDialog
+                {
+                    Title = "Could not update save history",
+                    Content = message,
+                    CloseButtonText = "Close",
+                });
+            }
         }
         catch (Exception exception)
         {

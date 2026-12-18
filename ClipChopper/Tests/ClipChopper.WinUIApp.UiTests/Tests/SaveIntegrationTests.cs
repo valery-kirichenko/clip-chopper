@@ -69,7 +69,11 @@ public sealed class SaveIntegrationTests
         }
 
         Assert.Equal(previousCopy, File.ReadAllText(existing));
-        Assert.Equal(trim, Assert.Single(Directory.GetFiles(folder.Path).Except([existing])));
+        var entry = Assert.Single(SavedOutput.Read(folder.Path));
+        Assert.Equal(Path.GetRelativePath(folder.Path, clip.ClipPath), entry.Source);
+        Assert.Equal(Path.GetFileName(trim), entry.Output);
+        Assert.Equal("trim", entry.Kind);
+        Assert.Equal(trim, Assert.Single(Directory.GetFiles(folder.Path).Except([existing, SavedOutput.HistoryPath(folder.Path)])));
         using var output = Probe(trim);
         Assert.Contains(output.RootElement.GetProperty("streams").EnumerateArray(),
             stream => stream.GetProperty("codec_name").GetString() == "wmav2");
@@ -126,6 +130,98 @@ public sealed class SaveIntegrationTests
             Assert.Equal(preview.TrimPath, saved.TrimPath);
             Assert.Equal(preview.SharePath, saved.SharePath);
             Assert.True(File.Exists(saved.SharePath));
+            var original = Path.GetRelativePath(folder.Path, clip.ClipPath);
+            Assert.NotNull(saved.TrimPath);
+            Assert.NotNull(saved.SharePath);
+            var trim = new SavedOutput(original, range.Start, range.Stop, Path.GetFileName(saved.TrimPath), "trim");
+            var share = new SavedOutput(original, range.Start, range.Stop, Path.GetFileName(saved.SharePath), "share");
+            Assert.Equal(new[] { trim, share }, SavedOutput.Read(folder.Path));
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
+    public enum HistoryProblem { Locked, ReadOnly, Incomplete, OtherFile }
+
+    [Theory]
+    [InlineData(HistoryProblem.Locked)]
+    [InlineData(HistoryProblem.ReadOnly)]
+    [InlineData(HistoryProblem.Incomplete)]
+    [InlineData(HistoryProblem.OtherFile)]
+    public async Task RepeatedSavesKeepEarlierMarksAndSurviveAHistoryFailure(HistoryProblem problem)
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        using var folder = new TestSettingsFolder();
+        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
+        var settings = preferences.Settings with
+        {
+            Video = _settings.VideoSettings with { Reencode = false },
+            OutputFolder = folder.Path,
+        };
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory);
+        var range = new EncodingRange(TimeSpan.FromSeconds(1.25), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(10));
+        var streams = new ClipStreams([0], [1], [], []);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            var export = new ClipExport(source, settings, false, encoders);
+            var first = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+            Assert.Null(first.Error);
+            Assert.Null(first.HistoryWarning);
+            var history = SavedOutput.HistoryPath(folder.Path);
+            var original = File.ReadAllBytes(history);
+            if (problem == HistoryProblem.Incomplete)
+            {
+                File.WriteAllBytes(history, original[..^2]);
+            }
+            else if (problem == HistoryProblem.OtherFile)
+            {
+                File.WriteAllText(history, "This file belongs to another application.\n");
+            }
+
+            var before = File.ReadAllBytes(history);
+            var info = new FileInfo(history);
+            try
+            {
+                info.IsReadOnly = problem == HistoryProblem.ReadOnly;
+                using var fileLock = problem == HistoryProblem.Locked
+                    ? File.Open(history, FileMode.Open, FileAccess.Read, FileShare.None)
+                    : null;
+                var blocked = await export.SaveAsync(range, streams, null, null, (_, _) => { });
+                Assert.Null(blocked.Error);
+                Assert.NotNull(blocked.HistoryWarning);
+                Assert.True(File.Exists(blocked.TrimPath));
+            }
+            finally
+            {
+                if (problem == HistoryProblem.ReadOnly && File.Exists(history))
+                {
+                    info.IsReadOnly = false;
+                }
+            }
+
+            Assert.Equal(before, File.ReadAllBytes(history));
+            if (problem is HistoryProblem.Incomplete or HistoryProblem.OtherFile)
+            {
+                File.WriteAllBytes(history, original);
+            }
+
+            var later = range with { Start = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromSeconds(7.5) };
+            var last = await export.SaveAsync(later, streams, null, null, (_, _) => { });
+            Assert.Null(last.Error);
+            Assert.Null(last.HistoryWarning);
+            Assert.NotEqual(first.TrimPath, last.TrimPath);
+            var entries = SavedOutput.Read(folder.Path);
+            Assert.Equal(2, entries.Length);
+            Assert.Equal(Path.GetFileName(first.TrimPath), entries[0].Output);
+            Assert.Equal(range.Start, entries[0].Start);
+            Assert.Equal(Path.GetFileName(last.TrimPath), entries[1].Output);
+            Assert.Equal(later.Stop, entries[1].End);
         }
         finally
         {
