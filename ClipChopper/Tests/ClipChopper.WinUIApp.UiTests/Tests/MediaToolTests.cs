@@ -12,15 +12,14 @@ public sealed class MediaToolTests
     }
 
     [Fact]
-    public void AChildThatWaitsForInputCannotBlockTheRun()
+    public void TimeoutStopsFFmpegEvenWhenItIgnoresStandardInput()
     {
-        // The child waits for input until the parent closes the pipe.
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c set /p value=")
-        {
-            RedirectStandardInput = true,
-        };
+        // A surviving encoder keeps the host job busy beyond the test boundary.
+        var duration = 3 * (int)Math.Ceiling(UiTiming.Timeout.TotalSeconds);
+        var command = $"-nostdin -v error -re -f lavfi -i color=size=16x16:rate=1:duration={duration} -f null -";
+        var start = new ProcessStartInfo(TestClipFixture.FFmpegPath, command);
 
-        Assert.Throws<TimeoutException>(() => MediaTool.Run(start, "input wait", TimeSpan.FromMilliseconds(100)));
+        Assert.Throws<TimeoutException>(() => MediaTool.Run(start, "real-time video", TimeSpan.FromMilliseconds(300)));
     }
 
     [Fact]
