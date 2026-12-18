@@ -133,13 +133,16 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
     internal void ShowShareMode(AdvancedSaveSettings settings)
     {
-        var mode = settings.Mode(IsCropping);
-        SeparateFile.IsEnabled = mode is not (SaveMode.Trim or SaveMode.Crop);
+        var mode = settings.Mode;
+        SeparateFile.IsEnabled = mode != SaveMode.Trim;
         ShareSource.Visibility = mode is SaveMode.TrimAndShare or SaveMode.ShareFromTrim ? Visibility.Visible : Visibility.Collapsed;
         FileTypes.IsEnabled = mode != SaveMode.ShareOnly;
         ShareHint.Text = mode switch
         {
-            SaveMode.Crop => "Save only the cropped video in the trim file type.",
+            SaveMode.Trim when IsCropping => "Save only the cropped trim. Crop requires H.264 (NVIDIA).",
+            SaveMode.ShareOnly when IsCropping => "Save only a cropped MP4 from the original marks.",
+            SaveMode.ShareFromTrim when IsCropping => "Save the cropped trim and make an MP4 from that trim.",
+            SaveMode.TrimAndShare when IsCropping => "Apply the same crop to the trim and the MP4 from the original marks.",
             SaveMode.Trim => "Keep as is saves only the trim. Choose Re-encode on the Video tab to create an MP4.",
             SaveMode.ShareOnly => "Save only an MP4 from the original marks.",
             SaveMode.ShareFromTrim => "Save the trim and an MP4. Both can start at an earlier keyframe.",

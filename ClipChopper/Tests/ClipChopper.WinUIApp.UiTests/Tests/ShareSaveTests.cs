@@ -234,7 +234,7 @@ public sealed class ShareSaveTests
     }
 
     [UiFact]
-    public void CropRestoresTheTrimTypeUntilTheUserTurnsItOff()
+    public void CropKeepsTheOutputChoiceAndAllowsBothFiles()
     {
         using var settings = new TestSettingsFolder();
         WriteCpuProfile(settings);
@@ -245,8 +245,15 @@ public sealed class ShareSaveTests
         Assert.False(advanced.HasControl("FileTypes"));
 
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        Assert.False(advanced.HasControl("FileTypes"));
+        Assert.Contains("cropped MP4", advanced.ShareHint);
+
+        advanced.ToggleSeparateFile();
         Assert.True(advanced.HasControl("FileTypes"));
-        Assert.Contains("cropped", advanced.ShareHint);
+        Assert.Contains("same crop", advanced.ShareHint);
+        advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
+        Assert.Contains("cropped trim", advanced.ShareHint);
+        advanced.ToggleSeparateFile();
 
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
         Assert.False(advanced.HasControl("FileTypes"));

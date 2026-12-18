@@ -92,7 +92,7 @@ internal static class ClipProbe
 
     internal static JsonDocument Probe(string path)
     {
-        return Probe(path, "-show_entries", "stream=codec_type,codec_name,codec_tag_string,height,avg_frame_rate,duration:stream_tags=encoder");
+        return Probe(path, "-show_entries", "stream=codec_type,codec_name,codec_tag_string,width,height,avg_frame_rate,duration:stream_tags=encoder");
     }
 
     private static JsonDocument Probe(string path, params string[] arguments)

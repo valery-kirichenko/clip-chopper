@@ -28,6 +28,7 @@ public sealed class ClipExport
     private readonly VideoFile _source;
     private readonly AdvancedSaveSettings _settings;
     private readonly EncoderCheck _encoders;
+    private readonly bool _crop;
     // A preview can describe the actual FFmpeg destinations without creating either file.
     private readonly string _firstToken = Path.GetRandomFileName();
     private readonly string _secondToken = Path.GetRandomFileName();
@@ -37,10 +38,12 @@ public sealed class ClipExport
         _source = source;
         _settings = settings;
         _encoders = encoders;
-        Mode = settings.Mode(crop);
+        _crop = crop;
     }
 
-    public SaveMode Mode { get; }
+    public SaveMode Mode => _settings.Mode;
+
+    public bool RequiresCropEncoder => _crop && Mode != SaveMode.ShareOnly;
 
     private VideoExtension InitialType => Mode == SaveMode.ShareOnly
         ? VideoExtension.Mp4
@@ -61,17 +64,22 @@ public sealed class ClipExport
     }
 
     public bool Matches(VideoFile source, AdvancedSaveSettings settings, bool crop) =>
-        _source == source && _settings == settings && Mode == settings.Mode(crop);
+        _source == source && _settings == settings && _crop == crop;
 
     public async Task<string?> UnavailableEncoderAsync()
     {
-        var encoder = Mode switch
+        if (!_crop && Mode == SaveMode.Trim)
         {
-            SaveMode.Trim => null,
-            SaveMode.Crop => EditorDefaults.CropEncoder,
-            _ => _settings.Video.Encoder,
-        };
-        return encoder != null && !(await _encoders.Current).Contains(encoder) ? encoder : null;
+            return null;
+        }
+
+        var available = await _encoders.Current;
+        if (RequiresCropEncoder && !available.Contains(EditorDefaults.CropEncoder))
+        {
+            return EditorDefaults.CropEncoder;
+        }
+
+        return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder) ? _settings.Video.Encoder : null;
     }
 
     private OutputPlan Plan(EncodingRange range, CropRegion? crop, PickedFile? pickedFile)
@@ -86,7 +94,7 @@ public sealed class ClipExport
             throw new InvalidOperationException("Both marks must fit within the video.");
         }
 
-        if (Mode == SaveMode.Crop && (crop == null || !crop.HasPixels))
+        if (_crop && (crop == null || !crop.HasPixels))
         {
             throw new InvalidOperationException("Choose a crop area before saving.");
         }
@@ -96,6 +104,7 @@ public sealed class ClipExport
 
     public async Task<ExportPreview> PreviewAsync(EncodingRange range, ClipStreams streams, CropRegion? crop)
     {
+        crop = _crop ? crop : null;
         var plan = Plan(range, crop, null);
         if (await UnavailableEncoderAsync() is { } missing)
         {
@@ -121,6 +130,7 @@ public sealed class ClipExport
         string? historyWarning = null;
         try
         {
+            crop = _crop ? crop : null;
             var plan = Plan(range, crop, pickedFile);
             var source = _source.File.FullName;
 
@@ -143,7 +153,7 @@ public sealed class ClipExport
                 range.Stop,
                 streams.ForTrim(plan.First.Extension),
                 value => progress?.Invoke(ExportStage.Trimming, value),
-                Mode == SaveMode.Crop ? crop : null
+                crop
             );
             trim = Publish(output, share: false);
             if (plan.Second == null)
@@ -152,9 +162,9 @@ public sealed class ClipExport
             }
 
             // A re-check can finish while FFmpeg writes the trim.
-            if (await UnavailableEncoderAsync() is { } unavailable)
+            if (!(await _encoders.Current).Contains(_settings.Video.Encoder))
             {
-                return Finish(unavailable: unavailable);
+                return Finish(unavailable: _settings.Video.Encoder);
             }
 
             using var copy = new PendingOutput(plan.Second);
@@ -197,7 +207,8 @@ public sealed class ClipExport
                 _settings.Video,
                 audio,
                 value => progress?.Invoke(ExportStage.Encoding, value),
-                marks
+                marks,
+                crop
             );
         }
     }

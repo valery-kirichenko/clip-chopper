@@ -27,6 +27,7 @@ internal static class ExportDetails
         var length = range.Stop - range.Start;
         long? trimBytes = null;
         long? shareBytes = null;
+        IMediaAnalysis? media = null;
         if (mode != SaveMode.ShareOnly)
         {
             var trim = ClipTrimmer.Build(
@@ -35,12 +36,12 @@ internal static class ExportDetails
                 range.Start,
                 range.Stop,
                 streams.ForTrim(plan.First.Extension),
-                mode == SaveMode.Crop ? crop : null
+                crop
             );
             commands.Add(Command(trim));
-            if (mode == SaveMode.Crop)
+            if (crop != null)
             {
-                var media = await FFProbe.AnalyseAsync(source.File.FullName);
+                media = await FFProbe.AnalyseAsync(source.File.FullName);
                 var tracks = media.AudioStreams.Where(track => streams.Audio.Contains(track.Index));
                 trimBytes = Estimate(length, EditorDefaults.CropBitrateKbps * 1000L, tracks, AudioMode.Copy, warnings);
             }
@@ -53,13 +54,16 @@ internal static class ExportDetails
         var shareFile = mode == SaveMode.ShareOnly ? plan.First : plan.Second;
         if (shareFile != null)
         {
-            var media = await FFProbe.AnalyseAsync(source.File.FullName);
+            media ??= await FFProbe.AnalyseAsync(source.File.FullName);
             var input = ShareInput.FromRecording(media);
             var fromTrim = mode == SaveMode.ShareFromTrim;
             if (fromTrim)
             {
                 input = input.InTrim(streams);
-                warnings.Add("The trim can start at an earlier keyframe. The final duration and bitrate may differ.");
+                if (crop == null)
+                {
+                    warnings.Add("The trim can start at an earlier keyframe. The final duration and bitrate may differ.");
+                }
             }
 
             var bitrate = settings.Video.BitrateKbps * 1000L ?? input.VideoBitrate;
@@ -71,7 +75,8 @@ internal static class ExportDetails
                     input,
                     settings.Video,
                     fromTrim ? streams.AudioInTrim(settings.Audio) : settings.Audio,
-                    fromTrim ? null : range
+                    fromTrim ? null : range,
+                    crop
                 );
                 commands.Add(Command(share));
                 var tracks = media.AudioStreams.Where(track =>

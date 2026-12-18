@@ -20,5 +20,4 @@ public static class EditorDefaults
     public const string CropEncoder = "h264_nvenc";
     public const string CropPreset = "p7";
     public const int CropBitrateKbps = 20_000;
-    public const string ToneMapFormat = "nv12";
 }

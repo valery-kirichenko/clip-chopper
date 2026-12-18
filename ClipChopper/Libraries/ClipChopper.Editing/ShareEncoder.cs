@@ -43,12 +43,13 @@ internal static class ShareEncoder
         VideoSettings profile,
         AudioSelection audio,
         Action<double> progress,
-        EncodingRange? range = null
+        EncodingRange? range,
+        CropRegion? crop
     )
     {
         var media = await FFProbe.AnalyseAsync(source);
         var duration = range is { } interval ? interval.Stop - interval.Start : media.Duration;
-        await Build(source, destination, ShareInput.FromRecording(media), profile, audio, range)
+        await Build(source, destination, ShareInput.FromRecording(media), profile, audio, range, crop)
             .NotifyOnPercentageProgress(progress, duration)
             .ProcessAsynchronously(throwOnError: true);
     }
@@ -59,14 +60,21 @@ internal static class ShareEncoder
         ShareInput input,
         VideoSettings profile,
         AudioSelection audio,
-        EncodingRange? range
+        EncodingRange? range,
+        CropRegion? crop
     )
     {
-        var videoOptions = VideoArguments.Build(profile, input.VideoBitrate);
+        // A finished trim already contains the crop and any tone mapping.
+        var sourceCrop = range == null ? null : crop;
+        var videoOptions = VideoArguments.Build(profile, input.VideoBitrate, sourceCrop);
         var audioOptions = AudioArguments.Build(audio, input.AudioIndices);
         return FFMpegArguments
             .FromFileInput(source, verifyExists: false, options =>
             {
+                if (sourceCrop is { IsBt2020: true })
+                {
+                    ClipTrimmer.ConfigureOpenCl(options);
+                }
                 if (range is { } marks)
                 {
                     options.WithStartTime(marks.Start).WithStopTime(marks.Stop);

@@ -38,23 +38,22 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
-    public void CropAndCopyOverrideTheShareChoiceWithoutChangingIt()
+    public void KeepAsIsOverridesTheShareChoiceWithoutChangingIt()
     {
         var preferences = new AdvancedSavePreferences(_file.Load(), _file);
         preferences.SetVideo(preferences.Settings.Video with { Reencode = true });
         preferences.SetShare(new ShareSettings(SeparateFile: true, UseTrimmedFile: true));
-        Assert.Equal(SaveMode.ShareFromTrim, preferences.Settings.Mode(crop: false));
+        Assert.Equal(SaveMode.ShareFromTrim, preferences.Settings.Mode);
 
         preferences.SetShare(preferences.Settings.Share with { SeparateFile = false });
-        Assert.Equal(SaveMode.Crop, preferences.Settings.Mode(crop: true));
-        Assert.Equal(SaveMode.ShareOnly, preferences.Settings.Mode(crop: false));
+        Assert.Equal(SaveMode.ShareOnly, preferences.Settings.Mode);
         preferences.SetVideo(preferences.Settings.Video with { Reencode = false });
-        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode(crop: false));
+        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
 
         var restarted = new AdvancedSavePreferences(_file.Load(), _file);
         restarted.SetVideo(restarted.Settings.Video with { Reencode = true });
         restarted.SetShare(restarted.Settings.Share with { SeparateFile = true });
-        Assert.Equal(SaveMode.ShareFromTrim, restarted.Settings.Mode(crop: false));
+        Assert.Equal(SaveMode.ShareFromTrim, restarted.Settings.Mode);
     }
 
     [Fact]

@@ -14,9 +14,8 @@ public sealed record AdvancedSaveSettings
     public VideoExtension? OutputExtension { get; init; }
     public string? OutputFolder { get; init; }
 
-    public SaveMode Mode(bool crop) => Share switch
+    public SaveMode Mode => Share switch
     {
-        _ when crop => SaveMode.Crop,
         _ when !Video.Reencode => SaveMode.Trim,
         { SeparateFile: false } => SaveMode.ShareOnly,
         { UseTrimmedFile: true } => SaveMode.ShareFromTrim,
