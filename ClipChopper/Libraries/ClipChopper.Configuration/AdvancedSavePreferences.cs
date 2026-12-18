@@ -1,116 +1,115 @@
 using System.Collections.Generic;
 using ClipChopper.Domain;
 
-namespace ClipChopper.Configuration
+namespace ClipChopper.Configuration;
+
+public sealed class AdvancedSavePreferences
 {
-    public sealed class AdvancedSavePreferences
+    private readonly SettingsFile _file;
+    private bool _unsavedShare;
+    private bool _unsavedDestination;
+    private NamingSettings _savedNaming;
+    private bool _unsavedNaming;
+
+    public AdvancedSavePreferences(AppSettings app, SettingsFile file)
     {
-        private readonly SettingsFile _file;
-        private bool _unsavedShare;
-        private bool _unsavedDestination;
-        private NamingSettings _savedNaming;
-        private bool _unsavedNaming;
-
-        public AdvancedSavePreferences(AppSettings app, SettingsFile file)
+        _file = file;
+        _savedNaming = app.NamingSettings;
+        Settings = new AdvancedSaveSettings
         {
-            _file = file;
-            _savedNaming = app.NamingSettings;
-            Settings = new AdvancedSaveSettings
-            {
-                OutputExtension = app.UserSettings.OutputExtension,
-                OutputFolder = app.UserSettings.OutputFolder,
-                Video = app.VideoSettings,
-                Presets = app.VideoPresets,
-                Audio = new AudioSelection(app.AudioSettings.Mode, []),
-                Share = app.ShareSettings,
-                Naming = app.NamingSettings,
-            };
+            OutputExtension = app.UserSettings.OutputExtension,
+            OutputFolder = app.UserSettings.OutputFolder,
+            Video = app.VideoSettings,
+            Presets = app.VideoPresets,
+            Audio = new AudioSelection(app.AudioSettings.Mode, []),
+            Share = app.ShareSettings,
+            Naming = app.NamingSettings,
+        };
+    }
+
+    public AdvancedSaveSettings Settings { get; private set; }
+    public bool HasUnsavedVideo { get; private set; }
+    public bool HasUnsavedAudio { get; private set; }
+    public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination || _unsavedNaming;
+    public string? NamingError => Settings.Naming.ValidationError();
+
+    // Save and preview must see the current text even while the user is still editing it.
+    public void SetNaming(NamingSettings naming)
+    {
+        Settings = Settings with { Naming = naming };
+    }
+
+    public void SaveNaming()
+    {
+        var naming = Settings.Naming;
+        if (naming == _savedNaming)
+        {
+            _unsavedNaming = false;
+            return;
         }
 
-        public AdvancedSaveSettings Settings { get; private set; }
-        public bool HasUnsavedVideo { get; private set; }
-        public bool HasUnsavedAudio { get; private set; }
-        public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination || _unsavedNaming;
-        public string? NamingError => Settings.Naming.ValidationError();
-
-        // Save and preview must see the current text even while the user is still editing it.
-        public void SetNaming(NamingSettings naming)
+        if (NamingError == null)
         {
-            Settings = Settings with { Naming = naming };
-        }
-
-        public void SaveNaming()
-        {
-            var naming = Settings.Naming;
-            if (naming == _savedNaming)
+            _unsavedNaming = !_file.TrySaveNaming(naming);
+            if (!_unsavedNaming)
             {
-                _unsavedNaming = false;
-                return;
-            }
-
-            if (NamingError == null)
-            {
-                _unsavedNaming = !_file.TrySaveNaming(naming);
-                if (!_unsavedNaming)
-                {
-                    _savedNaming = naming;
-                }
+                _savedNaming = naming;
             }
         }
+    }
 
-        public void SetEncoder(string encoder)
+    public void SetEncoder(string encoder)
+    {
+        SetVideo(Settings.Video.WithEncoder(encoder, Settings.Presets));
+    }
+
+    public void SetVideo(VideoSettings video)
+    {
+        if (video != Settings.Video || HasUnsavedVideo)
         {
-            SetVideo(Settings.Video.WithEncoder(encoder, Settings.Presets));
+            Settings = Settings with { Video = video };
+            HasUnsavedVideo = !_file.TrySaveVideo(video);
         }
+    }
 
-        public void SetVideo(VideoSettings video)
+    public void SetAudioMode(AudioMode mode)
+    {
+        Settings = Settings with { Audio = Settings.Audio with { Mode = mode } };
+        HasUnsavedAudio = !_file.TrySaveAudio(mode);
+    }
+
+    public void SelectTracks(IReadOnlyList<int> streamIndices)
+    {
+        // Track indices belong to one recording. Only the audio mode survives a restart.
+        Settings = Settings with { Audio = Settings.Audio with { StreamIndices = streamIndices } };
+    }
+
+    public void SetShare(ShareSettings share)
+    {
+        if (share != Settings.Share || _unsavedShare)
         {
-            if (video != Settings.Video || HasUnsavedVideo)
-            {
-                Settings = Settings with { Video = video };
-                HasUnsavedVideo = !_file.TrySaveVideo(video);
-            }
+            Settings = Settings with { Share = share };
+            _unsavedShare = !_file.TrySaveShare(share);
         }
+    }
 
-        public void SetAudioMode(AudioMode mode)
+    public void SetOutputExtension(VideoExtension? extension)
+    {
+        if (extension != Settings.OutputExtension)
         {
-            Settings = Settings with { Audio = Settings.Audio with { Mode = mode } };
-            HasUnsavedAudio = !_file.TrySaveAudio(mode);
-        }
-
-        public void SelectTracks(IReadOnlyList<int> streamIndices)
-        {
-            // Track indices belong to one recording. Only the audio mode survives a restart.
-            Settings = Settings with { Audio = Settings.Audio with { StreamIndices = streamIndices } };
-        }
-
-        public void SetShare(ShareSettings share)
-        {
-            if (share != Settings.Share || _unsavedShare)
-            {
-                Settings = Settings with { Share = share };
-                _unsavedShare = !_file.TrySaveShare(share);
-            }
-        }
-
-        public void SetOutputExtension(VideoExtension? extension)
-        {
-            if (extension != Settings.OutputExtension)
-            {
-                Settings = Settings with { OutputExtension = extension };
-                SaveOutput();
-            }
-        }
-
-        public void SetOutputFolder(string? folder)
-        {
-            Settings = Settings with { OutputFolder = folder };
+            Settings = Settings with { OutputExtension = extension };
             SaveOutput();
         }
+    }
 
-        private void SaveOutput()
-        {
-            _unsavedDestination = !_file.TrySaveOutput(Settings.OutputExtension, Settings.OutputFolder);
-        }
+    public void SetOutputFolder(string? folder)
+    {
+        Settings = Settings with { OutputFolder = folder };
+        SaveOutput();
+    }
+
+    private void SaveOutput()
+    {
+        _unsavedDestination = !_file.TrySaveOutput(Settings.OutputExtension, Settings.OutputFolder);
     }
 }

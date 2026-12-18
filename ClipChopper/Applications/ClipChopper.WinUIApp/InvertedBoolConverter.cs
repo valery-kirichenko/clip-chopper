@@ -5,13 +5,12 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.WinUIApp;
+
+internal class InvertedBoolConverter : BoolToObjectConverter
 {
-    internal class InvertedBoolConverter : BoolToObjectConverter
-    {
-        public InvertedBoolConverter() {
-            TrueValue = false;
-            FalseValue = true;
-        }
+    public InvertedBoolConverter() {
+        TrueValue = false;
+        FalseValue = true;
     }
 }

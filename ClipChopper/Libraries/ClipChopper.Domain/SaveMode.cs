@@ -1,11 +1,10 @@
-namespace ClipChopper.Domain
+namespace ClipChopper.Domain;
+
+public enum SaveMode
 {
-    public enum SaveMode
-    {
-        Trim,
-        Crop,
-        ShareOnly,
-        TrimAndShare,
-        ShareFromTrim,
-    }
+    Trim,
+    Crop,
+    ShareOnly,
+    TrimAndShare,
+    ShareFromTrim,
 }

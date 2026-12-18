@@ -5,76 +5,75 @@ using ClipChopper.Domain;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.WinUIApp;
+
+public sealed partial class AdvancedSaveAudioPage : Page
 {
-    public sealed partial class AdvancedSaveAudioPage : Page
+    public AdvancedSaveAudioPage()
     {
-        public AdvancedSaveAudioPage()
+        InitializeComponent();
+    }
+
+    internal void SetTracks(AdvancedSavePreferences preferences, ObservableCollection<AudioTrack> tracks)
+    {
+        var audio = preferences.Settings.Audio;
+        Tracks.ItemsSource = tracks;
+        foreach (var track in tracks.Where(track => audio.StreamIndices.Contains(track.StreamIndex)))
         {
-            InitializeComponent();
+            Tracks.SelectedItems.Add(track);
         }
 
-        internal void SetTracks(AdvancedSavePreferences preferences, ObservableCollection<AudioTrack> tracks)
+        UpdateSelectAll();
+        Tracks.SelectionChanged += (_, _) =>
         {
-            var audio = preferences.Settings.Audio;
-            Tracks.ItemsSource = tracks;
-            foreach (var track in tracks.Where(track => audio.StreamIndices.Contains(track.StreamIndex)))
-            {
-                Tracks.SelectedItems.Add(track);
-            }
-
+            var indices = Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
+            preferences.SelectTracks(indices);
             UpdateSelectAll();
-            Tracks.SelectionChanged += (_, _) =>
-            {
-                var indices = Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
-                preferences.SelectTracks(indices);
-                UpdateSelectAll();
-            };
+        };
 
-            CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
-            MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
-            ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
-            AudioError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
+        CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
+        MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
+        ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
+        AudioError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
+        AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
+
+        CopyTracks.Checked += (_, _) => Save(AudioMode.Copy);
+        MixTracks.Checked += (_, _) => Save(AudioMode.Mix);
+        ChooseTracks.Checked += (_, _) => Save(AudioMode.Selected);
+
+        void Save(AudioMode mode)
+        {
+            preferences.SetAudioMode(mode);
             AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
-
-            CopyTracks.Checked += (_, _) => Save(AudioMode.Copy);
-            MixTracks.Checked += (_, _) => Save(AudioMode.Mix);
-            ChooseTracks.Checked += (_, _) => Save(AudioMode.Selected);
-
-            void Save(AudioMode mode)
-            {
-                preferences.SetAudioMode(mode);
-                AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
-            }
         }
+    }
 
-        private void SelectAllTracks_Click(object sender, RoutedEventArgs e)
+    private void SelectAllTracks_Click(object sender, RoutedEventArgs e)
+    {
+        if (Tracks.Items.Count == 0)
         {
-            if (Tracks.Items.Count == 0)
-            {
-                SelectAllTracks.IsChecked = false;
-                return;
-            }
-
-            if (Tracks.SelectedItems.Count < Tracks.Items.Count)
-            {
-                Tracks.SelectAll();
-            }
-            else
-            {
-                Tracks.SelectedItems.Clear();
-            }
+            SelectAllTracks.IsChecked = false;
+            return;
         }
 
-        private void UpdateSelectAll()
+        if (Tracks.SelectedItems.Count < Tracks.Items.Count)
         {
-            var count = Tracks.SelectedItems.Count;
-            SelectAllTracks.IsChecked = count switch
-            {
-                0 => false,
-                _ when count == Tracks.Items.Count => true,
-                _ => null
-            };
+            Tracks.SelectAll();
         }
+        else
+        {
+            Tracks.SelectedItems.Clear();
+        }
+    }
+
+    private void UpdateSelectAll()
+    {
+        var count = Tracks.SelectedItems.Count;
+        SelectAllTracks.IsChecked = count switch
+        {
+            0 => false,
+            _ when count == Tracks.Items.Count => true,
+            _ => null
+        };
     }
 }

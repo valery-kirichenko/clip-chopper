@@ -16,18 +16,17 @@ using Windows.Foundation.Collections;
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
 
-namespace ClipChopper.WinUIApp
+namespace ClipChopper.WinUIApp;
+
+internal sealed partial class EncodingErrorContentDialog : ContentDialog
 {
-    internal sealed partial class EncodingErrorContentDialog : ContentDialog
+    public EncodingErrorViewModel ViewModel { get; }
+    public EncodingErrorContentDialog()
     {
-        public EncodingErrorViewModel ViewModel { get; }
-        public EncodingErrorContentDialog()
-        {
-            this.InitializeComponent();
-            ViewModel = new EncodingErrorViewModel();
-            this.DataContext = ViewModel;
-            this.Title = "Error";
-            this.CloseButtonText = "Close";
-        }
+        this.InitializeComponent();
+        ViewModel = new EncodingErrorViewModel();
+        this.DataContext = ViewModel;
+        this.Title = "Error";
+        this.CloseButtonText = "Close";
     }
 }

@@ -1,38 +1,37 @@
 using ClipChopper.Domain;
 
-namespace ClipChopper.Configuration
+namespace ClipChopper.Configuration;
+
+public enum SortAttributeEnum
 {
-    public enum SortAttributeEnum
-    {
-        Name,
-        Date,
-        Size,
-    }
+    Name,
+    Date,
+    Size,
+}
 
-    public enum SortKindEnum
-    {
-        Ascending,
-        Descending,
-    }
+public enum SortKindEnum
+{
+    Ascending,
+    Descending,
+}
 
-    internal sealed class UserSettingsInput
-    {
-        public string? OutputExtension { get; set; }
-        public string? OutputFolder { get; set; }
-        public string? PreviousPath { get; set; }
-        public string? SortAttribute { get; set; }
-        public string? SortKind { get; set; }
-    }
+internal sealed class UserSettingsInput
+{
+    public string? OutputExtension { get; set; }
+    public string? OutputFolder { get; set; }
+    public string? PreviousPath { get; set; }
+    public string? SortAttribute { get; set; }
+    public string? SortKind { get; set; }
+}
 
-    public sealed record UserSettings
-    {
-        public VideoExtension? OutputExtension { get; init; }
-        public string? OutputFolder { get; init; }
-        public string? PreviousPath { get; init; }
-        public string? SortAttribute { get; init; }
-        public string? SortKind { get; init; }
+public sealed record UserSettings
+{
+    public VideoExtension? OutputExtension { get; init; }
+    public string? OutputFolder { get; init; }
+    public string? PreviousPath { get; init; }
+    public string? SortAttribute { get; init; }
+    public string? SortKind { get; init; }
 
-        public SortAttributeEnum SortBy => System.Enum.Parse<SortAttributeEnum>(SortAttribute ?? nameof(SortAttributeEnum.Name));
-        public SortKindEnum Order => System.Enum.Parse<SortKindEnum>(SortKind ?? nameof(SortKindEnum.Ascending));
-    }
+    public SortAttributeEnum SortBy => System.Enum.Parse<SortAttributeEnum>(SortAttribute ?? nameof(SortAttributeEnum.Name));
+    public SortKindEnum Order => System.Enum.Parse<SortKindEnum>(SortKind ?? nameof(SortKindEnum.Ascending));
 }
