@@ -22,7 +22,7 @@ public sealed record AppLaunchOptions
     public Point? WindowPosition { get; init; } = new Point(100, 100);
 
     /// <summary>
-    /// The window size in physical pixels. Leave both sizes null to let the app size its own window.
+    /// The window size in physical pixels. Set the size options to null to let the app size its own window.
     /// </summary>
     public Size? WindowSize { get; init; } = DefaultWindowSize;
 

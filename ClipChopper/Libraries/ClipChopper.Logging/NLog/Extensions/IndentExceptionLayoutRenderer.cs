@@ -22,17 +22,17 @@ namespace NLog.Extension;
 public sealed class IndentExceptionLayoutRenderer : LayoutRenderer
 {
     /// <summary>
-    /// Default stack trace indent in .NET is 3 space characters.
+    /// The indentation that .NET adds to stack frames.
     /// </summary>
     private const string DefaultStackTraceIndent = "   ";
 
     /// <summary>
-    /// Indent before exception type (default: 4 space characters).
+    /// Indentation before the exception type.
     /// </summary>
     public string Indent { get; set; } = GenerateWhiteSpaceString(4);
 
     /// <summary>
-    /// Indent between each stack trace line (default: 8 space characters).
+    /// Indentation for each stack frame.
     /// </summary>
     public string StackTraceIndent { get; set; } = GenerateWhiteSpaceString(8);
 
@@ -47,7 +47,7 @@ public sealed class IndentExceptionLayoutRenderer : LayoutRenderer
     public string AfterType { get; set; } = "";
 
     /// <summary>
-    /// Separator between exception type and message (default: 1 space character).
+    /// Separator between the exception type and its message.
     /// </summary>
     public string Separator { get; set; } = " ";
 

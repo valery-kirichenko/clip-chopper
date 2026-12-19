@@ -46,8 +46,7 @@ public static class CaptureRegions
     }
 
     /// <summary>
-    /// A band of the title bar, in the middle of the window width and of the title bar height.
-    /// The title bar is 32 logical pixels high. The title bar has no controls in the middle of the window width.
+    /// Samples the center of the title bar to avoid the window controls.
     /// </summary>
     public static Rectangle TitleBar(Rectangle windowBounds, uint windowDpi)
     {
