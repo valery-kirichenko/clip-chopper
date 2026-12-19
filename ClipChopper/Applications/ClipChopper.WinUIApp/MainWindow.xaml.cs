@@ -329,7 +329,7 @@ public sealed partial class MainWindow : Window
 
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (_clip.Range != fragment)
+            if (_closing || _clip.Range != fragment)
             {
                 return;
             }
@@ -342,6 +342,7 @@ public sealed partial class MainWindow : Window
             var margin = FragmentRange.Margin;
             margin.Left = marginValue;
             FragmentRange.Margin = margin;
+            SelectionLabel.Text = $"Selection   {ClipTime.Format(fragment.Start)} – {ClipTime.Format(fragment.Stop)}";
             if (_launchOptions.ExposeRange)
             {
                 var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);
@@ -512,6 +513,7 @@ public sealed partial class MainWindow : Window
         SelectionRectangle.Width = 0;
         SelectionRectangle.Height = 0;
         FragmentRange.Width = 0;
+        SelectionLabel.Text = source == null ? "Open a video to start" : string.Empty;
         if (_launchOptions.ExposeRange)
         {
             AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
@@ -692,7 +694,7 @@ public sealed partial class MainWindow : Window
                 var check = export.UnavailableEncoderAsync();
                 if (!check.IsCompleted)
                 {
-                    ShowProgress("Checking encoders…", null);
+                    ShowProgress("Checking encoders…", null, string.Empty);
                 }
                 var missing = await check;
                 EndProgress();
@@ -808,9 +810,24 @@ public sealed partial class MainWindow : Window
 
     private void ProgressTimer_Tick(object? sender, object? args) => _saveProgress?.Refresh();
 
-    private void ShowProgress(string label, int? percent)
+    private void StatusBar_SizeChanged(object sender, SizeChangedEventArgs args)
     {
-        ExportLabel.Text = label;
+        ExportTime.Visibility = args.NewSize.Width >= 680 ? Visibility.Visible : Visibility.Collapsed;
+        ExportBar.Visibility = args.NewSize.Width >= 480 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowProgress(string label, int? percent, string time)
+    {
+        if (ExportLabel.Text != label)
+        {
+            ExportLabel.Text = label;
+        }
+        ExportPercent.Text = percent == null ? string.Empty : $"{percent}%";
+        if (ExportTime.Text != time)
+        {
+            ExportTime.Text = time;
+            ToolTipService.SetToolTip(ExportPanel, time.Length == 0 ? null : time);
+        }
         ExportBar.IsIndeterminate = percent == null;
         ExportBar.Value = percent ?? 0;
         ExportPanel.Visibility = Visibility.Visible;
@@ -856,33 +873,37 @@ public sealed partial class MainWindow : Window
             }
 
             var status = _estimate.Read(_clock.Elapsed);
-            editor.ShowProgress(Describe(status), status.Percent);
+            editor.ShowProgress(DescribeStage(status), status.Percent, DescribeTime(status));
         }
 
-        private static string Describe(ExportStatus status)
+        private static string DescribeStage(ExportStatus status)
         {
             var trim = status.Stage == ExportStage.Trimming;
             if (status.IsFinishing)
             {
                 return trim ? "Finishing trim…" : "Finishing MP4…";
             }
-            if (status.Percent is not int percent)
+            if (status.Percent == null)
             {
                 return trim ? "Trimming…" : "Preparing MP4…";
             }
 
-            var label = trim ? $"Trimming {percent}%" : $"Encoding MP4 {percent}%";
+            return trim ? "Trimming" : "Encoding MP4";
+        }
+
+        private static string DescribeTime(ExportStatus status)
+        {
             if (status.IsOverdue)
             {
-                return label + " · Taking longer than expected";
+                return "Taking longer than expected";
             }
             if (status.Remaining is not TimeSpan left)
             {
-                return label;
+                return string.Empty;
             }
 
             var time = left.TotalMinutes >= 1 ? $"{Math.Round(left.TotalMinutes, MidpointRounding.AwayFromZero)} min" : $"{Math.Ceiling(left.TotalSeconds)} s";
-            return $"{label} · About {time} left in this step";
+            return $"About {time} left in this step";
         }
     }
 

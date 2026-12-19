@@ -62,7 +62,8 @@ Select **Apply** to set both marks. An invalid range leaves both marks unchanged
 Select **Save** or press `Ctrl+S` to write the clip beside the source video without a dialog.
 For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the next trim is `Trimmed game (1).mp4`.
 
-The progress bar shows the current step. The percentage starts over for the compressed MP4.
+The status bar below the controls shows the selected range. During a save it shows the current step.
+The percentage starts over for the compressed MP4.
 Once FFmpeg reports enough progress, the editor estimates the time left in that step.
 If the estimate expires, the editor reports the delay instead of counting down to zero.
 
