@@ -62,6 +62,10 @@ Select **Apply** to set both marks. An invalid range leaves both marks unchanged
 Select **Save** or press `Ctrl+S` to write the clip beside the source video without a dialog.
 For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the next trim is `Trimmed game (1).mp4`.
 
+The progress bar shows the current step. The percentage starts over for the compressed MP4.
+Once FFmpeg reports enough progress, the editor estimates the time left in that step.
+If the estimate expires, the editor reports the delay instead of counting down to zero.
+
 - To change the destination, open **Advanced Save → Output → Choose folder**. The app remembers the folder.
 - Select **Use source folder** to save beside each recording again.
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.

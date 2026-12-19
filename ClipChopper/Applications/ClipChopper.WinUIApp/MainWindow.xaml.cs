@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Windows.Storage;
@@ -52,6 +53,8 @@ public sealed partial class MainWindow : Window
     private readonly SettingsFile _settingsFile;
     private AdvancedSaveWindow? _advancedSaveWindow;
     private ClipExport? _previewExport;
+    private SaveProgress? _saveProgress;
+    private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _closing;
     private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
@@ -200,9 +203,12 @@ public sealed partial class MainWindow : Window
         RestoreWindow(appSettings.WindowSettings);
         var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
         _encoders = new EncoderCheck(ffmpegFolder, candidates);
+        _progressTimer.Tick += ProgressTimer_Tick;
         Closed += (_, _) =>
         {
             _closing = true;
+            _progressTimer.Tick -= ProgressTimer_Tick;
+            EndProgress();
             _encoders.Dispose();
             _advancedSaveWindow?.Close();
         };
@@ -683,7 +689,13 @@ public sealed partial class MainWindow : Window
 
             async Task<bool> CanSaveAsync()
             {
-                var missing = await export.UnavailableEncoderAsync();
+                var check = export.UnavailableEncoderAsync();
+                if (!check.IsCompleted)
+                {
+                    ShowProgress("Checking encoders…", null);
+                }
+                var missing = await check;
+                EndProgress();
                 if (!CanUpdateSaveControls || _clip.Source != video || _clip.Range != fragment ||
                     settings != _preferences.Settings || cropping != (CropButton.IsChecked == true) ||
                     range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
@@ -719,7 +731,11 @@ public sealed partial class MainWindow : Window
             }
 
             _previewExport = null;
-            var result = await export.SaveAsync(range, ReadStreams(), crop, selection, new SaveProgress(this));
+            _saveProgress = new SaveProgress(this, export.Mode);
+            _saveProgress.Refresh();
+            _progressTimer.Start();
+            var result = await export.SaveAsync(range, ReadStreams(), crop, selection, _saveProgress);
+            EndProgress();
             if (!CanUpdateSaveControls)
             {
                 return;
@@ -747,6 +763,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            EndProgress();
             if (CanUpdateSaveControls)
             {
                 await ShowSaveErrorAsync(export.Mode, false, exception.Message);
@@ -757,7 +774,6 @@ public sealed partial class MainWindow : Window
             // A cancelled picker can resume here while WinUI drains the dispatcher queue.
             if (CanUpdateSaveControls)
             {
-                SaveButtonText.Text = "Save";
                 SaveAsMenuItem.IsEnabled = true;
                 SaveAction.IsEnabled = true;
             }
@@ -790,18 +806,83 @@ public sealed partial class MainWindow : Window
         return ShowDialogAsync(dialog);
     }
 
-    private sealed class SaveProgress(MainWindow editor) : IProgress<ExportProgress>
+    private void ProgressTimer_Tick(object? sender, object? args) => _saveProgress?.Refresh();
+
+    private void ShowProgress(string label, int? percent)
     {
+        ExportLabel.Text = label;
+        ExportBar.IsIndeterminate = percent == null;
+        ExportBar.Value = percent ?? 0;
+        ExportPanel.Visibility = Visibility.Visible;
+    }
+
+    private void EndProgress()
+    {
+        if (_saveProgress != null)
+        {
+            _saveProgress = null;
+            _progressTimer.Stop();
+        }
+        if (CanUpdateSaveControls)
+        {
+            ExportBar.IsIndeterminate = false;
+            ExportPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private sealed class SaveProgress(MainWindow editor, SaveMode mode) : IProgress<ExportProgress>
+    {
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
+        private readonly ExportEstimate _estimate = new(mode == SaveMode.ShareOnly ? ExportStage.Encoding : ExportStage.Trimming);
+
         public void Report(ExportProgress progress)
         {
+            var elapsed = _clock.Elapsed;
             editor.DispatcherQueue.TryEnqueue(() =>
             {
-                if (editor.CanUpdateSaveControls && !editor.SaveAction.IsEnabled)
+                if (editor._saveProgress == this)
                 {
-                    var label = progress.Stage == ExportStage.Encoding ? "Encoding" : "Trimming";
-                    editor.SaveButtonText.Text = progress.Percent is double percent ? $"{label} {Math.Round(percent)}%" : $"{label}...";
+                    _estimate.Report(progress, elapsed);
+                    Refresh();
                 }
             });
+        }
+
+        public void Refresh()
+        {
+            if (!editor.CanUpdateSaveControls)
+            {
+                return;
+            }
+
+            var status = _estimate.Read(_clock.Elapsed);
+            editor.ShowProgress(Describe(status), status.Percent);
+        }
+
+        private static string Describe(ExportStatus status)
+        {
+            var trim = status.Stage == ExportStage.Trimming;
+            if (status.IsFinishing)
+            {
+                return trim ? "Finishing trim…" : "Finishing MP4…";
+            }
+            if (status.Percent is not int percent)
+            {
+                return trim ? "Trimming…" : "Preparing MP4…";
+            }
+
+            var label = trim ? $"Trimming {percent}%" : $"Encoding MP4 {percent}%";
+            if (status.IsOverdue)
+            {
+                return label + " · Taking longer than expected";
+            }
+            if (status.Remaining is not TimeSpan left)
+            {
+                return label;
+            }
+
+            var time = left.TotalMinutes >= 1 ? $"{Math.Round(left.TotalMinutes, MidpointRounding.AwayFromZero)} min" : $"{Math.Ceiling(left.TotalSeconds)} s";
+            return $"{label} · About {time} left in this step";
         }
     }
 
