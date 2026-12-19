@@ -38,25 +38,31 @@ public sealed class ClipOpenStateTests
     {
         var clip = new ClipOpenState();
         var first = VideoFile.FromFile(new FileInfo("first.mp4"));
-        var pending = new TaskCompletionSource<AudioTrackMetadata[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var visible = new List<AudioTrackMetadata>();
         clip.Select(first);
         clip.StartRange(100);
-        var delayed = clip.LoadAudioTracksAsync(pending.Task, visible.AddRange);
+        var pending = new TaskCompletionSource<AudioTrackMetadata[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayed = clip.LoadAudioTracksAsync(pending.Task, [1]);
 
         clip.Select(VideoFile.FromFile(new FileInfo("second.mp4")));
         clip.StartRange(200);
         clip.Select(first);
         var current = clip.StartRange(100);
         var track = new AudioTrackMetadata("Current", null, null);
-        await clip.LoadAudioTracksAsync(Task.FromResult(new[] { track }), visible.AddRange);
+        var skipped = new AudioTrackMetadata("Unsupported", null, null);
+        await clip.LoadAudioTracksAsync(Task.FromResult(new[] { skipped, track }), [null, 3]);
         current.Start = 25;
 
         pending.SetResult([new AudioTrackMetadata("Old", null, null)]);
         await delayed;
 
-        Assert.Same(track, Assert.Single(visible));
+        var visible = Assert.Single(clip.AudioTracks);
+        Assert.Equal(track.Name, visible.Name);
+        Assert.Equal(1, visible.PlayerIndex);
+        Assert.Equal(3, visible.StreamIndex);
         Assert.Same(current, clip.Range);
         Assert.Equal(25, current.Start);
+
+        clip.Select(null);
+        Assert.Empty(clip.AudioTracks);
     }
 }

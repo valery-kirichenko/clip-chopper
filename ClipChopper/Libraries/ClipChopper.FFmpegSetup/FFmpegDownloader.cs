@@ -112,10 +112,20 @@ public sealed class FFmpegDownloader : IDisposable
 
         await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[BufferSize];
+        long received = 0;
         long reported = 0;
-        void OnChunk(ReadOnlyMemory<byte> chunk, long received)
+        int count;
+        while ((count = await ReadResponseAsync(input, buffer, token).ConfigureAwait(false)) > 0)
         {
-            hash.AppendData(chunk.Span);
+            received += count;
+            if (received > release.Size)
+            {
+                throw new InvalidDataException(SizeMismatch);
+            }
+
+            await zip.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+            hash.AppendData(buffer, 0, count);
             if (received - reported >= release.Size / ProgressSteps || received == release.Size)
             {
                 progress.Report(new FFmpegDownloadProgress(release.Version, received, release.Size));
@@ -123,26 +133,30 @@ public sealed class FFmpegDownloader : IDisposable
             }
         }
 
-        async ValueTask<int> ReadAsync(Memory<byte> buffer)
+        if (received != release.Size)
         {
-            // The client timeout ends at the response headers. Give each read the same limit.
-            using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
-            idle.CancelAfter(_client.Timeout);
-            try
-            {
-                return await input.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
-            }
-            catch (IOException error)
-            {
-                // HttpClient reports a lost connection this way. A disk error stays an IOException.
-                throw new HttpRequestException("The connection failed during the FFmpeg download.", error);
-            }
+            throw new InvalidDataException(SizeMismatch);
         }
 
-        await CopyExactlyAsync(ReadAsync, zip, release.Size, token, OnChunk).ConfigureAwait(false);
         if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(release.Digest, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException("The FFmpeg ZIP failed the SHA-256 check. Try again.");
+        }
+    }
+
+    private async ValueTask<int> ReadResponseAsync(Stream input, Memory<byte> buffer, CancellationToken token)
+    {
+        // The client timeout ends at the response headers. Give each read the same limit.
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+        idle.CancelAfter(_client.Timeout);
+        try
+        {
+            return await input.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
+        }
+        catch (IOException error)
+        {
+            // HttpClient reports a lost connection this way. A disk error stays an IOException.
+            throw new HttpRequestException("The connection failed during the FFmpeg download.", error);
         }
     }
 
@@ -151,6 +165,7 @@ public sealed class FFmpegDownloader : IDisposable
         try
         {
             using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
+            var buffer = new byte[BufferSize];
             long remaining = MaxExtractedBytes;
             foreach (var name in FFmpegBinaries.RequiredFiles)
             {
@@ -166,7 +181,7 @@ public sealed class FFmpegDownloader : IDisposable
                 // Use the player's file names to keep every write inside the staging folder.
                 await using var source = await file.OpenAsync(token).ConfigureAwait(false);
                 await using var output = File.Open(Path.Combine(destination, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await CopyExactlyAsync(buffer => source.ReadAsync(buffer, token), output, file.Length, token).ConfigureAwait(false);
+                await ExtractFileAsync(source, output, buffer, file.Length, token).ConfigureAwait(false);
             }
         }
         catch (InvalidDataException error)
@@ -180,31 +195,22 @@ public sealed class FFmpegDownloader : IDisposable
         }
     }
 
-    private static async Task CopyExactlyAsync(
-        Func<Memory<byte>, ValueTask<int>> read,
-        Stream destination,
-        long expected,
-        CancellationToken token,
-        Action<ReadOnlyMemory<byte>, long>? onChunk = null
-    )
+    private static async Task ExtractFileAsync(Stream source, Stream destination, byte[] buffer, long remaining, CancellationToken token)
     {
-        var buffer = new byte[BufferSize];
-        long total = 0;
-        int count;
-        while ((count = await read(buffer).ConfigureAwait(false)) > 0)
+        while (remaining > 0)
         {
-            total += count;
-            if (total > expected)
+            var chunk = buffer.AsMemory(0, (int)Math.Min(remaining, buffer.Length));
+            var count = await source.ReadAsync(chunk, token).ConfigureAwait(false);
+            if (count == 0)
             {
                 throw new InvalidDataException(SizeMismatch);
             }
 
-            var chunk = buffer.AsMemory(0, count);
-            await destination.WriteAsync(chunk, token).ConfigureAwait(false);
-            onChunk?.Invoke(chunk, total);
+            await destination.WriteAsync(chunk[..count], token).ConfigureAwait(false);
+            remaining -= count;
         }
 
-        if (total != expected)
+        if (await source.ReadAsync(buffer.AsMemory(0, 1), token).ConfigureAwait(false) != 0)
         {
             throw new InvalidDataException(SizeMismatch);
         }

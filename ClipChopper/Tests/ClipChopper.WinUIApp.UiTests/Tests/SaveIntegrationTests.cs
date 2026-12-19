@@ -132,8 +132,10 @@ public sealed class SaveIntegrationTests
             Assert.Contains("bitrate", unknown.Warning, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(Directory.GetFiles(folder.Path));
 
-            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
+            var progress = new ExportLog();
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, progress));
             Assert.Null(saved.Error);
+            Assert.Contains(new ExportProgress(ExportStage.Encoding, null), progress);
             Assert.Equal(preview.TrimPath, saved.TrimPath);
             Assert.Equal(preview.SharePath, saved.SharePath);
             Assert.True(File.Exists(saved.SharePath));
@@ -148,6 +150,11 @@ public sealed class SaveIntegrationTests
         {
             GlobalFFOptions.Configure(previous);
         }
+    }
+
+    private sealed class ExportLog : System.Collections.Concurrent.ConcurrentQueue<ExportProgress>, IProgress<ExportProgress>
+    {
+        public void Report(ExportProgress value) => Enqueue(value);
     }
 
     public enum HistoryProblem { Locked, ReadOnly, Incomplete, OtherFile }

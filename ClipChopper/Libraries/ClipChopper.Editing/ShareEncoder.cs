@@ -42,16 +42,23 @@ internal static class ShareEncoder
         string destination,
         VideoSettings profile,
         AudioSelection audio,
-        Action<double> progress,
+        IProgress<ExportProgress>? progress,
         EncodingRange? range,
         CropRegion? crop
     )
     {
+        progress?.Report(new ExportProgress(ExportStage.Encoding, null));
         var media = await FFProbe.AnalyseAsync(source);
         var duration = range is { } interval ? interval.Stop - interval.Start : media.Duration;
-        await Build(source, destination, ShareInput.FromRecording(media), profile, audio, range, crop)
-            .NotifyOnPercentageProgress(progress, duration)
-            .ProcessAsynchronously(throwOnError: true);
+        var arguments = Build(source, destination, ShareInput.FromRecording(media), profile, audio, range, crop);
+        if (progress != null)
+        {
+            arguments = arguments.NotifyOnPercentageProgress(
+                value => progress.Report(new ExportProgress(ExportStage.Encoding, value)),
+                duration
+            );
+        }
+        await arguments.ProcessAsynchronously(throwOnError: true);
     }
 
     internal static FFMpegArgumentProcessor Build(

@@ -61,7 +61,7 @@ public sealed partial class MainWindow : Window
     SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
     private readonly ClipOpenState _clip = new();
     private SelectionRectangle? _selectionRectangle;
-    public ObservableCollection<AudioTrack> AudioTracks { get; } = new();
+    public ObservableCollection<AudioTrack> AudioTracks => _clip.AudioTracks;
     private FileInfo? SelectedFile => _clip.Source?.File;
     private DirectoryInfo? _selectedFolder;
     private double savedWidth;
@@ -240,6 +240,11 @@ public sealed partial class MainWindow : Window
     private void AudioTracks_CollectionChanged(object? sender,
         System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        if (_closing)
+        {
+            return;
+        }
+
         AudioTrackSelector.Width = Double.NaN;
         double maxWidth = 0;
         TextBlock textBlock = new();
@@ -266,7 +271,7 @@ public sealed partial class MainWindow : Window
         var version = _clip.Version;
         DispatcherQueue.TryEnqueue(async () =>
         {
-            if (version != _clip.Version || !Player.CanPlay || SelectedFile is not { } source ||
+            if (_closing || version != _clip.Version || !Player.CanPlay || SelectedFile is not { } source ||
                 !source.FullName.Equals(e.Url, StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -275,7 +280,12 @@ public sealed partial class MainWindow : Window
             InitializeClip();
             if (Player.Audio.Streams.Count > 0)
             {
-                await _clip.LoadAudioTracksAsync(AudioMetadataReader.ReadAsync(source.FullName), ShowAudioTracks);
+                var indices = Player.Audio.Streams.Select(stream => stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None ? (int?)null : stream.StreamIndex).ToArray();
+                await _clip.LoadAudioTracksAsync(AudioMetadataReader.ReadAsync(source.FullName), indices);
+                if (!_closing && version == _clip.Version)
+                {
+                    AudioTrackSelector.SelectedIndex = 0;
+                }
             }
         });
     }
@@ -296,21 +306,6 @@ public sealed partial class MainWindow : Window
 
         Player.Config.Playback.SeekAccurate = _shortClipSeeking.Apply(
             TimeSpan.FromTicks(Player.Duration), Player.Config.Playback.SeekAccurate);
-    }
-
-    private void ShowAudioTracks(AudioTrackMetadata[] tracks)
-    {
-        var streamIndex = -1;
-        var trackNumber = 0;
-        foreach (var stream in Player.Audio.Streams)
-        {
-            streamIndex++;
-            if (stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None) { continue; }
-            var name = AudioTrackLabel.Get(tracks, streamIndex, ++trackNumber);
-            AudioTracks.Add(new(streamIndex, stream.StreamIndex, name));
-        }
-
-        AudioTrackSelector.SelectedIndex = 0;
     }
 
     private void Fragment_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -515,7 +510,6 @@ public sealed partial class MainWindow : Window
         {
             AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
         }
-        AudioTracks.Clear();
         _preferences.SelectTracks([]);
     }
 
@@ -725,7 +719,7 @@ public sealed partial class MainWindow : Window
             }
 
             _previewExport = null;
-            var result = await export.SaveAsync(range, ReadStreams(), crop, selection, ShowSaveProgress);
+            var result = await export.SaveAsync(range, ReadStreams(), crop, selection, new SaveProgress(this));
             if (!CanUpdateSaveControls)
             {
                 return;
@@ -796,16 +790,19 @@ public sealed partial class MainWindow : Window
         return ShowDialogAsync(dialog);
     }
 
-    private void ShowSaveProgress(ExportStage stage, double? progress)
+    private sealed class SaveProgress(MainWindow editor) : IProgress<ExportProgress>
     {
-        DispatcherQueue.TryEnqueue(() =>
+        public void Report(ExportProgress progress)
         {
-            if (CanUpdateSaveControls && !SaveAction.IsEnabled)
+            editor.DispatcherQueue.TryEnqueue(() =>
             {
-                var label = stage == ExportStage.Encoding ? "Encoding" : "Trimming";
-                SaveButtonText.Text = progress is double percent ? $"{label} {Math.Round(percent)}%" : $"{label}...";
-            }
-        });
+                if (editor.CanUpdateSaveControls && !editor.SaveAction.IsEnabled)
+                {
+                    var label = progress.Stage == ExportStage.Encoding ? "Encoding" : "Trimming";
+                    editor.SaveButtonText.Text = progress.Percent is double percent ? $"{label} {Math.Round(percent)}%" : $"{label}...";
+                }
+            });
+        }
     }
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
