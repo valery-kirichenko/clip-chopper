@@ -899,7 +899,9 @@ public sealed partial class MainWindow : Window
 
     private void VolumeSlider_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        // Use the wheel delta so smaller movements produce smaller volume changes.
+        // There's probably a better way to differentiate between mouse scroll wheel (for which we want to do increments of 5 for each wheel step)
+        // and touch pad input (we want smooth increase of volume slider), but for now it is what it is
+        // TBH, I don't even know if this event will fire for touch pad two finger scrolling
         int newVolume = Player.Audio.Volume + e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta / EditorDefaults.WheelDeltaPerVolumeStep;
         Player.Audio.Volume = Math.Max(Math.Min(newVolume, Player.Config.Audio.VolumeMax), 0);
     }
