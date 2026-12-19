@@ -75,6 +75,9 @@ Wait for **Cancelling** to clear before you save again. If the trim is ready, th
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
   In earlier versions, **Save** opens this dialog.
 
+If you close the editor during export, it finishes saving before the window closes.
+If the export fails or the app cannot update the save history, the window stays open to show the message.
+
 ### File names and preview from version 2.2
 
 Open **Advanced Save → Output** to edit the file name templates. Leave off the extension. Save adds it for the selected file type.
