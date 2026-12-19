@@ -308,6 +308,8 @@
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="SelectionLabel" VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Open a video to start" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="CancelNotice" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis"/>
             <StackPanel x:Name="ExportPanel" Grid.Column="1" Orientation="Horizontal" Spacing="12"
                         VerticalAlignment="Center" Visibility="Collapsed">
                 <TextBlock x:Name="ExportLabel" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
@@ -316,6 +318,7 @@
                              AutomationProperties.LabeledBy="{Binding ElementName=ExportLabel}"/>
                 <TextBlock x:Name="ExportTime" VerticalAlignment="Center" MinWidth="190"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <ContentControl x:Name="CancelAction" IsTabStop="False" Visibility="Collapsed"/>
             </StackPanel>
         </Grid>
     </Grid>
