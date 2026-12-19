@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
@@ -18,7 +19,8 @@ public sealed record ExportResult(
     string? SharePath = null,
     string? Error = null,
     string? UnavailableEncoder = null,
-    string? HistoryWarning = null);
+    string? HistoryWarning = null,
+    bool Cancelled = false);
 
 public sealed record ExportPreview(
     SaveMode Mode, EncodingRange Range, VideoSettings Video, AudioSelection Audio, CropRegion? Crop,
@@ -126,17 +128,19 @@ public sealed class ClipExport
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
-        IProgress<ExportProgress>? progress = null)
+        IProgress<ExportProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         string? trim = null;
         string? historyWarning = null;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             crop = _crop ? crop : null;
             var plan = Plan(range, crop, pickedFile);
             var source = _source.File.FullName;
 
-            if (await UnavailableEncoderAsync() is { } missing)
+            if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
                 return new ExportResult(UnavailableEncoder: missing);
             }
@@ -155,7 +159,8 @@ public sealed class ClipExport
                 range.Stop,
                 streams.ForTrim(plan.First.Extension),
                 progress,
-                crop
+                crop,
+                cancellationToken
             );
             trim = Publish(output, share: false);
             if (plan.Second == null)
@@ -164,7 +169,7 @@ public sealed class ClipExport
             }
 
             // A re-check can finish while FFmpeg writes the trim.
-            if (!(await _encoders.Current).Contains(_settings.Video.Encoder))
+            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder))
             {
                 return Finish(unavailable: _settings.Video.Encoder);
             }
@@ -181,6 +186,10 @@ public sealed class ClipExport
 
             return Finish(share: Publish(copy, share: true));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new ExportResult(TrimPath: trim, HistoryWarning: historyWarning, Cancelled: true);
+        }
         catch (Exception exception)
         {
             var log = exception is FFMpegProcessException processError
@@ -195,6 +204,8 @@ public sealed class ClipExport
 
         string Publish(PendingOutput output, bool share)
         {
+            // Once the move starts, keep the finished file and complete its history entry.
+            cancellationToken.ThrowIfCancellationRequested();
             var path = output.Publish();
             historyWarning = SaveHistory.Append(_source.File.FullName, range, path, share) ?? historyWarning;
             return path;
@@ -209,7 +220,8 @@ public sealed class ClipExport
                 audio,
                 progress,
                 marks,
-                crop
+                crop,
+                cancellationToken
             );
         }
     }
