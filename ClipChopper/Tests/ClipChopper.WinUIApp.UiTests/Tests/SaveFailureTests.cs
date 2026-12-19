@@ -38,7 +38,7 @@ public sealed class SaveFailureTests
     {
         const string unsupportedAudio = "wmav2";
         using var settings = new TestSettingsFolder();
-        using var clip = new TestClipFixture(TestClipFixture.FFmpegPath, extension: ".mkv", audioCodec: unsupportedAudio);
+        using var clip = new TestClipFixture(TestClipFixture.FFmpegPath, twoAudioTracks: false, extension: ".mkv", audioCodec: unsupportedAudio, cameraData: false);
         File.WriteAllText(settings.FilePath, """
             {
               "VideoSettings": { "Reencode": true, "Encoder": "libx264" },

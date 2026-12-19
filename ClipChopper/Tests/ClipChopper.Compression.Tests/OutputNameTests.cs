@@ -17,7 +17,7 @@ public sealed class OutputNameTests
     public void KeepsLegalCharactersBeforeTheExtension(string source)
     {
         var result = OutputName.Render("Trimmed <FILENAME>", source, Created);
-        Assert.Equal("Trimmed " + source, result.FileName(VideoExtension.Mp4, DuplicateSuffix.Parentheses));
+        Assert.Equal("Trimmed " + source, result.FileName(VideoExtension.Mp4, DuplicateSuffix.Parentheses, index: 0));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class OutputNameTests
 
         Assert.False(result.UsedCreationTime);
         Assert.Equal("2348_31_07_2026 Game 2026.07.31 - 23.48.32.07.DVR 32.mkv",
-            result.FileName(VideoExtension.Mkv, DuplicateSuffix.Parentheses));
+            result.FileName(VideoExtension.Mkv, DuplicateSuffix.Parentheses, index: 0));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class OutputNameTests
     public void AddsANumberBeforeTheOutputExtensionWithoutChangingExistingNumbers()
     {
         var result = OutputName.Render("<FILENAME>", "part.1_3 (2).mov", Created);
-        Assert.Equal("part.1_3 (2).mp4", result.FileName(VideoExtension.Mp4, DuplicateSuffix.Underscore));
+        Assert.Equal("part.1_3 (2).mp4", result.FileName(VideoExtension.Mp4, DuplicateSuffix.Underscore, index: 0));
         Assert.Equal("part.1_3 (2)_7.mp4", result.FileName(VideoExtension.Mp4, DuplicateSuffix.Underscore, 7));
         Assert.Equal("part.1_3 (2) (11).webm", result.FileName(VideoExtension.WebM, DuplicateSuffix.Parentheses, 11));
     }
@@ -72,8 +72,8 @@ public sealed class OutputNameTests
     public void IncludesTheExtensionAndNumberInTheWindowsLengthLimit()
     {
         var result = OutputName.Render(new string('a', 251), "game.mp4", Created);
-        Assert.Equal(255, result.FileName(VideoExtension.Mp4, DuplicateSuffix.Parentheses).Length);
-        Assert.Throws<ArgumentException>(() => result.FileName(VideoExtension.WebM, DuplicateSuffix.Parentheses));
+        Assert.Equal(255, result.FileName(VideoExtension.Mp4, DuplicateSuffix.Parentheses, index: 0).Length);
+        Assert.Throws<ArgumentException>(() => result.FileName(VideoExtension.WebM, DuplicateSuffix.Parentheses, index: 0));
         Assert.Throws<ArgumentException>(() => result.FileName(VideoExtension.Mp4, DuplicateSuffix.Underscore, 1));
     }
 

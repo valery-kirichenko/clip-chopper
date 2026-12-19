@@ -72,7 +72,7 @@ public sealed class ClipChopperApp : IDisposable
             job = started.Job;
             RunSafety.Record($"Started editor PID {process.Id}.");
             automation = new UIA3Automation();
-            var windowHandle = MainWindowFinder.WaitForHandle(process, desktop?.Handle, options.StartTimeout, UiTiming.PollInterval);
+            var windowHandle = MainWindowFinder.WaitForHandle(process, desktop?.Handle, options.StartTimeout, UiTiming.PollInterval, previous: IntPtr.Zero);
             var window = automation.FromHandle(windowHandle).AsWindow();
             if (options.WindowPosition is { } position)
             {
@@ -119,10 +119,10 @@ public sealed class ClipChopperApp : IDisposable
 
     public PickerDialog OpenOutputFolderPicker(AdvancedSavePage page)
     {
-        return OpenPicker(page.ChooseFolderButton, page.Handle, "output folder");
+        return OpenPicker(page.ChooseFolderButton, page.Handle, "output folder", saveButton: null);
     }
 
-    private PickerDialog OpenPicker(AutomationElement button, IntPtr owner, string picker, AutomationElement? saveButton = null)
+    private PickerDialog OpenPicker(AutomationElement button, IntPtr owner, string picker, AutomationElement? saveButton)
     {
         var invoke = Task.Run(() => button.Patterns.Invoke.Pattern.Invoke());
         var desktop = _desktop?.Handle;

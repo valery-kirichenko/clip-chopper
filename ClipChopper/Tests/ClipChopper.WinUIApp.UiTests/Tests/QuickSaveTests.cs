@@ -38,14 +38,14 @@ public sealed class QuickSaveTests
         using var trimmed = Probe(trim);
         var streams = trimmed.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
-        AssertMarkedDuration(video, 3 * MainWindowPage.FrameToleranceMs);
+        AssertMarkedDuration(video, 3 * MainWindowPage.FrameToleranceMs, StartMs);
         Assert.Equal(FirstVideoPacketHash(clip.ClipPath, StartMs), FirstVideoPacketHash(trim, 0));
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
 
         using var share = Probe(copy);
         var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
         var shareVideo = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "video");
-        AssertMarkedDuration(shareVideo, MainWindowPage.FrameToleranceMs);
+        AssertMarkedDuration(shareVideo, MainWindowPage.FrameToleranceMs, StartMs);
         AssertAudioTones(copy, includeFirstTrack: true);
     }
 
@@ -56,7 +56,7 @@ public sealed class QuickSaveTests
     public void MovWithTimecodeKeepsVideoAndBothAudioTracks(string extension)
     {
         using var settings = new TestSettingsFolder();
-        using var clip = new TestClipFixture(FFmpegPath, twoAudioTracks: true, extension: ".mov", cameraData: true);
+        using var clip = new TestClipFixture(FFmpegPath, twoAudioTracks: true, extension: ".mov", audioCodec: "aac", cameraData: true);
         using var source = Probe(clip.ClipPath);
         var input = source.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Contains(input, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
@@ -118,7 +118,7 @@ public sealed class QuickSaveTests
         advanced.SelectTab("Output");
         advanced.UseSourceFolder();
         advanced.Close();
-        var saved = new SettingsFile(settings.Path).Load().UserSettings;
+        var saved = new SettingsFile(settings.Path).Load(elevated: false).UserSettings;
         Assert.Null(saved.OutputFolder);
         Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
@@ -158,7 +158,7 @@ public sealed class QuickSaveTests
         var streams = media.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
         Assert.Equal(480, video.GetProperty("height").GetInt32());
-        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
+        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs, StartMs);
         AssertAudioTones(next, includeFirstTrack: true);
     }
 

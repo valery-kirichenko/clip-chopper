@@ -9,7 +9,7 @@ internal sealed record NumberedName(string Folder, OutputName Name, VideoExtensi
     public string PathAt(int index) => Path.Combine(Folder, Name.FileName(Extension, Suffix, index));
 }
 
-internal sealed record PlannedFile(string FullPath, VideoExtension Extension, string TemporaryPath, PickedFile? Selection = null)
+internal sealed record PlannedFile(string FullPath, VideoExtension Extension, string TemporaryPath, PickedFile? Selection)
 {
     private NumberedName? Numbering { get; init; }
     private int FirstIndex { get; init; }
@@ -33,7 +33,7 @@ internal sealed record PlannedFile(string FullPath, VideoExtension Extension, st
         }
         while (File.Exists(path) || Directory.Exists(path) || string.Equals(path, other, StringComparison.OrdinalIgnoreCase));
 
-        return new PlannedFile(path, extension, Path.Combine(folder, token + extension.Suffix))
+        return new PlannedFile(path, extension, Path.Combine(folder, token + extension.Suffix), Selection: null)
         {
             Numbering = numbering,
             FirstIndex = index,
@@ -62,7 +62,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         }
 
         var fallback = false;
-        PlannedFile Automatic(string template, VideoExtension type, string token, string? other = null)
+        PlannedFile Automatic(string template, VideoExtension type, string token, string? other)
         {
             var name = OutputName.Render(template, source.Name, source.File.CreationTime);
             fallback |= name.UsedCreationTime;
@@ -73,8 +73,8 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         if (selection == null)
         {
             first = shareOnly
-                ? Automatic(naming.ShareTemplate, VideoExtension.Mp4, firstToken)
-                : Automatic(naming.TrimTemplate, trimType, firstToken);
+                ? Automatic(naming.ShareTemplate, VideoExtension.Mp4, firstToken, other: null)
+                : Automatic(naming.TrimTemplate, trimType, firstToken, other: null);
         }
         else
         {
@@ -91,7 +91,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
             }
 
             var pickedName = new OutputName(Path.GetFileNameWithoutExtension(selection.Path), false);
-            pickedName.FileName(extension, naming.Suffix);
+            pickedName.FileName(extension, naming.Suffix, index: 0);
             first = PlannedFile.Picked(selection, extension, firstToken);
         }
 

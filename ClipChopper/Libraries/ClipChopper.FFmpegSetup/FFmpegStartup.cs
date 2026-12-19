@@ -72,8 +72,8 @@ public abstract record FFmpegStartup
         SettingsPaths paths,
         bool elevated,
         Action<string> startEngine,
-        bool retry = false,
-        string? selectedFolder = null)
+        bool retry,
+        string? selectedFolder)
     {
         // Retry must see repairs to settings.json and files copied into place.
         var file = new SettingsFile(paths.SettingsDirectory);

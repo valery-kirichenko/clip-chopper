@@ -55,10 +55,10 @@ public partial class App : Application
     /// <param name="args">Details about the launch request and process.</param>
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        StartPlayer();
+        StartPlayer(selectedFolder: null);
     }
 
-    private void StartPlayer(string? selectedFolder = null)
+    private void StartPlayer(string? selectedFolder)
     {
         var setup = m_window as FFmpegSetupWindow;
         var result = FFmpegStartup.Start(_paths, _elevated, StartEngine, retry: setup != null, selectedFolder: selectedFolder);
