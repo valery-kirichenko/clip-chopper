@@ -14,7 +14,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Windows.Storage;
@@ -53,9 +52,9 @@ public sealed partial class MainWindow : Window
     private readonly SettingsFile _settingsFile;
     private AdvancedSaveWindow? _advancedSaveWindow;
     private ClipExport? _previewExport;
-    private SaveProgress? _saveProgress;
-    private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private Task<ExportResult>? _activeExport;
+    private ExportSession? _activeExport;
+    private bool _closePending;
+    private WindowSettings? _placement;
     private bool _closing;
     private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
@@ -204,12 +203,10 @@ public sealed partial class MainWindow : Window
         RestoreWindow(appSettings.WindowSettings);
         var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
         _encoders = new EncoderCheck(ffmpegFolder, candidates);
-        _progressTimer.Tick += ProgressTimer_Tick;
         Closed += (_, _) =>
         {
             _closing = true;
-            _progressTimer.Tick -= ProgressTimer_Tick;
-            EndProgress();
+            _activeExport?.Detach();
             _encoders.Dispose();
             _advancedSaveWindow?.Close();
         };
@@ -343,7 +340,7 @@ public sealed partial class MainWindow : Window
             var margin = FragmentRange.Margin;
             margin.Left = marginValue;
             FragmentRange.Margin = margin;
-            SelectionLabel.Text = $"Selection   {ClipTime.Format(fragment.Start)} – {ClipTime.Format(fragment.Stop)}";
+            ExportStatus.ShowSelection(fragment.Start, fragment.Stop);
             if (_launchOptions.ExposeRange)
             {
                 var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);
@@ -396,10 +393,10 @@ public sealed partial class MainWindow : Window
 
         var presenter = (OverlappedPresenter)window.Presenter;
         var normalBounds = ReadNormalBounds();
-        var placement = normalBounds;
+        _placement = normalBounds;
         if (saved?.Maximized == true)
         {
-            placement = placement with { Maximized = true };
+            _placement = normalBounds with { Maximized = true };
             presenter.Maximize();
         }
 
@@ -410,29 +407,40 @@ public sealed partial class MainWindow : Window
             {
                 return;
             }
-            if (_activeExport is not { IsCompleted: false } save)
+            if (_activeExport is not { } session)
             {
+                RememberPlacement();
                 StartClosing();
                 return;
             }
 
-            // A close now would abandon the temporary file that FFmpeg still writes.
             args.Cancel = true;
-            var result = await save;
-            // A failed save keeps the editor open for its message. A repeated request closes once.
-            if (!_closing && result is { Error: null, UnavailableEncoder: null, HistoryWarning: null })
+            if (session.IsChoosing || _closePending)
             {
-                StartClosing();
-                Close();
+                return;
+            }
+            // The previous dialog can still be closing after Finish and close.
+            _closePending = true;
+            await _dialogGate.WaitAsync();
+            _closePending = false;
+            try
+            {
+                if (session == _activeExport && CanUpdateSaveControls)
+                {
+                    // The modal overlay alone still lets UI Automation invoke editor commands.
+                    EditorSurface.IsEnabled = false;
+                    await session.AskBeforeClosingAsync();
+                }
+            }
+            finally
+            {
+                if (CanUpdateSaveControls)
+                {
+                    EditorSurface.IsEnabled = true;
+                }
+                _dialogGate.Release();
             }
         };
-
-        void StartClosing()
-        {
-            _closing = true;
-            RememberPlacement();
-            _settingsFile.TrySaveWindow(placement);
-        }
 
         WindowSettings ReadNormalBounds()
         {
@@ -449,7 +457,7 @@ public sealed partial class MainWindow : Window
             if (presenter.State == OverlappedPresenterState.Restored)
             {
                 normalBounds = ReadNormalBounds();
-                placement = normalBounds;
+                _placement = normalBounds;
             }
             else if (presenter.State == OverlappedPresenterState.Maximized)
             {
@@ -457,7 +465,7 @@ public sealed partial class MainWindow : Window
                 var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
                 int currentDpi = GetDpiForWindow(handle);
                 var bounds = EditorWindowBounds.Fit(normalBounds, area, currentDpi);
-                placement = new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, currentDpi, true);
+                _placement = new WindowSettings(bounds.X, bounds.Y, bounds.Width, bounds.Height, currentDpi, true);
             }
         }
     }
@@ -530,7 +538,7 @@ public sealed partial class MainWindow : Window
 
     private void SelectFile(VideoFile? source)
     {
-        CancelNotice.Visibility = Visibility.Collapsed;
+        ExportStatus.ResetSelection(source != null);
         _previewExport = null;
         _advancedSaveWindow?.InvalidatePreview();
         _clip.Select(source);
@@ -538,7 +546,6 @@ public sealed partial class MainWindow : Window
         SelectionRectangle.Width = 0;
         SelectionRectangle.Height = 0;
         FragmentRange.Width = 0;
-        SelectionLabel.Text = source == null ? "Open a video to start" : string.Empty;
         if (_launchOptions.ExposeRange)
         {
             AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
@@ -709,7 +716,7 @@ public sealed partial class MainWindow : Window
 
         SaveAction.IsEnabled = false;
         SaveAsMenuItem.IsEnabled = false;
-        CancelNotice.Visibility = Visibility.Collapsed;
+        ExportStatus.ClearNotice();
         try
         {
             var range = EncodingRange.FromSelection(fragment);
@@ -720,10 +727,13 @@ public sealed partial class MainWindow : Window
                 var check = export.UnavailableEncoderAsync();
                 if (!check.IsCompleted)
                 {
-                    ShowProgress("Checking encoders…", null, string.Empty);
+                    ExportStatus.ShowProgress("Checking encoders…", null, string.Empty);
                 }
                 var missing = await check;
-                EndProgress();
+                if (CanUpdateSaveControls)
+                {
+                    ExportStatus.EndProgress();
+                }
                 if (!CanUpdateSaveControls || _clip.Source != video || _clip.Range != fragment ||
                     settings != _preferences.Settings || cropping != (CropButton.IsChecked == true) ||
                     range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
@@ -759,55 +769,25 @@ public sealed partial class MainWindow : Window
             }
 
             _previewExport = null;
-            using var stop = new CancellationTokenSource();
-            var progress = new SaveProgress(this, export.Mode, stop);
-            _saveProgress = progress;
-            // A queued click belongs to the save that created the button.
-            var cancel = new Button { Content = "Cancel" };
-            AutomationProperties.SetAutomationId(cancel, "CancelExport");
-            AutomationProperties.SetName(cancel, "Cancel export");
-            cancel.Click += progress.Cancel;
-            CancelAction.Content = cancel;
-            CancelAction.Visibility = Visibility.Visible;
-            progress.Refresh();
-            _progressTimer.Start();
-            ExportResult result;
-            string? cancellationError = null;
-            try
-            {
-                _activeExport = export.SaveAsync(range, ReadStreams(), crop, selection, progress, stop.Token);
-                result = await _activeExport;
-            }
-            finally
-            {
-                if (CanUpdateSaveControls)
-                {
-                    cancel.Click -= progress.Cancel;
-                }
-                try
-                {
-                    await progress.Cancellation;
-                }
-                catch (Exception exception)
-                {
-                    // A callback failure must not replace the export result.
-                    cancellationError = exception.Message;
-                }
-                EndProgress();
-            }
+            var session = new ExportSession(ExportStatus, export);
+            _activeExport = session;
+            var result = await session.RunAsync(range, ReadStreams(), crop, selection);
+            _activeExport = null;
             if (!CanUpdateSaveControls)
             {
                 return;
             }
+            if (session.CloseAfterSave)
+            {
+                StartClosing();
+                Close();
+                return;
+            }
+
             _advancedSaveWindow?.InvalidatePreview();
             if (result.Cancelled)
             {
-                var message = _clip.Source == video ? "Export cancelled." : $"Export cancelled for {video.Name}.";
-                CancelNotice.Text = result.TrimPath is { } trim
-                    ? $"{message} Kept {Path.GetFileName(trim)}"
-                    : $"{message} No new file.";
-                ToolTipService.SetToolTip(CancelNotice, CancelNotice.Text);
-                CancelNotice.Visibility = Visibility.Visible;
+                ExportStatus.ShowCancellation(_clip.Source == video ? null : video.Name, result.TrimPath);
             }
             if (result.UnavailableEncoder is { } encoder)
             {
@@ -817,7 +797,7 @@ public sealed partial class MainWindow : Window
             {
                 await ShowSaveErrorAsync(export.Mode, result.TrimPath != null, log);
             }
-            else if (cancellationError != null)
+            else if (session.CancellationError is { } cancellationError)
             {
                 await ShowDialogAsync(new ContentDialog
                 {
@@ -840,15 +820,15 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            EndProgress();
+            _activeExport = null;
             if (CanUpdateSaveControls)
             {
+                ExportStatus.EndProgress();
                 await ShowSaveErrorAsync(export.Mode, false, exception.Message);
             }
         }
         finally
         {
-            _activeExport = null;
             // A cancelled picker can resume here while WinUI drains the dispatcher queue.
             if (CanUpdateSaveControls)
             {
@@ -884,119 +864,12 @@ public sealed partial class MainWindow : Window
         return ShowDialogAsync(dialog);
     }
 
-    private void ProgressTimer_Tick(object? sender, object? args) => _saveProgress?.Refresh();
-
-    private void StatusBar_SizeChanged(object sender, SizeChangedEventArgs args)
+    private void StartClosing()
     {
-        CancelNotice.MaxWidth = args.NewSize.Width * 0.65;
-        ExportTime.Visibility = args.NewSize.Width >= 760 ? Visibility.Visible : Visibility.Collapsed;
-        ExportBar.Visibility = args.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void ShowProgress(string label, int? percent, string time)
-    {
-        if (ExportLabel.Text != label)
+        _closing = true;
+        if (_placement != null)
         {
-            ExportLabel.Text = label;
-        }
-        ExportPercent.Text = percent == null ? string.Empty : $"{percent}%";
-        if (ExportTime.Text != time)
-        {
-            ExportTime.Text = time;
-            ToolTipService.SetToolTip(ExportPanel, time.Length == 0 ? null : time);
-        }
-        ExportBar.IsIndeterminate = percent == null;
-        ExportBar.Value = percent ?? 0;
-        ExportPanel.Visibility = Visibility.Visible;
-    }
-
-    private void EndProgress()
-    {
-        if (_saveProgress != null)
-        {
-            _saveProgress = null;
-            _progressTimer.Stop();
-        }
-        if (CanUpdateSaveControls)
-        {
-            ExportBar.IsIndeterminate = false;
-            ExportPanel.Visibility = Visibility.Collapsed;
-            CancelAction.Visibility = Visibility.Collapsed;
-            CancelAction.Content = null;
-        }
-    }
-
-    private sealed class SaveProgress(MainWindow editor, SaveMode mode, CancellationTokenSource stop) : IProgress<ExportProgress>
-    {
-        private readonly Stopwatch _clock = Stopwatch.StartNew();
-        private readonly ExportEstimate _estimate = new(mode == SaveMode.ShareOnly ? ExportStage.Encoding : ExportStage.Trimming);
-
-        public Task Cancellation { get; private set; } = Task.CompletedTask;
-
-        public void Cancel(object sender, RoutedEventArgs args)
-        {
-            if (editor._saveProgress != this || !editor.CanUpdateSaveControls || stop.IsCancellationRequested)
-            {
-                return;
-            }
-
-            ((Button)sender).IsEnabled = false;
-            Cancellation = stop.CancelAsync();
-            editor.ShowProgress("Cancelling…", null, string.Empty);
-        }
-
-        public void Report(ExportProgress progress)
-        {
-            var elapsed = _clock.Elapsed;
-            editor.DispatcherQueue.TryEnqueue(() =>
-            {
-                if (editor._saveProgress == this)
-                {
-                    _estimate.Report(progress, elapsed);
-                    Refresh();
-                }
-            });
-        }
-
-        public void Refresh()
-        {
-            if (!editor.CanUpdateSaveControls || stop.IsCancellationRequested)
-            {
-                return;
-            }
-
-            var status = _estimate.Read(_clock.Elapsed);
-            editor.ShowProgress(DescribeStage(status), status.Percent, DescribeTime(status));
-        }
-
-        private static string DescribeStage(ExportStatus status)
-        {
-            var trim = status.Stage == ExportStage.Trimming;
-            if (status.IsFinishing)
-            {
-                return trim ? "Finishing trim…" : "Finishing MP4…";
-            }
-            if (status.Percent == null)
-            {
-                return trim ? "Trimming…" : "Preparing MP4…";
-            }
-
-            return trim ? "Trimming" : "Encoding MP4";
-        }
-
-        private static string DescribeTime(ExportStatus status)
-        {
-            if (status.IsOverdue)
-            {
-                return "Taking longer than expected";
-            }
-            if (status.Remaining is not TimeSpan left)
-            {
-                return string.Empty;
-            }
-
-            var time = left.TotalMinutes >= 1 ? $"{Math.Round(left.TotalMinutes, MidpointRounding.AwayFromZero)} min" : $"{Math.Ceiling(left.TotalSeconds)} s";
-            return $"About {time} left in this step";
+            _settingsFile.TrySaveWindow(_placement);
         }
     }
 

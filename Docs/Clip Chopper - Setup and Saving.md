@@ -75,8 +75,10 @@ Wait for **Cancelling** to clear before you save again. If the trim is ready, th
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
   In earlier versions, **Save** opens this dialog.
 
-If you close the editor during export, it finishes saving before the window closes.
-If the export fails or the app cannot update the save history, the window stays open to show the message.
+If you close the editor during export, the export continues while you decide.
+Select **Finish and close**, **Cancel and close** or **Stay**. Escape keeps the editor open.
+If the export finishes first, the dialog shows the saved files and disables cancellation.
+An error or a save history warning keeps the editor open.
 
 ### File names and preview from version 2.2
 
