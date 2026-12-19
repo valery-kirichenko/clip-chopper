@@ -34,6 +34,8 @@ public sealed class MainWindowPage
 
     public AutomationElement SeekSlider => Find("SeekSlider");
 
+    public AutomationElement SelectionLabel => Find("SelectionLabel");
+
     public AutomationElement VolumeSlider => Find("VolumeSlider");
 
     public AutomationElement CurrentTimeText => Find("CurrentTimeText");
