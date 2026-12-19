@@ -55,7 +55,9 @@ public sealed partial class ExportStatusBar : UserControl
     {
         // Keep both actions reachable before spending space on the estimate and bar.
         CloseNotice.Visibility = width >= 540 ? Visibility.Visible : Visibility.Collapsed;
-        var available = PendingClose.Visibility == Visibility.Visible ? width - 220 : width;
+        var pending = PendingClose.Visibility == Visibility.Visible;
+        ExportLabel.Visibility = pending && width < 400 ? Visibility.Collapsed : Visibility.Visible;
+        var available = pending ? width - 220 : width;
         ExportTime.Visibility = available >= 760 ? Visibility.Visible : Visibility.Collapsed;
         ExportBar.Visibility = available >= 560 ? Visibility.Visible : Visibility.Collapsed;
     }
