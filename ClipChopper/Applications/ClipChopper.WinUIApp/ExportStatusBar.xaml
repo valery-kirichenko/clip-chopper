@@ -1,0 +1,26 @@
+<UserControl
+    x:Class="ClipChopper.WinUIApp.ExportStatusBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid MinHeight="40" Padding="12,3" ColumnSpacing="12" SizeChanged="StatusBar_SizeChanged"
+          BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="SelectionLabel" VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Open a video to start" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="CancelNotice" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis"/>
+        <StackPanel x:Name="ExportPanel" Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                    VerticalAlignment="Center" Visibility="Collapsed">
+            <TextBlock x:Name="ExportLabel" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="ExportPercent" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+            <ProgressBar x:Name="ExportBar" Width="180" VerticalAlignment="Center"
+                         AutomationProperties.LabeledBy="{Binding ElementName=ExportLabel}"/>
+            <TextBlock x:Name="ExportTime" VerticalAlignment="Center" MinWidth="190"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <ContentControl x:Name="CancelAction" IsTabStop="False" Visibility="Collapsed"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
