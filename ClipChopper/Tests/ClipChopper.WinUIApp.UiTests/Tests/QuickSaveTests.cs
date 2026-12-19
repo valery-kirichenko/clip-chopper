@@ -202,9 +202,49 @@ public sealed class QuickSaveTests
         Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(existing));
     }
 
+    [UiFact]
+    public void EncodingShowsProgressBelowTheControlsWithoutMovingTheTimeline()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture();
+        // Give UI Automation time to observe the running encode on a fast CPU.
+        File.WriteAllText(settings.FilePath, """
+            {
+                "ShareSettings": { "SeparateFile": false },
+                "NamingSettings": { "ShareTemplate": "share" },
+                "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "slow", "Height": 1080 }
+            }
+            """);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var page = app.Page;
+        var timeline = page.SeekSlider.BoundingRectangle;
+        var selection = page.SelectionLabel.Name;
+        var output = Path.Combine(Path.GetDirectoryName(clip.ClipPath)!, "share.mp4");
+
+        page.SaveButton.Patterns.Invoke.Pattern.Invoke();
+        var progress = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId("ExportBar")),
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true
+        ).Result;
+        Assert.NotNull(progress);
+        Assert.True(progress.BoundingRectangle.Top >= page.SaveButton.BoundingRectangle.Bottom);
+        Assert.Equal(timeline, page.SeekSlider.BoundingRectangle);
+        Assert.Equal(selection, page.SelectionLabel.Name);
+
+        WaitForSave(app, output);
+        Assert.Equal(timeline, page.SeekSlider.BoundingRectangle);
+        Assert.Equal(selection, page.SelectionLabel.Name);
+        Assert.Null(app.Window.FindFirstDescendant(factory => factory.ByAutomationId("ExportBar")));
+    }
+
     private static void SaveAndWait(ClipChopperApp app, string output)
     {
         app.Page.SaveButton.Patterns.Invoke.Pattern.Invoke();
+        WaitForSave(app, output);
+    }
+
+    private static void WaitForSave(ClipChopperApp app, string output)
+    {
         Retry.WhileFalse(
             () => File.Exists(output) && app.Page.SaveButton.IsEnabled,
             TimeSpan.FromSeconds(30),
