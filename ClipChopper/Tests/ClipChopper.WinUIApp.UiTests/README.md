@@ -27,10 +27,10 @@ Run the smoke tests from the repository root.
 dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "Category=Smoke"
 ```
 
-Both tests open a generated clip through a launch argument and mark a range in the editor.
+The smoke tests open a generated clip through a launch argument and mark a range in the editor.
 [Save](Tests/QuickSaveTests.cs) writes beside the recording. [Save as](Tests/ShareSaveTests.cs) uses the file picker.
-Each test uses ffprobe to compare the first video packet of the trim with the source packet at the start mark.
-It also checks the duration of both outputs.
+The tests use ffprobe to compare the first video packet of the trim with the source packet at the start mark.
+They also check the duration of each output.
 
 ## Test a real cut and share copy
 
@@ -47,8 +47,8 @@ The regular editor still checks the available encoders in the background. Test d
 ## Run the NVIDIA tests
 
 Use an isolated Windows machine with H.264 and HEVC NVENC support and OpenCL for the cropped trim.
-The hardware tests cover the default share profile, the encoder list and both sources for a cropped MP4.
-Without the opt-in below, all three tests skip. If you request them, a missing required encoder or a timeout fails the run.
+The hardware tests cover the default share profile, encoder availability and the source options for a cropped MP4.
+The suite skips these tests by default. If you enable them, a missing required encoder or a timeout fails the run.
 
 ```powershell
 $previous = $env:CLIPCHOPPER_TEST_NVENC

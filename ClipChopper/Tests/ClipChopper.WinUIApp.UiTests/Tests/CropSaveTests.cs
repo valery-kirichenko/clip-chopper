@@ -94,7 +94,7 @@ public sealed class CropSaveTests
     }
 
     // The public preview requires a successful hardware probe for a cropped trim.
-    // Check both commands below that gate so routine runs never need NVENC or OpenCL.
+    // Check the export commands below that gate so routine runs never need NVENC or OpenCL.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

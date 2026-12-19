@@ -33,8 +33,7 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
-    # The build downloads about 100 MB of FFmpeg. The cache avoids this on each run.
-    # The build properties pin the archive version and checksum.
+    # Reuse FFmpeg until the build properties that pin the version and checksum change.
     - name: Cache FFmpeg
       uses: actions/cache@v6
       with:

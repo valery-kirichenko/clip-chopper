@@ -16,7 +16,7 @@ If you have trouble opening a file, see [known limitations and FAQ](https://gith
 
 ## FFmpeg
 
-From version 2.1, the installer leaves FFmpeg out. If Clip Chopper cannot find a compatible copy, the setup window offers three choices.
+From version 2.1, the installer leaves FFmpeg out. If Clip Chopper cannot find a compatible build, it opens **Set up FFmpeg**.
 
 | Goal | What to do |
 | --- | --- |
@@ -69,7 +69,7 @@ For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the ne
 
 ### File names and preview from version 2.2
 
-Open **Advanced Save → Output** to set both names. Leave off the extension. Save adds it for the selected file type.
+Open **Advanced Save → Output** to edit the file name templates. Leave off the extension. Save adds it for the selected file type.
 
 | Template | Example result |
 | --- | --- |
@@ -77,7 +77,7 @@ Open **Advanced Save → Output** to set both names. Leave off the extension. Sa
 | `Converted_<START:HHmm_dd_MM_yyyy>` | `Converted_2116_17_12_2026.mp4` |
 
 `<FILENAME>` keeps the source name up to its last extension.
-`<START:format>` uses the recording time in a ShadowPlay or OBS name. For example, `Replay 2026-12-17 21-16-18.mkv` gives the time in the second row.
+`<START:format>` uses the recording time in a ShadowPlay or OBS name. For example, `Replay 2026-12-17 21-16-18.mkv` gives `2116` for `<START:HHmm>`.
 If the name has no timestamp, the app uses the file creation time and shows a note in Preview.
 Use a date format without colons or slashes. For duplicate names, choose `name (1)` or `name_1`.
 
@@ -118,7 +118,7 @@ On **Advanced Save → Output**, choose the source for the separate MP4.
 By default, the MP4 starts at the marked frame of the original recording.
 Choose **Finished trim** to encode the whole trim, which can start at an earlier keyframe.
 With the checkbox off, Re-encode uses the original marks. **Save as** then accepts an MP4 name only.
-The app remembers both choices. With a name collision, Save adds a number instead of replacing a file.
+The app remembers the output settings. With a name collision, Save adds a number instead of replacing a file.
 
 Crop applies to each file in the table. The MP4 uses the selected area before scaling.
 For BT.2020 video, the app uses OpenCL to convert the colors after the crop and before scaling.

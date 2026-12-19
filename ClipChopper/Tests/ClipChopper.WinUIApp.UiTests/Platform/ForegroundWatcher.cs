@@ -3,7 +3,7 @@ using Windows.Win32;
 namespace ClipChopper.WinUIApp.UiTests.Platform;
 
 /// <summary>
-/// Polls the foreground window every 10 ms on a background thread.
+/// Polls the foreground window on a background thread.
 /// It records the process ID of each foreground window that it sees.
 /// </summary>
 internal sealed class ForegroundWatcher : IDisposable

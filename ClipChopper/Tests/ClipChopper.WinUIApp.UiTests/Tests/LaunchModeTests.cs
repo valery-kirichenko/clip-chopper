@@ -37,8 +37,8 @@ public sealed class LaunchModeTests
     }
 
     /// <summary>
-    /// The style check can fail in both modes. In the hidden mode, the foreground check holds by design,
-    /// because the app window is on a desktop that gets no input.
+    /// Check the window style in every launch mode. A hidden desktop receives no input,
+    /// so the foreground check alone cannot catch an incorrect window style.
     /// </summary>
     [UiFact]
     public void NeverTakesForeground()
