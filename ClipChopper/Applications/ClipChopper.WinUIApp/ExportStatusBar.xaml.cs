@@ -38,11 +38,28 @@ public sealed partial class ExportStatusBar : UserControl
         CancelAction.Visibility = Visibility.Visible;
     }
 
+    internal void ShowPendingClose(Button? stay)
+    {
+        StayAction.Content = stay;
+        PendingClose.Visibility = stay == null ? Visibility.Collapsed : Visibility.Visible;
+        FitProgress(ActualWidth);
+    }
+
     private void StatusBar_SizeChanged(object sender, SizeChangedEventArgs args)
     {
         CancelNotice.MaxWidth = args.NewSize.Width * 0.65;
-        ExportTime.Visibility = args.NewSize.Width >= 760 ? Visibility.Visible : Visibility.Collapsed;
-        ExportBar.Visibility = args.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
+        FitProgress(args.NewSize.Width);
+    }
+
+    private void FitProgress(double width)
+    {
+        // Keep both actions reachable before spending space on the estimate and bar.
+        CloseNotice.Visibility = width >= 540 ? Visibility.Visible : Visibility.Collapsed;
+        var pending = PendingClose.Visibility == Visibility.Visible;
+        ExportLabel.Visibility = pending && width < 400 ? Visibility.Collapsed : Visibility.Visible;
+        var available = pending ? width - 220 : width;
+        ExportTime.Visibility = available >= 760 ? Visibility.Visible : Visibility.Collapsed;
+        ExportBar.Visibility = available >= 560 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void ShowProgress(string label, int? percent, string time)
@@ -64,6 +81,7 @@ public sealed partial class ExportStatusBar : UserControl
 
     internal void EndProgress()
     {
+        ShowPendingClose(null);
         ExportBar.IsIndeterminate = false;
         ExportPanel.Visibility = Visibility.Collapsed;
         CancelAction.Visibility = Visibility.Collapsed;

@@ -129,6 +129,84 @@ public sealed class CloseDuringSaveTests
         Assert.False(app.HasExited);
     }
 
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClosingAMinimizedEditorShowsTheQuestionBeforeExit(bool alreadyChoosing)
+    {
+        using var settings = new TestSettingsFolder();
+        using var output = new TestSettingsFolder();
+        WriteProfile(settings, output);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        StartExport(app, output);
+        if (alreadyChoosing)
+        {
+            Assert.True(app.RequestMainWindowClose());
+            Find(app, "SecondaryButton");
+        }
+        app.Minimize();
+        Assert.True(app.IsMinimized);
+        Assert.True(app.RequestMainWindowClose());
+
+        var restored = Retry.WhileFalse(() => !app.IsMinimized, TimeSpan.FromSeconds(3),
+            UiTiming.PollInterval, throwOnTimeout: false).Result;
+        if (!restored)
+        {
+            // Let the driver dismiss a hidden question before reporting the failure.
+            app.Restore();
+        }
+        Find(app, "SecondaryButton").Patterns.Invoke.Pattern.Invoke();
+        WaitForExit(app);
+        Assert.True(restored, "The close question stayed in a minimized window.");
+        Assert.Empty(Directory.GetFiles(output.Path));
+    }
+
+    [UiFact]
+    public void StayOpenInTheStatusBarRevokesThePendingClose()
+    {
+        using var settings = new TestSettingsFolder();
+        using var output = new TestSettingsFolder();
+        WriteProfile(settings, output);
+        var options = new AppLaunchOptions { LogicalWindowSize = AppLaunchOptions.DefaultWindowSize };
+        using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: true, options);
+        var target = StartExport(app, output);
+
+        ClipChopperApp.InvokeCloseButton(app.Window);
+        Find(app, "PrimaryButton").Patterns.Invoke.Pattern.Invoke();
+        var stay = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(f => f.ByAutomationId("StayOpen")),
+            TimeSpan.FromSeconds(3), UiTiming.PollInterval, throwOnTimeout: false, ignoreException: true
+        ).Result;
+        if (stay == null)
+        {
+            WaitForExit(app);
+            Assert.Fail("Finish and close left no way to stay open in the status bar.");
+        }
+        Assert.False(Find(app, "CloseNotice").IsOffscreen);
+        Assert.False(stay.IsOffscreen);
+        var cancel = Find(app, "CancelExport");
+        Assert.True(cancel.IsEnabled);
+        var width = CaptureRegions.Scale(EditorDefaults.MinimumWindowWidth, app.WindowDpi);
+        var original = app.Window.BoundingRectangle;
+        app.Window.Patterns.Transform.Pattern.Resize(width, original.Height);
+        var fits = Retry.WhileFalse(() => app.Window.BoundingRectangle.Width == width && !stay.IsOffscreen && !cancel.IsOffscreen &&
+            app.Window.BoundingRectangle.Contains(stay.BoundingRectangle) &&
+            app.Window.BoundingRectangle.Contains(cancel.BoundingRectangle) &&
+            stay.BoundingRectangle.Right <= cancel.BoundingRectangle.Left,
+            TimeSpan.FromSeconds(3), UiTiming.PollInterval, throwOnTimeout: false).Result;
+        if (!fits)
+        {
+            app.Window.Patterns.Transform.Pattern.Resize(original.Width, original.Height);
+        }
+        stay.Patterns.Invoke.Pattern.Invoke();
+        Retry.WhileFalse(() => app.Window.FindFirstDescendant(f => f.ByAutomationId("StayOpen")) == null,
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        Retry.WhileFalse(() => File.Exists(target) && app.Page.SaveButton.IsEnabled,
+            TimeSpan.FromSeconds(45), UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.True(fits, "Stay open and Cancel must fit at the minimum editor width.");
+        Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
+    }
+
     [UiFact]
     public void StayOnASecondCloseRequestLetsTheExportFinishInTheEditor()
     {
@@ -146,6 +224,7 @@ public sealed class CloseDuringSaveTests
         Find(app, "CloseButton").Patterns.Invoke.Pattern.Invoke();
         Retry.WhileFalse(() => File.Exists(target) && app.Page.SaveButton.IsEnabled,
             TimeSpan.FromSeconds(45), UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.Null(app.Window.FindFirstDescendant(f => f.ByAutomationId("StayOpen")));
         Assert.False(app.HasExited);
         Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
     }
