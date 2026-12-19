@@ -506,6 +506,7 @@ public sealed partial class MainWindow : Window
 
     private void SelectFile(VideoFile? source)
     {
+        CancelNotice.Visibility = Visibility.Collapsed;
         _previewExport = null;
         _advancedSaveWindow?.InvalidatePreview();
         _clip.Select(source);
@@ -684,6 +685,7 @@ public sealed partial class MainWindow : Window
 
         SaveAction.IsEnabled = false;
         SaveAsMenuItem.IsEnabled = false;
+        CancelNotice.Visibility = Visibility.Collapsed;
         try
         {
             var range = EncodingRange.FromSelection(fragment);
@@ -733,16 +735,55 @@ public sealed partial class MainWindow : Window
             }
 
             _previewExport = null;
-            _saveProgress = new SaveProgress(this, export.Mode);
-            _saveProgress.Refresh();
+            using var stop = new CancellationTokenSource();
+            var progress = new SaveProgress(this, export.Mode, stop);
+            _saveProgress = progress;
+            // A queued click belongs to the save that created the button.
+            var cancel = new Button { Content = "Cancel" };
+            AutomationProperties.SetAutomationId(cancel, "CancelExport");
+            AutomationProperties.SetName(cancel, "Cancel export");
+            cancel.Click += progress.Cancel;
+            CancelAction.Content = cancel;
+            CancelAction.Visibility = Visibility.Visible;
+            progress.Refresh();
             _progressTimer.Start();
-            var result = await export.SaveAsync(range, ReadStreams(), crop, selection, _saveProgress);
-            EndProgress();
+            ExportResult result;
+            string? cancellationError = null;
+            try
+            {
+                result = await export.SaveAsync(range, ReadStreams(), crop, selection, progress, stop.Token);
+            }
+            finally
+            {
+                if (CanUpdateSaveControls)
+                {
+                    cancel.Click -= progress.Cancel;
+                }
+                try
+                {
+                    await progress.Cancellation;
+                }
+                catch (Exception exception)
+                {
+                    // A callback failure must not replace the export result.
+                    cancellationError = exception.Message;
+                }
+                EndProgress();
+            }
             if (!CanUpdateSaveControls)
             {
                 return;
             }
             _advancedSaveWindow?.InvalidatePreview();
+            if (result.Cancelled)
+            {
+                var message = _clip.Source == video ? "Export cancelled." : $"Export cancelled for {video.Name}.";
+                CancelNotice.Text = result.TrimPath is { } trim
+                    ? $"{message} Kept {Path.GetFileName(trim)}"
+                    : $"{message} No new file.";
+                ToolTipService.SetToolTip(CancelNotice, CancelNotice.Text);
+                CancelNotice.Visibility = Visibility.Visible;
+            }
             if (result.UnavailableEncoder is { } encoder)
             {
                 await ShowEncoderErrorAsync(encoder, result.TrimPath != null, export);
@@ -750,6 +791,15 @@ public sealed partial class MainWindow : Window
             else if (result.Error is { } log)
             {
                 await ShowSaveErrorAsync(export.Mode, result.TrimPath != null, log);
+            }
+            else if (cancellationError != null)
+            {
+                await ShowDialogAsync(new ContentDialog
+                {
+                    Title = "Error during cancellation",
+                    Content = cancellationError,
+                    CloseButtonText = "Close",
+                });
             }
             if (CanUpdateSaveControls && result.HistoryWarning is { } warning)
             {
@@ -812,8 +862,9 @@ public sealed partial class MainWindow : Window
 
     private void StatusBar_SizeChanged(object sender, SizeChangedEventArgs args)
     {
-        ExportTime.Visibility = args.NewSize.Width >= 680 ? Visibility.Visible : Visibility.Collapsed;
-        ExportBar.Visibility = args.NewSize.Width >= 480 ? Visibility.Visible : Visibility.Collapsed;
+        CancelNotice.MaxWidth = args.NewSize.Width * 0.65;
+        ExportTime.Visibility = args.NewSize.Width >= 760 ? Visibility.Visible : Visibility.Collapsed;
+        ExportBar.Visibility = args.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowProgress(string label, int? percent, string time)
@@ -844,13 +895,29 @@ public sealed partial class MainWindow : Window
         {
             ExportBar.IsIndeterminate = false;
             ExportPanel.Visibility = Visibility.Collapsed;
+            CancelAction.Visibility = Visibility.Collapsed;
+            CancelAction.Content = null;
         }
     }
 
-    private sealed class SaveProgress(MainWindow editor, SaveMode mode) : IProgress<ExportProgress>
+    private sealed class SaveProgress(MainWindow editor, SaveMode mode, CancellationTokenSource stop) : IProgress<ExportProgress>
     {
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private readonly ExportEstimate _estimate = new(mode == SaveMode.ShareOnly ? ExportStage.Encoding : ExportStage.Trimming);
+
+        public Task Cancellation { get; private set; } = Task.CompletedTask;
+
+        public void Cancel(object sender, RoutedEventArgs args)
+        {
+            if (editor._saveProgress != this || !editor.CanUpdateSaveControls || stop.IsCancellationRequested)
+            {
+                return;
+            }
+
+            ((Button)sender).IsEnabled = false;
+            Cancellation = stop.CancelAsync();
+            editor.ShowProgress("Cancelling…", null, string.Empty);
+        }
 
         public void Report(ExportProgress progress)
         {
@@ -867,7 +934,7 @@ public sealed partial class MainWindow : Window
 
         public void Refresh()
         {
-            if (!editor.CanUpdateSaveControls)
+            if (!editor.CanUpdateSaveControls || stop.IsCancellationRequested)
             {
                 return;
             }

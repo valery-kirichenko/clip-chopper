@@ -67,6 +67,9 @@ The percentage starts over for the compressed MP4.
 Once FFmpeg reports enough progress, the editor estimates the time left in that step.
 If the estimate expires, the editor reports the delay instead of counting down to zero.
 
+Select **Cancel** beside the progress bar to stop the current export and keep the editor open.
+Wait for **Cancelling** to clear before you save again. If the trim is ready, the status bar names the file that the editor kept.
+
 - To change the destination, open **Advanced Save → Output → Choose folder**. The app remembers the folder.
 - Select **Use source folder** to save beside each recording again.
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
