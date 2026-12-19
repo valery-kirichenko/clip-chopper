@@ -32,7 +32,7 @@ public sealed class EditingTests
         var source = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "video.mp4")));
         Assert.NotNull(source);
         var file = new SettingsFile(null);
-        var preferences = new AdvancedSavePreferences(file.Load(), file);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         using var encoders = new EncoderCheck(folder.Path, []);
         var export = new ClipExport(source, preferences.Settings, crop: true, encoders);
         var result = await export.SaveAsync(
@@ -59,7 +59,7 @@ public sealed class EditingTests
         var video = VideoFile.FromFile(new FileInfo(path));
         Assert.NotNull(video);
         var file = new SettingsFile(null);
-        var preferences = new AdvancedSavePreferences(file.Load(), file);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         using var encoders = new EncoderCheck(folder.Path, []);
         var copy = preferences.Settings with { Video = preferences.Settings.Video with { Reencode = false } };
         var export = new ClipExport(video, copy, crop: false, encoders);
@@ -82,7 +82,7 @@ public sealed class EditingTests
         var video = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "part.1.mkv")));
         Assert.NotNull(video);
         var file = new SettingsFile(null);
-        var preferences = new AdvancedSavePreferences(file.Load(), file);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         var settings = preferences.Settings with
         {
             Video = preferences.Settings.Video with { Reencode = true },
@@ -114,7 +114,7 @@ public sealed class EditingTests
         var source = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "clip.mp4")));
         Assert.NotNull(source);
         var file = new SettingsFile(null);
-        var preferences = new AdvancedSavePreferences(file.Load(), file);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         var settings = preferences.Settings with
         {
             Video = preferences.Settings.Video with { Reencode = true },
@@ -140,7 +140,7 @@ public sealed class EditingTests
         var source = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "video.mp4")));
         Assert.NotNull(source);
         var file = new SettingsFile(null);
-        var settings = new AdvancedSavePreferences(file.Load(), file).Settings;
+        var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
         using var encoders = new EncoderCheck(folder.Path, []);
         var export = new ClipExport(source, settings with { OutputFolder = Path.Combine(folder.Path, "missing") }, false, encoders);
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));

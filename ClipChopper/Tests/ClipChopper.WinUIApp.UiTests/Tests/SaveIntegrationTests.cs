@@ -16,7 +16,7 @@ public sealed class SaveIntegrationTests
 
     public SaveIntegrationTests()
     {
-        _settings = new SettingsFile(null).Load();
+        _settings = new SettingsFile(null).LoadAsUser();
     }
 
     [HardwareFact]

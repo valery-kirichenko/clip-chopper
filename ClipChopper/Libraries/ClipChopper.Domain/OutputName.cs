@@ -75,7 +75,10 @@ public sealed partial record OutputName(string Stem, bool UsedCreationTime)
         }
     }
 
-    public string FileName(VideoExtension extension, DuplicateSuffix suffix, int index = 0)
+    public string FileName(VideoExtension extension, DuplicateSuffix suffix) =>
+        FileName(extension, suffix, index: 0);
+
+    public string FileName(VideoExtension extension, DuplicateSuffix suffix, int index)
     {
         if (index < 0)
         {

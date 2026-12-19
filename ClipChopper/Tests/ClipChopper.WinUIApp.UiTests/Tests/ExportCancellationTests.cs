@@ -29,7 +29,7 @@ public sealed class ExportCancellationTests
         const string previousFile = "Earlier video";
         File.WriteAllText(destination, previousFile);
         var file = new SettingsFile(null);
-        var settings = new AdvancedSavePreferences(file.Load(), file).Settings with
+        var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings with
         {
             Video = new VideoSettings(true, "libx264") { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
             Share = new ShareSettings(separateFile, UseTrimmedFile: false),

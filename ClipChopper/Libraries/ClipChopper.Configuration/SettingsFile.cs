@@ -33,7 +33,7 @@ public sealed class SettingsFile
 
     public static string GetPath(string directory) => Path.Combine(directory, FileName);
 
-    public AppSettings Load(bool elevated = false)
+    public AppSettings Load(bool elevated)
     {
         using var defaults = typeof(SettingsFile).Assembly.GetManifestResourceStream(typeof(SettingsFile), FileName)
             ?? throw new InvalidOperationException($"The application is missing the embedded {FileName} resource.");

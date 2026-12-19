@@ -18,7 +18,7 @@ internal sealed class FFmpegTestFolder : IDisposable
 
     public SettingsFile FileSettings => new(_root.FullName);
 
-    public FFmpegSettings Settings => FileSettings.Load().FFmpegSettings
+    public FFmpegSettings Settings => FileSettings.LoadAsUser().FFmpegSettings
         ?? throw new InvalidOperationException("The test configuration is invalid.");
 
     public string Bin => Path.Combine(_root.FullName, Settings.UserFolder);

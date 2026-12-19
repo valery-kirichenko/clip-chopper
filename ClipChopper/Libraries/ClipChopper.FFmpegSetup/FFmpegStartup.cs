@@ -68,12 +68,21 @@ public abstract record FFmpegStartup
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    public static FFmpegStartup Start(
+    public static FFmpegStartup Start(SettingsPaths paths, bool elevated, Action<string> startEngine) =>
+        StartCore(paths, elevated, startEngine, retry: false, selectedFolder: null);
+
+    public static FFmpegStartup Retry(SettingsPaths paths, bool elevated, Action<string> startEngine) =>
+        Retry(paths, elevated, startEngine, selectedFolder: null);
+
+    public static FFmpegStartup Retry(SettingsPaths paths, bool elevated, Action<string> startEngine, string? selectedFolder) =>
+        StartCore(paths, elevated, startEngine, retry: true, selectedFolder);
+
+    private static FFmpegStartup StartCore(
         SettingsPaths paths,
         bool elevated,
         Action<string> startEngine,
-        bool retry = false,
-        string? selectedFolder = null)
+        bool retry,
+        string? selectedFolder)
     {
         // Retry must see repairs to settings.json and files copied into place.
         var file = new SettingsFile(paths.SettingsDirectory);

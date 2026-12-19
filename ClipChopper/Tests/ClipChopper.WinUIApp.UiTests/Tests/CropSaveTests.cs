@@ -19,7 +19,7 @@ public sealed class CropSaveTests
     public CropSaveTests()
     {
         var file = new SettingsFile(null);
-        var preferences = new AdvancedSavePreferences(file.Load(), file);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         _settings = preferences.Settings with
         {
             Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", Height = 360, BitrateKbps = 2500 },

@@ -24,6 +24,6 @@ public sealed class EditorDisposalTests
             Assert.False(File.Exists(settings.FilePath));
         }
 
-        Assert.NotNull(new SettingsFile(settings.Path).Load().WindowSettings);
+        Assert.NotNull(new SettingsFile(settings.Path).LoadAsUser().WindowSettings);
     }
 }

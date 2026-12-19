@@ -20,7 +20,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     {
         const string manual = "fast";
         const string fallback = "p6";
-        var app = _file.Load() with
+        var app = _file.LoadAsUser() with
         {
             VideoSettings = new VideoSettings(true, "libx264") { Preset = manual, Height = 720 },
             VideoPresets = new VideoPresets("slower", fallback),
@@ -31,7 +31,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Equal(manual, preferences.Settings.Video.Preset);
         preferences.SetEncoder("hevc_nvenc");
 
-        var saved = _file.Load().VideoSettings;
+        var saved = _file.LoadAsUser().VideoSettings;
         Assert.Equal("hevc_nvenc", saved.Encoder);
         Assert.Equal(fallback, saved.Preset);
         Assert.Equal(app.VideoSettings.Height, saved.Height);
@@ -40,7 +40,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void KeepAsIsOverridesTheShareChoiceWithoutChangingIt()
     {
-        var preferences = new AdvancedSavePreferences(_file.Load(), _file);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         preferences.SetVideo(preferences.Settings.Video with { Reencode = true });
         preferences.SetShare(new ShareSettings(SeparateFile: true, UseTrimmedFile: true));
         Assert.Equal(SaveMode.ShareFromTrim, preferences.Settings.Mode);
@@ -50,7 +50,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         preferences.SetVideo(preferences.Settings.Video with { Reencode = false });
         Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
 
-        var restarted = new AdvancedSavePreferences(_file.Load(), _file);
+        var restarted = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         restarted.SetVideo(restarted.Settings.Video with { Reencode = true });
         restarted.SetShare(restarted.Settings.Share with { SeparateFile = true });
         Assert.Equal(SaveMode.ShareFromTrim, restarted.Settings.Mode);
@@ -59,7 +59,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void SavingShareOptionsDoesNotClearAFailedFolderChange()
     {
-        var preferences = new AdvancedSavePreferences(_file.Load(), _file);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         preferences.SetOutputExtension(VideoExtension.Mkv);
         using (File.OpenRead(_folder.FilePath))
         {
@@ -70,12 +70,12 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
 
         var share = preferences.Settings.Share;
         preferences.SetShare(share with { SeparateFile = !share.SeparateFile });
-        Assert.Equal(preferences.Settings.Share, _file.Load().ShareSettings);
+        Assert.Equal(preferences.Settings.Share, _file.LoadAsUser().ShareSettings);
         Assert.True(preferences.HasUnsavedOutput);
 
         preferences.SetOutputFolder(_folder.Path);
         Assert.False(preferences.HasUnsavedOutput);
-        var saved = _file.Load().UserSettings;
+        var saved = _file.LoadAsUser().UserSettings;
         Assert.Equal(_folder.Path, saved.OutputFolder);
         Assert.Equal(VideoExtension.Mkv, saved.OutputExtension);
     }

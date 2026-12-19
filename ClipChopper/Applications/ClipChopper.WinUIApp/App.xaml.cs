@@ -55,16 +55,18 @@ public partial class App : Application
     /// <param name="args">Details about the launch request and process.</param>
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        StartPlayer();
+        ShowStartupResult(FFmpegStartup.Start(_paths, _elevated, StartEngine));
     }
 
-    private void StartPlayer(string? selectedFolder = null)
+    private void RetryStartup(string? selectedFolder) =>
+        ShowStartupResult(FFmpegStartup.Retry(_paths, _elevated, StartEngine, selectedFolder));
+
+    private void ShowStartupResult(FFmpegStartup result)
     {
         var setup = m_window as FFmpegSetupWindow;
-        var result = FFmpegStartup.Start(_paths, _elevated, StartEngine, retry: setup != null, selectedFolder: selectedFolder);
         if (result is FFmpegStartup.Setup request)
         {
-            var dialog = setup ?? new FFmpegSetupWindow(StartPlayer);
+            var dialog = setup ?? new FFmpegSetupWindow(RetryStartup);
             dialog.UpdateInstructions(request);
             if (setup == null)
             {
