@@ -19,6 +19,19 @@ For the same plain tests as [CI](../../../.github/workflows/unit-tests.yml), app
 To run one class, append `--filter "FullyQualifiedName~ClassName"` to the command above. Replace `ClassName` with a class from [Tests](Tests/).
 Use `--list-tests` to see which cases the filter selects.
 
+## Run the open, mark and save smoke tests
+
+Run the smoke tests from the repository root.
+
+```powershell
+dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --filter "Category=Smoke"
+```
+
+Both tests open a generated clip through a launch argument and mark a range in the editor.
+[Save](Tests/QuickSaveTests.cs) writes beside the recording. [Save as](Tests/ShareSaveTests.cs) uses the file picker.
+Each test uses ffprobe to compare the first video packet of the trim with the source packet at the start mark.
+It also checks the duration of both outputs.
+
 ## Test a real cut and share copy
 
 The [integration tests](Tests/SaveIntegrationTests.cs) use the FFmpeg tools from the build. They run without a desktop.
