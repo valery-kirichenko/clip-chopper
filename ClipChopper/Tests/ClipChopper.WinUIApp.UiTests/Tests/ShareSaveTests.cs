@@ -20,6 +20,7 @@ public sealed class ShareSaveTests
     }
 
     [UiFact]
+    [Trait("Category", "Smoke")]
     public void SaveKeepsTheTrimAndMixesTheMarkedRangeInAShareCopy()
     {
         using var settings = new TestSettingsFolder();
@@ -42,6 +43,7 @@ public sealed class ShareSaveTests
 
         // Stream copy can include two reordered frames past the end mark.
         AssertMarkedDuration(trimVideo, 3 * MainWindowPage.FrameToleranceMs);
+        Assert.Equal(FirstVideoPacketHash(clip.ClipPath, StartMs), FirstVideoPacketHash(trim, 0));
 
         var copyPath = Path.Combine(settings.Path, "my clip.share (1).mp4");
         using var share = Probe(copyPath);

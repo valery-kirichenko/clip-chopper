@@ -17,6 +17,7 @@ public sealed class QuickSaveTests
     }
 
     [UiFact]
+    [Trait("Category", "Smoke")]
     public void SaveKeepsTheMarkedTrimAndShareBesideTheSourceWithoutReplacingAnEarlierClip()
     {
         using var settings = new TestSettingsFolder();
@@ -40,6 +41,11 @@ public sealed class QuickSaveTests
         AssertMarkedDuration(video, 3 * MainWindowPage.FrameToleranceMs);
         Assert.Equal(FirstVideoPacketHash(clip.ClipPath, StartMs), FirstVideoPacketHash(trim, 0));
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+
+        using var share = Probe(copy);
+        var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
+        var shareVideo = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "video");
+        AssertMarkedDuration(shareVideo, MainWindowPage.FrameToleranceMs);
         AssertAudioTones(copy, includeFirstTrack: true);
     }
 
