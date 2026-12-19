@@ -8,8 +8,15 @@
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <TextBlock x:Name="SelectionLabel" VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Open a video to start" TextTrimming="CharacterEllipsis"/>
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="SelectionLabel" VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Open a video to start" TextTrimming="CharacterEllipsis"/>
+            <StackPanel x:Name="PendingClose" Grid.Column="1" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                <TextBlock x:Name="CloseNotice" Text="Closing after export" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"/>
+                <ContentControl x:Name="StayAction" IsTabStop="False"/>
+            </StackPanel>
+        </Grid>
         <TextBlock x:Name="CancelNotice" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis"/>
         <StackPanel x:Name="ExportPanel" Grid.Column="1" Orientation="Horizontal" Spacing="12"

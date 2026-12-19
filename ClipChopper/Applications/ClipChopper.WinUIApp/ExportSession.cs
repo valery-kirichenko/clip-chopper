@@ -16,6 +16,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
     private readonly Stopwatch _clock = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Button _cancel = new() { Content = "Cancel" };
+    private readonly Button _stay = new() { Content = "Stay open" };
     private CancellationTokenSource? _stop;
     private Task _cancellation = Task.CompletedTask;
     private CloseExportDialog? _dialog;
@@ -33,6 +34,9 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         AutomationProperties.SetAutomationId(_cancel, "CancelExport");
         AutomationProperties.SetName(_cancel, "Cancel export");
         _cancel.Click += CancelClick;
+        AutomationProperties.SetAutomationId(_stay, "StayOpen");
+        AutomationProperties.SetName(_stay, "Stay open after export");
+        _stay.Click += StayClick;
         bar.ShowCancel(_cancel);
         _clock.Start();
         _timer.Tick += Tick;
@@ -91,6 +95,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         _timer.Stop();
         _timer.Tick -= Tick;
         _cancel.Click -= CancelClick;
+        _stay.Click -= StayClick;
     }
 
     public Task AskBeforeClosingAsync()
@@ -100,7 +105,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
             return _decision;
         }
 
-        CloseAfterSave = false;
+        StayOpen();
         _dialog = new CloseExportDialog(this) { XamlRoot = bar.XamlRoot };
         Refresh();
         _decision = ReadDecisionAsync(_dialog);
@@ -113,6 +118,10 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         {
             await dialog.ShowAsync();
             CloseAfterSave = dialog.CloseAfterSave;
+            if (CloseAfterSave && _stop is { IsCancellationRequested: false } && !_detached)
+            {
+                bar.ShowPendingClose(_stay);
+            }
         }
         finally
         {
@@ -120,9 +129,17 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         }
     }
 
-    private void CancelClick(object sender, RoutedEventArgs args)
+    private void StayClick(object sender, RoutedEventArgs args) => StayOpen();
+
+    private void StayOpen()
     {
         CloseAfterSave = false;
+        bar.ShowPendingClose(null);
+    }
+
+    private void CancelClick(object sender, RoutedEventArgs args)
+    {
+        StayOpen();
         Cancel();
     }
 

@@ -130,6 +130,61 @@ public sealed class CloseDuringSaveTests
     }
 
     [UiFact]
+    public void ClosingAMinimizedEditorShowsTheQuestionBeforeExit()
+    {
+        using var settings = new TestSettingsFolder();
+        using var output = new TestSettingsFolder();
+        WriteProfile(settings, output);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        StartExport(app, output);
+        app.Minimize();
+        Assert.True(app.IsMinimized);
+        Assert.True(app.RequestMainWindowClose());
+
+        var restored = Retry.WhileFalse(() => !app.IsMinimized, TimeSpan.FromSeconds(3),
+            UiTiming.PollInterval, throwOnTimeout: false).Result;
+        if (!restored)
+        {
+            // Let the driver dismiss a hidden question before reporting the failure.
+            app.Restore();
+        }
+        Find(app, "SecondaryButton").Patterns.Invoke.Pattern.Invoke();
+        WaitForExit(app);
+        Assert.True(restored, "The close question stayed in a minimized window.");
+        Assert.Empty(Directory.GetFiles(output.Path));
+    }
+
+    [UiFact]
+    public void StayOpenInTheStatusBarRevokesThePendingClose()
+    {
+        using var settings = new TestSettingsFolder();
+        using var output = new TestSettingsFolder();
+        WriteProfile(settings, output);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var target = StartExport(app, output);
+
+        ClipChopperApp.InvokeCloseButton(app.Window);
+        Find(app, "PrimaryButton").Patterns.Invoke.Pattern.Invoke();
+        var stay = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(f => f.ByAutomationId("StayOpen")),
+            TimeSpan.FromSeconds(3), UiTiming.PollInterval, throwOnTimeout: false, ignoreException: true
+        ).Result;
+        if (stay == null)
+        {
+            WaitForExit(app);
+            Assert.Fail("Finish and close left no way to stay open in the status bar.");
+        }
+        Assert.False(Find(app, "CloseNotice").IsOffscreen);
+        Assert.True(Find(app, "CancelExport").IsEnabled);
+        stay.Patterns.Invoke.Pattern.Invoke();
+        Retry.WhileFalse(() => app.Window.FindFirstDescendant(f => f.ByAutomationId("StayOpen")) == null,
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        Retry.WhileFalse(() => File.Exists(target) && app.Page.SaveButton.IsEnabled,
+            TimeSpan.FromSeconds(45), UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
+    }
+
+    [UiFact]
     public void StayOnASecondCloseRequestLetsTheExportFinishInTheEditor()
     {
         using var settings = new TestSettingsFolder();

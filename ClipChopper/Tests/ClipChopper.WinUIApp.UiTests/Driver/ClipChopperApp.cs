@@ -183,20 +183,18 @@ public sealed class ClipChopperApp : IDisposable
         return new AdvancedSavePage(window);
     }
 
-    public bool CloseMainWindow()
+    public bool CloseMainWindow() =>
+        RequestMainWindowClose() && _process.WaitForExit(UiTiming.Timeout) && _process.ExitCode == 0;
+
+    public bool RequestMainWindowClose()
     {
         if (IsMinimized)
         {
-            if (!DesktopWindows.Close(_windowHandle))
-            {
-                return false;
-            }
+            return DesktopWindows.Close(_windowHandle);
         }
-        else
-        {
-            InvokeCloseButton(Window);
-        }
-        return _process.WaitForExit(UiTiming.Timeout) && _process.ExitCode == 0;
+
+        InvokeCloseButton(Window);
+        return true;
     }
 
     internal static void InvokeCloseButton(Window window)

@@ -415,6 +415,10 @@ public sealed partial class MainWindow : Window
             }
 
             args.Cancel = true;
+            if (presenter.State == OverlappedPresenterState.Minimized)
+            {
+                presenter.Restore(false);
+            }
             if (session.IsChoosing || _closePending)
             {
                 return;

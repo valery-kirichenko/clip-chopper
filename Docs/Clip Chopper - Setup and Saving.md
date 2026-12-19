@@ -77,6 +77,8 @@ Wait for **Cancelling** to clear before you save again. If the trim is ready, th
 
 If you close the editor during export, the export continues while you decide.
 Select **Finish and close**, **Cancel and close** or **Stay**. Escape keeps the editor open.
+After **Finish and close**, select **Stay open** in the status bar to keep editing while the export continues.
+If you close a minimized editor during export, the editor returns to show the question.
 If the export finishes first, the dialog shows the saved files and disables cancellation.
 An error or a save history warning keeps the editor open.
 
