@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
     private readonly SettingsFile _settingsFile;
     private AdvancedSaveWindow? _advancedSaveWindow;
     private ClipExport? _previewExport;
+    private Task<ExportResult>? _activeExport;
     private bool _closing;
     private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
@@ -396,12 +397,35 @@ public sealed partial class MainWindow : Window
         }
 
         window.Changed += (_, _) => RememberPlacement();
-        window.Closing += (_, _) =>
+        window.Closing += async (_, args) =>
+        {
+            if (_closing)
+            {
+                return;
+            }
+            if (_activeExport is not { IsCompleted: false } save)
+            {
+                StartClosing();
+                return;
+            }
+
+            // A close now would abandon the temporary file that FFmpeg still writes.
+            args.Cancel = true;
+            var result = await save;
+            // A failed save keeps the editor open for its message. A repeated request closes once.
+            if (!_closing && result is { Error: null, UnavailableEncoder: null, HistoryWarning: null })
+            {
+                StartClosing();
+                Close();
+            }
+        };
+
+        void StartClosing()
         {
             _closing = true;
             RememberPlacement();
             _settingsFile.TrySaveWindow(placement);
-        };
+        }
 
         WindowSettings ReadNormalBounds()
         {
@@ -719,7 +743,8 @@ public sealed partial class MainWindow : Window
             }
 
             _previewExport = null;
-            var result = await export.SaveAsync(range, ReadStreams(), crop, selection, new SaveProgress(this));
+            _activeExport = export.SaveAsync(range, ReadStreams(), crop, selection, new SaveProgress(this));
+            var result = await _activeExport;
             if (!CanUpdateSaveControls)
             {
                 return;
@@ -754,6 +779,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            _activeExport = null;
             // A cancelled picker can resume here while WinUI drains the dispatcher queue.
             if (CanUpdateSaveControls)
             {
