@@ -8,11 +8,16 @@ public sealed class LaunchArgumentCases : List<object?[]>
 
     public LaunchArgumentCases()
     {
-        // xUnit v2 groups rows that pass a LaunchOptions record.
-        Add([LaunchTheme.Dark, null, false, false]);
-        Add([null, ClipPath, false, false]);
-        Add([null, null, true, false]);
-        Add([null, null, false, true]);
-        Add([LaunchTheme.Light, ClipPath, true, true]);
+        AddCase(LaunchTheme.Dark, openFile: null, exposeRange: false, uiTest: false);
+        AddCase(theme: null, ClipPath, exposeRange: false, uiTest: false);
+        AddCase(theme: null, openFile: null, exposeRange: true, uiTest: false);
+        AddCase(theme: null, openFile: null, exposeRange: false, uiTest: true);
+        AddCase(LaunchTheme.Light, ClipPath, exposeRange: true, uiTest: true);
+    }
+
+    // xUnit v2 can discover these values separately but groups rows that pass a LaunchOptions record.
+    private void AddCase(LaunchTheme? theme, string? openFile, bool exposeRange, bool uiTest)
+    {
+        Add([theme, openFile, exposeRange, uiTest]);
     }
 }
