@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
@@ -19,7 +20,8 @@ internal static class ClipTrimmer
         TimeSpan stop,
         IEnumerable<int> streams,
         IProgress<ExportProgress>? progress,
-        CropRegion? crop
+        CropRegion? crop,
+        CancellationToken cancellationToken
     )
     {
         var arguments = Build(source, destination, start, stop, streams, crop);
@@ -31,7 +33,7 @@ internal static class ClipTrimmer
             );
         }
         Debug.WriteLine(arguments.Arguments);
-        await arguments.ProcessAsynchronously(throwOnError: true);
+        await arguments.ProcessAsynchronously(throwOnError: true, cancellationToken: cancellationToken);
     }
 
     internal static FFMpegArgumentProcessor Build(

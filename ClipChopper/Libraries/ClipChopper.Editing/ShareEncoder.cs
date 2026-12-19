@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Domain;
@@ -44,11 +45,13 @@ internal static class ShareEncoder
         AudioSelection audio,
         IProgress<ExportProgress>? progress,
         EncodingRange? range,
-        CropRegion? crop
+        CropRegion? crop,
+        CancellationToken cancellationToken
     )
     {
+        cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(new ExportProgress(ExportStage.Encoding, null));
-        var media = await FFProbe.AnalyseAsync(source);
+        var media = await FFProbe.AnalyseAsync(source, cancellationToken: cancellationToken);
         var duration = range is { } interval ? interval.Stop - interval.Start : media.Duration;
         var arguments = Build(source, destination, ShareInput.FromRecording(media), profile, audio, range, crop);
         if (progress != null)
@@ -58,7 +61,7 @@ internal static class ShareEncoder
                 duration
             );
         }
-        await arguments.ProcessAsynchronously(throwOnError: true);
+        await arguments.ProcessAsynchronously(throwOnError: true, cancellationToken: cancellationToken);
     }
 
     internal static FFMpegArgumentProcessor Build(
