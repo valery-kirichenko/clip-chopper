@@ -49,7 +49,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
     public TimeSpan TrickleFor { get; init; }
     public string? HeldStagingFile { get; init; }
 
-    public void PrepareArchive(bool compatible)
+    public void PrepareArchive(bool compatible = false)
     {
         using (var zip = ZipFile.Open(ArchivePath, ZipArchiveMode.Create))
         {
@@ -82,7 +82,7 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         Digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(archive));
     }
 
-    public Task<Version> InstallAsync(Version? version)
+    public Task<Version> InstallAsync(Version? version = null)
     {
         return Downloader.InstallAsync(version, Destination, this);
     }

@@ -27,11 +27,11 @@ public sealed class FFmpegDownloaderTests
         var digest = release.Digest;
         release.Digest = "sha256:" + new string('0', SHA256.HashSizeInBytes * 2);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
         Assert.Empty(release.LocalFiles);
 
         release.Digest = digest;
-        var installed = await release.InstallAsync(version: null);
+        var installed = await release.InstallAsync();
 
         var latest = FFmpegReleaseStub.Releases + "/latest";
         var asset = FFmpegReleaseStub.DownloadUrl;
@@ -47,7 +47,7 @@ public sealed class FFmpegDownloaderTests
     public async Task RejectsADifferentVersionAtTheRequestedTag()
     {
         using var release = new FFmpegReleaseStub();
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
         var requested = new Version(FFmpegReleaseStub.ReleaseVersion.Major, 0);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(requested));
@@ -60,9 +60,9 @@ public sealed class FFmpegDownloaderTests
     public async Task RefusesTheStaticZipWhenNoSharedBuildExists()
     {
         using var release = new FFmpegReleaseStub { AssetName = $"ffmpeg-{FFmpegReleaseStub.ReleaseVersion}-full_build.zip" };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
 
         Assert.Single(release.Requests);
         Assert.Empty(release.LocalFiles);
@@ -76,9 +76,9 @@ public sealed class FFmpegDownloaderTests
     public async Task RequiresAPublishedStableReleaseBeforeDownloading(bool? prerelease, bool? draft)
     {
         using var release = new FFmpegReleaseStub { Prerelease = prerelease, Draft = draft };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
 
         Assert.Single(release.Requests);
         Assert.Empty(release.LocalFiles);
@@ -90,10 +90,10 @@ public sealed class FFmpegDownloaderTests
     public async Task RefusesAnUnverifiableAsset(string? digest)
     {
         using var release = new FFmpegReleaseStub();
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
         release.Digest = digest;
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
 
         Assert.Single(release.Requests);
         Assert.Empty(release.LocalFiles);
@@ -103,10 +103,10 @@ public sealed class FFmpegDownloaderTests
     public async Task RejectsAnUnexpectedSizeBeforeWritingTheResponse()
     {
         using var release = new FFmpegReleaseStub();
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
         release.Size++;
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
 
         Assert.Equal(FFmpegReleaseStub.DownloadUrl, release.Requests.Last());
         Assert.Equal(0, Assert.Single(release.Progress).Received);
@@ -117,7 +117,7 @@ public sealed class FFmpegDownloaderTests
     public async Task RejectsIncompatibleBinariesEvenWithAValidDigest()
     {
         using var release = new FFmpegReleaseStub();
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
         await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(FFmpegReleaseStub.ReleaseVersion));
 
@@ -129,9 +129,9 @@ public sealed class FFmpegDownloaderTests
     public async Task CleansUpAfterHttpFailure()
     {
         using var release = new FFmpegReleaseStub { ArchiveStatus = HttpStatusCode.BadGateway };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => release.InstallAsync(version: null));
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => release.InstallAsync());
 
         Assert.Equal(release.ArchiveStatus, error.StatusCode);
         Assert.Empty(release.LocalFiles);
@@ -143,9 +143,9 @@ public sealed class FFmpegDownloaderTests
     public async Task CancellingDuringTransferLeavesNoPartialFiles(bool stalled)
     {
         using var release = new FFmpegReleaseStub { CancelOnTransfer = !stalled, StallArchive = stalled };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        var transfer = release.InstallAsync(version: null);
+        var transfer = release.InstallAsync();
         if (stalled)
         {
             await release.ReadPending.Task.WaitAsync(UiTiming.Timeout);
@@ -163,9 +163,9 @@ public sealed class FFmpegDownloaderTests
     {
         var failure = new HttpIOException(HttpRequestError.ResponseEnded);
         using var release = new FFmpegReleaseStub { TransferFailure = failure };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => release.InstallAsync(version: null));
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => release.InstallAsync());
 
         Assert.Same(failure, error.InnerException);
         Assert.True(release.Progress.Last().Received > 0);
@@ -178,9 +178,9 @@ public sealed class FFmpegDownloaderTests
     public async Task StalledResponseTimesOutWithoutCancellation(bool archive)
     {
         using var release = new FFmpegReleaseStub { StallRelease = !archive, StallArchive = archive, ClientTimeout = ClientTimeout };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
 
         Assert.False(release.Downloader.IsCancellationRequested);
         Assert.Equal(archive, release.Requests.Contains(FFmpegReleaseStub.DownloadUrl));
@@ -191,11 +191,11 @@ public sealed class FFmpegDownloaderTests
     public async Task SlowTransferContinuesPastTheClientTimeout()
     {
         using var release = new FFmpegReleaseStub { TrickleFor = ClientTimeout * 1.5, ClientTimeout = ClientTimeout };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
         var transfer = Stopwatch.StartNew();
 
         // The sample binaries are not native. A complete transfer ends at the compatibility check.
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
 
         Assert.True(transfer.Elapsed > ClientTimeout);
         Assert.Equal(release.Size, release.Progress.Last().Received);
@@ -207,7 +207,7 @@ public sealed class FFmpegDownloaderTests
         using var release = new FFmpegReleaseStub { HeldStagingFile = HeldFile };
         release.PrepareArchive(compatible: true);
 
-        var installed = await release.InstallAsync(version: null);
+        var installed = await release.InstallAsync();
 
         Assert.Equal(FFmpegReleaseStub.ReleaseVersion, installed);
         Assert.True(FFmpegBinaries.IsCompatible(release.Destination));
@@ -219,9 +219,9 @@ public sealed class FFmpegDownloaderTests
     public async Task KeepsTheCancellationWhenAnotherProgramBlocksTheCleanup()
     {
         using var release = new FFmpegReleaseStub { CancelOnTransfer = true, HeldStagingFile = HeldFile };
-        release.PrepareArchive(compatible: false);
+        release.PrepareArchive();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release.InstallAsync());
 
         Assert.False(Directory.Exists(release.Destination));
     }
@@ -235,7 +235,7 @@ public sealed class FFmpegDownloaderTests
         const string marker = "Existing user installation";
         File.WriteAllText(existing, marker);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync(version: null));
+        await Assert.ThrowsAsync<InvalidDataException>(() => release.InstallAsync());
 
         Assert.Empty(release.Requests);
         Assert.Equal(marker, File.ReadAllText(existing));

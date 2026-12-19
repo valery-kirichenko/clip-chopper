@@ -25,7 +25,7 @@ internal static class ClipProbe
         return result.ExitCode == 0;
     }
 
-    internal static void AssertMarkedDuration(JsonElement video, int toleranceMs, int startMs)
+    internal static void AssertMarkedDuration(JsonElement video, int toleranceMs, int startMs = StartMs)
     {
         var duration = TimeSpan.FromSeconds(double.Parse(video.GetProperty("duration").ToString(), CultureInfo.InvariantCulture));
         Assert.InRange(Math.Abs(duration.TotalMilliseconds - (EndMs - startMs)), 0, toleranceMs);

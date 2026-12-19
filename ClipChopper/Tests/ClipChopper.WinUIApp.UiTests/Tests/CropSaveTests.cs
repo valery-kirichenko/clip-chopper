@@ -19,7 +19,7 @@ public sealed class CropSaveTests
     public CropSaveTests()
     {
         var file = new SettingsFile(null);
-        var preferences = new AdvancedSavePreferences(file.Load(elevated: false), file);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         _settings = preferences.Settings with
         {
             Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", Height = 360, BitrateKbps = 2500 },
@@ -51,7 +51,7 @@ public sealed class CropSaveTests
             Assert.Empty(Directory.GetFiles(folder.Path));
 
             RunSafety.ThrowIfStopped();
-            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null, progress: null));
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null));
             Assert.Null(saved.Error);
             Assert.Null(saved.TrimPath);
             Assert.NotNull(saved.SharePath);
@@ -184,7 +184,7 @@ public sealed class CropSaveTests
                     Assert.Contains("crop=320:240:16:24", commands[1]);
                 }
                 RunSafety.ThrowIfStopped();
-                var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null, progress: null));
+                var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null));
                 Assert.Null(saved.Error);
                 Assert.NotNull(saved.TrimPath);
                 Assert.NotNull(saved.SharePath);

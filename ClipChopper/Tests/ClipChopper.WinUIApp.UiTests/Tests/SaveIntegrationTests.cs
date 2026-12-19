@@ -16,7 +16,7 @@ public sealed class SaveIntegrationTests
 
     public SaveIntegrationTests()
     {
-        _settings = new SettingsFile(null).Load(elevated: false);
+        _settings = new SettingsFile(null).LoadAsUser();
     }
 
     [HardwareFact]
@@ -37,7 +37,7 @@ public sealed class SaveIntegrationTests
     [Fact]
     public async Task ShareFailureReturnsThePublishedTrimAndLeavesTheEarlierCopyAlone()
     {
-        using var clip = new TestClipFixture(FFmpegPath, twoAudioTracks: false, extension: ".mkv", audioCodec: "wmav2", cameraData: false);
+        using var clip = new TestClipFixture(FFmpegPath, extension: ".mkv", audioCodec: "wmav2");
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
         using var folder = new TestSettingsFolder();
@@ -63,8 +63,7 @@ public sealed class SaveIntegrationTests
                 new EncodingRange(TimeSpan.FromMilliseconds(StartMs), TimeSpan.FromMilliseconds(EndMs), TimeSpan.FromSeconds(10)),
                 new ClipStreams([0], [1], [], []),
                 crop: null,
-                pickedFile: new PickedFile(trim),
-                progress: null
+                pickedFile: new PickedFile(trim)
             );
             var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Equal(trim, result.TrimPath);
@@ -187,7 +186,7 @@ public sealed class SaveIntegrationTests
         try
         {
             var export = new ClipExport(source, settings, false, encoders);
-            var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, progress: null));
+            var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
             var history = SavedOutput.HistoryPath(folder.Path);
@@ -209,7 +208,7 @@ public sealed class SaveIntegrationTests
                 using var fileLock = problem == HistoryProblem.Locked
                     ? File.Open(history, FileMode.Open, FileAccess.Read, FileShare.None)
                     : null;
-                var blocked = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, progress: null));
+                var blocked = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
                 Assert.Null(blocked.Error);
                 Assert.NotNull(blocked.HistoryWarning);
                 Assert.True(File.Exists(blocked.TrimPath));
@@ -229,7 +228,7 @@ public sealed class SaveIntegrationTests
             }
 
             var later = range with { Start = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromSeconds(7.5) };
-            var last = await RunSafety.WaitForSaveAsync(export.SaveAsync(later, streams, null, null, progress: null));
+            var last = await RunSafety.WaitForSaveAsync(export.SaveAsync(later, streams, null, null));
             Assert.Null(last.Error);
             Assert.Null(last.HistoryWarning);
             Assert.NotEqual(first.TrimPath, last.TrimPath);
@@ -270,8 +269,7 @@ public sealed class SaveIntegrationTests
                 new EncodingRange(start, stop, TimeSpan.FromSeconds(10)),
                 new ClipStreams([0], [1, 2], [], []),
                 crop: null,
-                pickedFile: new PickedFile(trim),
-                progress: null
+                pickedFile: new PickedFile(trim)
             );
             var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Null(result.UnavailableEncoder);
@@ -291,7 +289,7 @@ public sealed class SaveIntegrationTests
         var tracks = streams.Where(stream => stream.GetProperty("codec_type").GetString() == "audio").ToArray();
         Assert.Equal(2, tracks.Length);
         Assert.All(tracks, track => Assert.Equal("aac", track.GetProperty("codec_name").GetString()));
-        AssertMarkedDuration(original, 3 * MainWindowPage.FrameToleranceMs, StartMs);
+        AssertMarkedDuration(original, 3 * MainWindowPage.FrameToleranceMs);
         Assert.Equal(FirstVideoPacketHash(source, StartMs), FirstVideoPacketHash(trim, 0));
 
         using var copy = Probe(share);
@@ -301,7 +299,7 @@ public sealed class SaveIntegrationTests
         Assert.Equal("hvc1", video.GetProperty("codec_tag_string").GetString());
         var encoder = video.GetProperty("tags").GetProperty("encoder").GetString();
         Assert.EndsWith($" {profile.Encoder}", encoder);
-        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs, StartMs);
+        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
         var mix = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
         Assert.Equal("aac", mix.GetProperty("codec_name").GetString());
         AssertAudioTones(share, includeFirstTrack: true);

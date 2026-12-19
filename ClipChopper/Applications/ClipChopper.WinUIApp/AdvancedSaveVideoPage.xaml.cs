@@ -141,6 +141,6 @@ public sealed partial class AdvancedSaveVideoPage : Page
         VideoError.Visibility = preferences.HasUnsavedVideo ? Visibility.Visible : Visibility.Collapsed;
         VideoOptions.Text = video.NeedsSourceBitrate()
             ? "FFmpeg needs the source video bitrate to build these options."
-            : VideoArguments.Build(video, sourceBitrate: null, crop: null);
+            : VideoArguments.Build(video);
     }
 }

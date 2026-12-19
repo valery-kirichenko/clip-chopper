@@ -1,5 +1,4 @@
 using ClipChopper.Configuration;
-using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -19,12 +18,12 @@ public sealed class EditorDisposalTests
     public void DisposalLetsTheEditorSaveItsWindowBeforeExit()
     {
         using var settings = new TestSettingsFolder();
-        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, new AppLaunchOptions()))
+        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false))
         {
             Assert.False(app.HasExited);
             Assert.False(File.Exists(settings.FilePath));
         }
 
-        Assert.NotNull(new SettingsFile(settings.Path).Load(elevated: false).WindowSettings);
+        Assert.NotNull(new SettingsFile(settings.Path).LoadAsUser().WindowSettings);
     }
 }

@@ -17,7 +17,7 @@ public sealed class TestClipFixtureTests
         var foldersBefore = ListFixtureFolders();
         var missingFfmpeg = Path.Combine(Path.GetTempPath(), TestClipFixture.FolderPrefix + "no-ffmpeg", AppConstants.FFmpegExecutable);
 
-        Assert.ThrowsAny<Exception>(() => new TestClipFixture(missingFfmpeg, twoAudioTracks: false, ".mp4", "aac", cameraData: false));
+        Assert.ThrowsAny<Exception>(() => new TestClipFixture(missingFfmpeg));
 
         Assert.Equal(foldersBefore, ListFixtureFolders());
     }

@@ -9,7 +9,6 @@ namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 
 internal sealed class FFmpegTestFolder : IDisposable
 {
-    public const string SampleUrl = "https://example.org/releases/latest";
     public const string SampleVersion = "12.3.4";
 
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory(AppConstants.ProductName + "-FFmpeg-");
@@ -19,12 +18,12 @@ internal sealed class FFmpegTestFolder : IDisposable
 
     public SettingsFile FileSettings => new(_root.FullName);
 
-    public FFmpegSettings Settings => FileSettings.Load(elevated: false).FFmpegSettings
+    public FFmpegSettings Settings => FileSettings.LoadAsUser().FFmpegSettings
         ?? throw new InvalidOperationException("The test configuration is invalid.");
 
     public string Bin => Path.Combine(_root.FullName, Settings.UserFolder);
 
-    public void Configure(string relativeFolder, string testedVersion, string downloadUrl)
+    public void Configure(string relativeFolder, string testedVersion, string downloadUrl = "https://example.org/releases/latest")
     {
         var settings = new
         {

@@ -55,7 +55,7 @@ public sealed class FFmpegSetupTests
         const string relativeFolder = @"Video tools\shared\bin";
         const string testedVersion = FFmpegTestFolder.SampleVersion;
         using var folder = new FFmpegTestFolder();
-        folder.Configure(relativeFolder, testedVersion, FFmpegTestFolder.SampleUrl);
+        folder.Configure(relativeFolder, testedVersion);
         using var app = folder.LaunchSetup(_clip);
 
         var path = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Path));
@@ -84,7 +84,7 @@ public sealed class FFmpegSetupTests
         Assert.NotNull(error);
         Assert.Contains(SettingsPaths.DefaultFileHint, error.Name);
 
-        folder.Configure(@"Media\bin", FFmpegTestFolder.SampleVersion, FFmpegTestFolder.SampleUrl);
+        folder.Configure(@"Media\bin", FFmpegTestFolder.SampleVersion);
         var retry = app.Window.FindFirstDescendant(cf => cf.ByAutomationId(FFmpegSetupIds.Retry));
         Assert.NotNull(retry);
         retry.Patterns.Invoke.Pattern.Invoke();
@@ -148,7 +148,7 @@ public sealed class FFmpegSetupTests
 
         if (selected)
         {
-            folder.Configure(folder.Settings.UserFolder, FFmpegTestFolder.SampleVersion, FFmpegTestFolder.SampleUrl);
+            folder.Configure(folder.Settings.UserFolder, FFmpegTestFolder.SampleVersion);
             Assert.Null(folder.Settings.ExistingFolder);
         }
 

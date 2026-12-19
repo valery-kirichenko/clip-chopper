@@ -18,21 +18,21 @@ public sealed class TestClipFixture : IDisposable
     internal static string FFmpegPath => Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable);
 
     public TestClipFixture()
-        : this(UiEnvironment.NoUiTestRuns ? null : FFmpegPath, twoAudioTracks: false, ".mp4", "aac", cameraData: false)
+        : this(UiEnvironment.NoUiTestRuns ? null : FFmpegPath)
     {
     }
 
     internal TestClipFixture(bool twoAudioTracks)
-        : this(twoAudioTracks, ".mp4")
+        : this(FFmpegPath, twoAudioTracks)
     {
     }
 
     internal TestClipFixture(bool twoAudioTracks, string extension)
-        : this(FFmpegPath, twoAudioTracks, extension, "aac", cameraData: false)
+        : this(FFmpegPath, twoAudioTracks, extension)
     {
     }
 
-    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks, string extension, string audioCodec, bool cameraData)
+    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string extension = ".mp4", string audioCodec = "aac", bool cameraData = false)
     {
         if (ffmpegPath == null)
         {
@@ -57,6 +57,8 @@ public sealed class TestClipFixture : IDisposable
     public string ClipPath { get; }
 
     public string FileName => Path.GetFileName(ClipPath);
+
+    public ClipChopperApp LaunchWithClip() => LaunchWithClip(new AppLaunchOptions());
 
     public ClipChopperApp LaunchWithClip(AppLaunchOptions options)
     {
@@ -89,7 +91,10 @@ public sealed class TestClipFixture : IDisposable
     }
 
     internal ClipChopperApp OpenInAppWithSettings(string directory) =>
-        OpenInAppWithSettings(directory, openClip: true, new AppLaunchOptions());
+        OpenInAppWithSettings(directory, openClip: true);
+
+    internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip) =>
+        OpenInAppWithSettings(directory, openClip, new AppLaunchOptions());
 
     internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip, AppLaunchOptions options)
     {

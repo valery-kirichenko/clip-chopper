@@ -18,21 +18,21 @@ public sealed class NamingSettingsTests : IDisposable
     [Fact]
     public void PartialOverridesKeepTheOtherDefaultsAndEditsSurviveRestart()
     {
-        var defaults = _file.Load(elevated: false).NamingSettings;
+        var defaults = _file.LoadAsUser().NamingSettings;
         const string custom = "Match <FILENAME>";
         File.WriteAllText(_folder.FilePath, $$"""
             { "NamingSettings": { "TrimTemplate": "{{custom}}" }, "UserSettings": { "OutputExtension": ".mov" } }
             """);
-        var preferences = new AdvancedSavePreferences(_file.Load(elevated: false), _file);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         Assert.Equal(defaults with { TrimTemplate = custom }, preferences.Settings.Naming);
         var edited = new NamingSettings("Cut <FILENAME>", "Share_<START:yyyyMMdd>", DuplicateSuffix.Underscore);
         preferences.SetNaming(edited);
 
         Assert.Equal(edited, preferences.Settings.Naming);
-        Assert.Equal(custom, _file.Load(elevated: false).NamingSettings.TrimTemplate);
+        Assert.Equal(custom, _file.LoadAsUser().NamingSettings.TrimTemplate);
         preferences.SaveNaming();
 
-        var restarted = new SettingsFile(_folder.Path).Load(elevated: false);
+        var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(edited, restarted.NamingSettings);
         Assert.Equal(VideoExtension.Mov, restarted.UserSettings.OutputExtension);
     }
@@ -40,7 +40,7 @@ public sealed class NamingSettingsTests : IDisposable
     [Fact]
     public void InvalidEditStaysVisibleWithoutReplacingTheLastValidTemplate()
     {
-        var preferences = new AdvancedSavePreferences(_file.Load(elevated: false), _file);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var good = preferences.Settings.Naming with { ShareTemplate = "Share <FILENAME>" };
         preferences.SetNaming(good);
         preferences.SaveNaming();
@@ -50,7 +50,7 @@ public sealed class NamingSettingsTests : IDisposable
         preferences.SaveNaming();
         Assert.Equal(bad, preferences.Settings.Naming);
         Assert.NotNull(preferences.NamingError);
-        Assert.Equal(good, _file.Load(elevated: false).NamingSettings);
+        Assert.Equal(good, _file.LoadAsUser().NamingSettings);
     }
 
     [Theory]
@@ -65,21 +65,21 @@ public sealed class NamingSettingsTests : IDisposable
     [InlineData("false")]
     public void InvalidOverridesRequireCorrectionInsteadOfChoosingAnotherName(string section)
     {
-        var defaults = _file.Load(elevated: false).NamingSettings;
+        var defaults = _file.LoadAsUser().NamingSettings;
         File.WriteAllText(_folder.FilePath, $$"""{"NamingSettings":{{section}} }""");
-        var preferences = new AdvancedSavePreferences(_file.Load(elevated: false), _file);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         Assert.NotNull(preferences.NamingError);
 
         preferences.SetNaming(defaults);
         preferences.SaveNaming();
         Assert.Null(preferences.NamingError);
-        Assert.Equal(defaults, _file.Load(elevated: false).NamingSettings);
+        Assert.Equal(defaults, _file.LoadAsUser().NamingSettings);
     }
 
     [Fact]
     public void AFailedNamingWriteRemainsVisibleUntilTheRetrySucceeds()
     {
-        var preferences = new AdvancedSavePreferences(_file.Load(elevated: false), _file);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         preferences.SetOutputExtension(VideoExtension.Mkv);
         var edited = preferences.Settings.Naming with { TrimTemplate = "Archive <FILENAME>" };
         using (File.OpenRead(_folder.FilePath))
@@ -93,7 +93,7 @@ public sealed class NamingSettingsTests : IDisposable
         Assert.True(preferences.HasUnsavedOutput);
         preferences.SaveNaming();
         Assert.False(preferences.HasUnsavedOutput);
-        Assert.Equal(edited, _file.Load(elevated: false).NamingSettings);
+        Assert.Equal(edited, _file.LoadAsUser().NamingSettings);
     }
 
     public void Dispose() => _folder.Dispose();

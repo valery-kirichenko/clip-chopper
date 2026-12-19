@@ -62,7 +62,7 @@ public sealed class MainWindowTests
         File.WriteAllBytes(Path.Combine(settings.Path, largest), [1, 2, 3]);
         File.WriteAllBytes(Path.Combine(settings.Path, smallest), [1]);
 
-        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, new AppLaunchOptions()))
+        using (var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false))
         {
             app.Page.WaitForFileOrder(middle, largest, smallest);
             app.SelectSortOption("Size");
@@ -72,7 +72,7 @@ public sealed class MainWindowTests
             Assert.True(app.CloseMainWindow());
         }
 
-        using var restarted = _clip.OpenInAppWithSettings(settings.Path, openClip: false, new AppLaunchOptions());
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path, openClip: false);
         restarted.Page.WaitForFileOrder(largest, middle, smallest);
     }
 
@@ -80,7 +80,7 @@ public sealed class MainWindowTests
     [ClassData(typeof(RangeEdgeCases))]
     public void InvokesMarkAsSoonAsPlayable(RangeEdge edge)
     {
-        using var app = _clip.LaunchWithClip(new AppLaunchOptions());
+        using var app = _clip.LaunchWithClip();
         app.Page.WaitUntilPlayable(UiTiming.Timeout);
         var button = edge == RangeEdge.Start ? app.Page.StartFragmentButton : app.Page.EndFragmentButton;
         button.Patterns.Invoke.Pattern.Invoke();

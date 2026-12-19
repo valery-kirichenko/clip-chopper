@@ -127,7 +127,7 @@ public sealed class ClipExport
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
-        IProgress<ExportProgress>? progress,
+        IProgress<ExportProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         string? trim = null;
