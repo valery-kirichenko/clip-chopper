@@ -25,7 +25,7 @@ public sealed record NamingSettings(string TrimTemplate, string ShareTemplate, D
         {
             try
             {
-                OutputName.Render(template, "clip.mp4", DateTime.UnixEpoch.ToLocalTime()).FileName(VideoExtension.Mp4, Suffix);
+                OutputName.Render(template, "clip.mp4", DateTime.UnixEpoch.ToLocalTime()).FileName(VideoExtension.Mp4, Suffix, index: 0);
                 return null;
             }
             catch (ArgumentException error)

@@ -12,7 +12,7 @@ internal sealed record FFmpegInstallation(
 {
     public string? InstallFolder => UserFolder ?? MachineFolder;
 
-    public static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot, string? selectedFolder = null)
+    public static FFmpegInstallation ForProcess(FFmpegSettings settings, bool elevated, string? testRoot, string? selectedFolder)
     {
         if (selectedFolder != null)
         {

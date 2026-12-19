@@ -34,7 +34,7 @@ public sealed class ShareSaveTests
         var existing = Path.Combine(settings.Path, "my clip.share.mp4");
         File.WriteAllText(existing, previousCopy);
 
-        var trim = Save(app, settings);
+        var trim = Save(app, settings, "my clip.mp4");
         Assert.Equal(previousCopy, File.ReadAllText(existing));
         using var trimmed = Probe(trim);
         var streams = trimmed.RootElement.GetProperty("streams").EnumerateArray();
@@ -42,7 +42,7 @@ public sealed class ShareSaveTests
         var trimVideo = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
 
         // Stream copy can include two reordered frames past the end mark.
-        AssertMarkedDuration(trimVideo, 3 * MainWindowPage.FrameToleranceMs);
+        AssertMarkedDuration(trimVideo, 3 * MainWindowPage.FrameToleranceMs, StartMs);
         Assert.Equal(FirstVideoPacketHash(clip.ClipPath, StartMs), FirstVideoPacketHash(trim, 0));
 
         var copyPath = Path.Combine(settings.Path, "my clip.share (1).mp4");
@@ -56,7 +56,7 @@ public sealed class ShareSaveTests
         Assert.Equal(height, video.GetProperty("height").GetInt32());
         Assert.NotEqual(height, trimVideo.GetProperty("height").GetInt32());
         Assert.Equal(trimVideo.GetProperty("avg_frame_rate").GetString(), video.GetProperty("avg_frame_rate").GetString());
-        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
+        AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs, StartMs);
     }
 
     [UiFact]
@@ -72,7 +72,7 @@ public sealed class ShareSaveTests
         advanced.SelectTrack(index: 1, count: 2);
         advanced.Close();
 
-        var trim = Save(app, settings);
+        var trim = Save(app, settings, "my clip.mp4");
         using var original = Probe(trim);
         var streams = original.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
@@ -109,7 +109,7 @@ public sealed class ShareSaveTests
         Assert.Equal([false], restored.SelectedTracks(1));
         restored.Close();
 
-        var trim = Save(restarted, settings);
+        var trim = Save(restarted, settings, "my clip.mp4");
         using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = share.RootElement.GetProperty("streams").EnumerateArray();
         Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "audio");
@@ -127,7 +127,7 @@ public sealed class ShareSaveTests
         advanced.SelectOption("Keep as is");
         advanced.Close();
 
-        var trim = Save(app, settings);
+        var trim = Save(app, settings, "my clip.mp4");
         using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = share.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
@@ -283,7 +283,7 @@ public sealed class ShareSaveTests
         Assert.Contains("only the trim", advanced.ShareHint);
         advanced.Close();
 
-        var trim = Save(app, settings);
+        var trim = Save(app, settings, "my clip.mp4");
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
         using var output = Probe(trim);
         var streams = output.RootElement.GetProperty("streams").EnumerateArray();
@@ -295,7 +295,7 @@ public sealed class ShareSaveTests
         File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}""");
     }
 
-    private static string Save(ClipChopperApp app, TestSettingsFolder settings, string fileName = "my clip.mp4")
+    private static string Save(ClipChopperApp app, TestSettingsFolder settings, string fileName)
     {
         var trim = Path.Combine(settings.Path, fileName);
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);

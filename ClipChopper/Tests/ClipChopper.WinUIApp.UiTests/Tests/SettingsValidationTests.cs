@@ -15,7 +15,7 @@ public sealed class SettingsValidationTests
     [Fact]
     public void RequiredFieldsAndCustomRulesRunThroughDataAnnotations()
     {
-        var media = new SettingsFile(null).Load().FFmpegSettings;
+        var media = new SettingsFile(null).Load(elevated: false).FFmpegSettings;
         Assert.NotNull(media);
         var required = media with { MachineFolder = "" };
         var errors = new List<ValidationResult>();
@@ -43,13 +43,13 @@ public sealed class SettingsValidationTests
     {
         using var folder = new TestSettingsFolder();
         var file = new SettingsFile(folder.Path);
-        var defaults = file.Load().FFmpegSettings;
+        var defaults = file.Load(elevated: false).FFmpegSettings;
         Assert.NotNull(defaults);
         File.WriteAllText(folder.FilePath, json);
-        Assert.Null(file.Load().FFmpegSettings);
+        Assert.Null(file.Load(elevated: false).FFmpegSettings);
         Assert.Equal(defaults, file.Load(elevated: true).FFmpegSettings);
         File.Delete(folder.FilePath);
-        Assert.Equal(defaults, file.Load().FFmpegSettings);
+        Assert.Equal(defaults, file.Load(elevated: false).FFmpegSettings);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class SettingsValidationTests
             }
             """;
         File.WriteAllText(folder.FilePath, json);
-        var options = new SettingsFile(folder.Path).Load();
+        var options = new SettingsFile(folder.Path).Load(elevated: false);
         Assert.NotNull(options.FFmpegSettings);
         Assert.Equal(VideoExtension.Mkv, options.UserSettings.OutputExtension);
         Assert.Null(options.UserSettings.OutputFolder);
@@ -82,7 +82,7 @@ public sealed class SettingsValidationTests
     {
         using var folder = new TestSettingsFolder();
         File.WriteAllText(folder.FilePath, """{"UserSettings":{"OutputExtension":".bad","SortKind":"99","SortAttribute":"Size"}}""");
-        var user = new SettingsFile(folder.Path).Load().UserSettings;
+        var user = new SettingsFile(folder.Path).Load(elevated: false).UserSettings;
         Assert.Null(user.OutputExtension);
         Assert.Equal(SortKindEnum.Ascending, user.Order);
         Assert.Equal(SortAttributeEnum.Size, user.SortBy);
@@ -93,7 +93,7 @@ public sealed class SettingsValidationTests
     {
         using var folder = new TestSettingsFolder();
         File.WriteAllText(folder.FilePath, """{"FFmpegSettings":{"TestedVersion":"bad"},"UserSettings":{"SortKind":"Descending"}}""");
-        var settings = new SettingsFile(folder.Path).Load();
+        var settings = new SettingsFile(folder.Path).Load(elevated: false);
         Assert.Null(settings.FFmpegSettings);
         Assert.Equal(SortKindEnum.Descending, settings.UserSettings.Order);
     }
@@ -103,7 +103,7 @@ public sealed class SettingsValidationTests
     {
         using var folder = new TestSettingsFolder();
         File.WriteAllText(folder.FilePath, """{"UserSettings":{"SortKind":"1","SortAttribute":"2"}}""");
-        var settings = new SettingsFile(folder.Path).Load();
+        var settings = new SettingsFile(folder.Path).Load(elevated: false);
         Assert.Equal(SortKindEnum.Ascending, settings.UserSettings.Order);
         Assert.Equal(SortAttributeEnum.Name, settings.UserSettings.SortBy);
     }

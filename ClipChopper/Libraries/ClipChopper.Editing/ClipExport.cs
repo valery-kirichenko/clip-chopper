@@ -14,13 +14,12 @@ public enum ExportStage { Trimming, Encoding }
 
 public readonly record struct ExportProgress(ExportStage Stage, double? Percent);
 
-public sealed record ExportResult(
-    string? TrimPath = null,
-    string? SharePath = null,
-    string? Error = null,
-    string? UnavailableEncoder = null,
-    string? HistoryWarning = null,
-    bool Cancelled = false);
+public sealed record ExportResult(string? TrimPath, string? SharePath, string? HistoryWarning)
+{
+    public string? Error { get; init; }
+    public string? UnavailableEncoder { get; init; }
+    public bool Cancelled { get; init; }
+}
 
 public sealed record ExportPreview(
     SaveMode Mode, EncodingRange Range, VideoSettings Video, AudioSelection Audio, CropRegion? Crop,
@@ -63,7 +62,7 @@ public sealed class ClipExport
         {
             var naming = _settings.Naming;
             var template = Mode == SaveMode.ShareOnly ? naming.ShareTemplate : naming.TrimTemplate;
-            return OutputName.Render(template, _source.Name, _source.File.CreationTime).FileName(InitialType, naming.Suffix);
+            return OutputName.Render(template, _source.Name, _source.File.CreationTime).FileName(InitialType, naming.Suffix, index: 0);
         }
     }
 
@@ -128,7 +127,7 @@ public sealed class ClipExport
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
-        IProgress<ExportProgress>? progress = null,
+        IProgress<ExportProgress>? progress,
         CancellationToken cancellationToken = default)
     {
         string? trim = null;
@@ -142,14 +141,15 @@ public sealed class ClipExport
 
             if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
-                return new ExportResult(UnavailableEncoder: missing);
+                return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = missing };
             }
 
             using var output = new PendingOutput(plan.First);
             if (Mode == SaveMode.ShareOnly)
             {
                 await EncodeAsync(source, output, _settings.Audio, range);
-                return Finish(share: Publish(output, share: true));
+                var outputPath = Publish(output, share: true);
+                return new ExportResult(trim, outputPath, historyWarning);
             }
 
             await ClipTrimmer.TrimAsync(
@@ -165,13 +165,13 @@ public sealed class ClipExport
             trim = Publish(output, share: false);
             if (plan.Second == null)
             {
-                return Finish();
+                return new ExportResult(trim, null, historyWarning);
             }
 
             // A re-check can finish while FFmpeg writes the trim.
             if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder))
             {
-                return Finish(unavailable: _settings.Video.Encoder);
+                return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = _settings.Video.Encoder };
             }
 
             using var copy = new PendingOutput(plan.Second);
@@ -184,11 +184,12 @@ public sealed class ClipExport
                 await EncodeAsync(source, copy, _settings.Audio, range);
             }
 
-            return Finish(share: Publish(copy, share: true));
+            var copyPath = Publish(copy, share: true);
+            return new ExportResult(trim, copyPath, historyWarning);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return new ExportResult(TrimPath: trim, HistoryWarning: historyWarning, Cancelled: true);
+            return new ExportResult(trim, null, historyWarning) { Cancelled = true };
         }
         catch (Exception exception)
         {
@@ -196,11 +197,8 @@ public sealed class ClipExport
                 ? $"FFmpeg exit code {processError.Result.ExitCode}.{Environment.NewLine}" +
                     string.Join(Environment.NewLine, processError.Result.StandardError)
                 : exception.Message;
-            return Finish(error: log);
+            return new ExportResult(trim, null, historyWarning) { Error = log };
         }
-
-        ExportResult Finish(string? share = null, string? error = null, string? unavailable = null) =>
-            new(trim, share, error, unavailable, historyWarning);
 
         string Publish(PendingOutput output, bool share)
         {

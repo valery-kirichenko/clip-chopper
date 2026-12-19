@@ -25,7 +25,7 @@ public static class VideoArguments
     /// <summary>
     /// For the source bitrate option, supply the video stream bitrate in bits per second.
     /// </summary>
-    public static string Build(VideoSettings settings, long? sourceBitrate = null, CropRegion? crop = null)
+    public static string Build(VideoSettings settings, long? sourceBitrate, CropRegion? crop)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (!settings.Reencode)

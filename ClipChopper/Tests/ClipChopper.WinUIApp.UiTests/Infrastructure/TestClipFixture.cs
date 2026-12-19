@@ -18,16 +18,21 @@ public sealed class TestClipFixture : IDisposable
     internal static string FFmpegPath => Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable);
 
     public TestClipFixture()
-        : this(UiEnvironment.NoUiTestRuns ? null : FFmpegPath)
+        : this(UiEnvironment.NoUiTestRuns ? null : FFmpegPath, twoAudioTracks: false, ".mp4", "aac", cameraData: false)
     {
     }
 
-    internal TestClipFixture(bool twoAudioTracks, string? extension = null)
-        : this(FFmpegPath, twoAudioTracks, extension)
+    internal TestClipFixture(bool twoAudioTracks)
+        : this(twoAudioTracks, ".mp4")
     {
     }
 
-    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string? extension = null, string audioCodec = "aac", bool cameraData = false)
+    internal TestClipFixture(bool twoAudioTracks, string extension)
+        : this(FFmpegPath, twoAudioTracks, extension, "aac", cameraData: false)
+    {
+    }
+
+    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks, string extension, string audioCodec, bool cameraData)
     {
         if (ffmpegPath == null)
         {
@@ -37,7 +42,7 @@ public sealed class TestClipFixture : IDisposable
 
         _folder = Path.Combine(Path.GetTempPath(), FolderPrefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_folder);
-        ClipPath = Path.Combine(_folder, "test-clip" + (extension ?? ".mp4"));
+        ClipPath = Path.Combine(_folder, "test-clip" + extension);
         try
         {
             MakeClip(ffmpegPath, ClipPath, twoAudioTracks, audioCodec, cameraData);
@@ -53,15 +58,15 @@ public sealed class TestClipFixture : IDisposable
 
     public string FileName => Path.GetFileName(ClipPath);
 
-    public ClipChopperApp LaunchWithClip(AppLaunchOptions? options = null)
+    public ClipChopperApp LaunchWithClip(AppLaunchOptions options)
     {
-        options ??= new AppLaunchOptions();
         return ClipChopperApp.Launch(options with { OpenFile = ClipPath });
     }
 
-    public ClipChopperApp OpenInApp(AppLaunchOptions? options = null)
+    public ClipChopperApp OpenInApp() => OpenInApp(new AppLaunchOptions());
+
+    public ClipChopperApp OpenInApp(AppLaunchOptions options)
     {
-        options ??= new AppLaunchOptions();
         var app = LaunchWithClip(options);
         try
         {
@@ -83,14 +88,17 @@ public sealed class TestClipFixture : IDisposable
         }
     }
 
-    internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip = true, AppLaunchOptions? options = null)
+    internal ClipChopperApp OpenInAppWithSettings(string directory) =>
+        OpenInAppWithSettings(directory, openClip: true, new AppLaunchOptions());
+
+    internal ClipChopperApp OpenInAppWithSettings(string directory, bool openClip, AppLaunchOptions options)
     {
         const string variable = AppConstants.SettingsTestRootVariable;
         var previous = Environment.GetEnvironmentVariable(variable);
         try
         {
             Environment.SetEnvironmentVariable(variable, directory);
-            return openClip ? OpenInApp(options) : ClipChopperApp.Launch(options ?? new AppLaunchOptions());
+            return openClip ? OpenInApp(options) : ClipChopperApp.Launch(options);
         }
         finally
         {
