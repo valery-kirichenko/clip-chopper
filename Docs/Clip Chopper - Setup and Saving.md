@@ -43,8 +43,9 @@ $folder = Join-Path $env:LOCALAPPDATA 'ClipChopper'
 pwsh -NoProfile -File .\ClipChopper\Scripts\Convert-UserSettings.ps1 -Path "$folder\settings.json" -Destination "$folder\converted.json"
 ```
 
-The script writes a new file. Review it, keep a backup of the original and rename the new file to `settings.json`.
-For keys with colons or conflicting values, move the settings into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
+The script writes a new file. Review it, rename the original to keep a backup and rename the new file to `settings.json`.
+If any key contains a colon or two values conflict, the script stops. Move only the old user preferences into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
+Leave other sections in place.
 
 ### Import settings from 1.5 or 2.0
 
