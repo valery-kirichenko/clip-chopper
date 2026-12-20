@@ -55,7 +55,7 @@ public sealed class PicturePlacementTests
         AssertArea(new PictureBounds(200, 200, 100, 50), matching.ToArea(ReverseDrag));
     }
 
-    private static void AssertPoint(new VideoPoint(double X, double Y) expected, (double X, double Y) actual)
+    private static void AssertPoint(VideoPoint expected, VideoPoint actual)
     {
         Assert.Equal(expected.X, actual.X, Digits);
         Assert.Equal(expected.Y, actual.Y, Digits);
