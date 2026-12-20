@@ -33,6 +33,15 @@ public sealed class SaveFailureTests
         Assert.Contains("WebM", log);
         Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
         app.OpenPicker(PickerButton.SaveClip).Cancel();
+        Assert.True(app.CloseMainWindow());
+        var records = File.ReadAllText(Path.Combine(settings.Path, "logs", "operations.log"));
+        Assert.Contains("Startup succeeded", records);
+        Assert.Contains("SettingsLoad succeeded", records);
+        Assert.Contains("FFmpegSetup succeeded", records);
+        Assert.Contains("FileOpen succeeded", records);
+        Assert.Contains("Trim failed", records);
+        Assert.Contains("Save cancelled", records);
+        Assert.Contains("Exit succeeded", records);
     }
 
     [UiFact]
@@ -59,6 +68,22 @@ public sealed class SaveFailureTests
         var log = ReadErrorAndClose(app, trimSaved: true);
         Assert.Contains(unsupportedAudio, log, StringComparison.OrdinalIgnoreCase);
         Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
+        var records = File.ReadAllLines(Path.Combine(settings.Path, "logs", "operations.log"));
+        var published = Assert.Single(records, line => line.Contains("Trim succeeded save="));
+        var save = published.Split("save=")[1];
+        Assert.True(Guid.TryParseExact(save, "N", out _));
+        var failure = Assert.Single(records, line => line.Contains($"ShareCopy failed save={save} "));
+        Assert.Contains("reason=FFmpegExit exception=FFMpegProcessException", failure);
+        var code = failure.Split("exitCode=").Last();
+        Assert.True(int.TryParse(code, out var exitCode) && exitCode != 0);
+        Assert.Contains($"exit code {exitCode}.", log);
+        Assert.DoesNotContain(
+            records,
+            line => line.Contains(unsupportedAudio, StringComparison.OrdinalIgnoreCase) ||
+                line.Contains(clip.FileName, StringComparison.OrdinalIgnoreCase) ||
+                line.Contains(Path.GetFileName(trim), StringComparison.OrdinalIgnoreCase) ||
+                line.Contains('\\') || line.Contains('/') || line.Contains("-i ")
+        );
         Assert.Equal(previous, File.ReadAllText(existing));
         Assert.Equal(trim, Assert.Single(SavedOutput.Read(settings.Path)).Output);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, existing, SavedOutput.HistoryPath(settings.Path)])));
@@ -82,6 +107,9 @@ public sealed class SaveFailureTests
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
         var log = ReadErrorAndClose(app, trimSaved: true);
+        var records = File.ReadAllText(Path.Combine(settings.Path, "logs", "operations.log"));
+        Assert.Contains("reason=UnknownBitrate exception=ArgumentOutOfRangeException", records);
+        Assert.DoesNotContain("Choose a bitrate", records);
         Assert.Contains("bitrate", log, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(trim, Assert.Single(SavedOutput.Read(settings.Path)).Output);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, SavedOutput.HistoryPath(settings.Path)])));

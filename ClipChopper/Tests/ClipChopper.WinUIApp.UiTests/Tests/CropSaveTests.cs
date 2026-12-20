@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FFMpegCore;
@@ -38,7 +39,8 @@ public sealed class CropSaveTests
         await RunSafety.WaitForEncodersAsync(encoders);
         using var user = new TestSettingsFolder();
         var settings = _settings with { OutputFolder = folder.Path, HistoryDirectory = user.Path };
-        var export = new ClipExport(source, settings, true, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, settings, true, encoders, log);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
@@ -61,7 +63,7 @@ public sealed class CropSaveTests
             CheckPicture(saved.SharePath, 480, 360);
 
             var both = settings with { Share = new ShareSettings(true, false) };
-            var pair = new ClipExport(source, both, true, encoders);
+            var pair = new ClipExport(source, both, true, encoders, log);
             Assert.Equal(EditorDefaults.CropEncoder, await pair.UnavailableEncoderAsync());
         }
         finally
@@ -78,7 +80,8 @@ public sealed class CropSaveTests
         Assert.NotNull(source);
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
         await RunSafety.WaitForEncodersAsync(encoders);
-        var export = new ClipExport(source, _settings, true, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, _settings, true, encoders, log);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
@@ -171,7 +174,8 @@ public sealed class CropSaveTests
             {
                 using var folder = new TestSettingsFolder();
                 var settings = _settings with { OutputFolder = folder.Path, Share = new ShareSettings(true, fromTrim) };
-                var export = new ClipExport(source, settings, true, encoders);
+                using var log = new OperationLog(settingsDirectory: null);
+                var export = new ClipExport(source, settings, true, encoders, log);
                 var preview = await export.PreviewAsync(_range, _streams, _area);
                 var commands = preview.Commands.Split(Environment.NewLine);
                 Assert.Equal(2, commands.Length);

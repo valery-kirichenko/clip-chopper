@@ -3,20 +3,7 @@
   <ItemGroup>
     <PackageReference Include="Acolyte.NET" />
     <PackageReference Include="NLog" />
-    <PackageReference Include="NLog.Schema" PrivateAssets="all" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="NLog.config">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="NLog.xsd">
-      <CopyToOutputDirectory>IfDifferent</CopyToOutputDirectory>
-      <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
-      <CopyToPublishDirectory>IfDifferent</CopyToPublishDirectory>
-    </Content>
+    <InternalsVisibleTo Include="ClipChopper.WinUIApp.UiTests" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,7 @@
 using ClipChopper.Domain;
 using ClipChopper.Editing;
 using ClipChopper.Configuration;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.Automation;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.Interop;
@@ -274,11 +275,25 @@ public sealed partial class MainWindow : Window
 
     private void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
     {
-        if (!e.Success || e.IsSubtitles)
+        if (e.IsSubtitles)
         {
             return;
         }
 
+        if (!e.Success)
+        {
+            if (Player.WasOpenCancelled(e))
+            {
+                App.Operations.Cancelled(Operation.FileOpen);
+            }
+            else
+            {
+                App.Operations.Failed(Operation.FileOpen, FailureReason.Player);
+            }
+            return;
+        }
+
+        App.Operations.Succeeded(Operation.FileOpen);
         var version = _clip.Version;
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -527,6 +542,7 @@ public sealed partial class MainWindow : Window
         newFile.Refresh();
         if (!newFile.Exists)
         {
+            App.Operations.Failed(Operation.FileOpen, FailureReason.MissingFile);
             var dialog = new ContentDialog()
             {
                 Title = "Error",
@@ -572,6 +588,7 @@ public sealed partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(path) || VideoFile.FromFile(new FileInfo(path)) is not { } source)
         {
+            App.Operations.Failed(Operation.FileOpen, FailureReason.UnsupportedFile);
             return;
         }
 
@@ -708,7 +725,7 @@ public sealed partial class MainWindow : Window
             throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
         }
 
-        _previewExport = new ClipExport(video, _preferences.Settings, CropButton.IsChecked == true, _encoders);
+        _previewExport = new ClipExport(video, _preferences.Settings, CropButton.IsChecked == true, _encoders, App.Operations);
         return _previewExport.PreviewAsync(EncodingRange.FromSelection(fragment), ReadStreams(), ReadCrop());
     }
 
@@ -723,7 +740,7 @@ public sealed partial class MainWindow : Window
         var cropping = CropButton.IsChecked == true;
         var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
             ? _previewExport
-            : new ClipExport(video, settings, cropping, _encoders);
+            : new ClipExport(video, settings, cropping, _encoders, App.Operations);
 
         SaveAction.IsEnabled = false;
         SaveAsMenuItem.IsEnabled = false;
@@ -749,6 +766,7 @@ public sealed partial class MainWindow : Window
                     settings != _preferences.Settings || cropping != (CropButton.IsChecked == true) ||
                     range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
                 {
+                    App.Operations.Cancelled(Operation.Save);
                     return false;
                 }
                 if (missing == null)
@@ -756,6 +774,7 @@ public sealed partial class MainWindow : Window
                     return true;
                 }
 
+                App.Operations.Failed(Operation.Save, FailureReason.EncoderUnavailable);
                 await ShowEncoderErrorAsync(missing, trimmed: false, export);
                 return false;
             }
@@ -771,6 +790,7 @@ public sealed partial class MainWindow : Window
                 selection = await PickSaveFileAsync(video, export);
                 if (selection == null || !CanUpdateSaveControls)
                 {
+                    App.Operations.Cancelled(Operation.Save);
                     return;
                 }
             }
@@ -831,6 +851,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            App.Operations.Failed(Operation.Save, exception);
             _activeExport = null;
             if (CanUpdateSaveControls)
             {
@@ -929,6 +950,7 @@ public sealed partial class MainWindow : Window
                 var source = VideoFile.FromFile(new FileInfo(file.Path));
                 if (source?.File.Directory is not { } folder)
                 {
+                    App.Operations.Failed(Operation.FileOpen, FailureReason.UnsupportedFile);
                     return;
                 }
 

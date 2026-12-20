@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\Libraries\ClipChopper.Compression\ClipChopper.Compression.csproj" />
     <ProjectReference Include="..\..\Libraries\ClipChopper.Configuration\ClipChopper.Configuration.csproj" />
     <ProjectReference Include="..\..\Libraries\ClipChopper.FFmpegSetup\ClipChopper.FFmpegSetup.csproj" />
+    <ProjectReference Include="..\..\Libraries\ClipChopper.Logging\ClipChopper.Logging.csproj" />
     <!-- The tests need the x64 app even when the solution selects ARM64 or x86. -->
     <ProjectReference Include="$(AppSource)\ClipChopper.WinUIApp.csproj"
                       ReferenceOutputAssembly="false"

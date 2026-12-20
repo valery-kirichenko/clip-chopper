@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -34,7 +35,8 @@ public sealed class EditingTests
         var file = new SettingsFile(null);
         var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         using var encoders = new EncoderCheck(folder.Path, []);
-        var export = new ClipExport(source, preferences.Settings, crop: true, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, preferences.Settings, crop: true, encoders, log);
         var result = await export.SaveAsync(
             new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)),
             new ClipStreams([0], [], [], []),
@@ -62,7 +64,8 @@ public sealed class EditingTests
         var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         using var encoders = new EncoderCheck(folder.Path, []);
         var copy = preferences.Settings with { Video = preferences.Settings.Video with { Reencode = false } };
-        var export = new ClipExport(video, copy, crop: false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(video, copy, crop: false, encoders, log);
         var result = await export.SaveAsync(
             new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)),
             new ClipStreams([0], [], [], []),
@@ -91,7 +94,8 @@ public sealed class EditingTests
             OutputExtension = VideoExtension.Mkv,
         };
         using var encoders = new EncoderCheck(folder.Path, []);
-        var export = new ClipExport(video, settings, crop: false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(video, settings, crop: false, encoders, log);
         Assert.Equal("part.1.share.mp4", export.SuggestedName);
         Assert.Equal(VideoExtension.Mp4, Assert.Single(export.FileTypes));
 
@@ -122,7 +126,8 @@ public sealed class EditingTests
             Naming = preferences.Settings.Naming with { ShareTemplate = template },
         };
         using var encoders = new EncoderCheck(folder.Path, []);
-        var export = new ClipExport(source, settings, false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, settings, false, encoders, log);
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         var streams = new ClipStreams([0], [], [], []);
 
@@ -142,7 +147,8 @@ public sealed class EditingTests
         var file = new SettingsFile(null);
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
         using var encoders = new EncoderCheck(folder.Path, []);
-        var export = new ClipExport(source, settings with { OutputFolder = Path.Combine(folder.Path, "missing") }, false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, settings with { OutputFolder = Path.Combine(folder.Path, "missing") }, false, encoders, log);
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         var streams = new ClipStreams([0], [], [], []);
 
