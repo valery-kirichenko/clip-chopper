@@ -152,6 +152,7 @@ public partial class App : Application
         };
     }
 
+    // The App constructor sets this before it creates any window.
     internal static OperationLog Operations { get; private set; } = null!;
 
     private readonly LaunchOptions _launchOptions;

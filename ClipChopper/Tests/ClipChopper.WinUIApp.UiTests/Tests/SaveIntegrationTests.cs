@@ -2,6 +2,7 @@ using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FFMpegCore;
@@ -64,13 +65,14 @@ public sealed class SaveIntegrationTests
         try
         {
             var before = DateTime.UtcNow;
-            var automatic = new ClipExport(first, settings, false, encoders);
+            using var log = new OperationLog(settingsDirectory: null);
+            var automatic = new ClipExport(first, settings, false, encoders, log);
             var saved = await RunSafety.WaitForSaveAsync(automatic.SaveAsync(range, streams, null, null));
             Assert.Null(saved.Error);
             Assert.Null(saved.HistoryWarning);
             Assert.NotNull(saved.TrimPath);
             var destination = Path.Combine(other.Path, Path.GetFileName(saved.TrimPath));
-            var manual = new ClipExport(second, settings, false, encoders);
+            var manual = new ClipExport(second, settings, false, encoders, log);
             var picked = new PickedFile(destination);
             var result = await RunSafety.WaitForSaveAsync(manual.SaveAsync(range, streams, null, picked));
             Assert.Null(result.Error);
@@ -125,7 +127,8 @@ public sealed class SaveIntegrationTests
             Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: false),
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
-        var export = new ClipExport(source, settings, false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, settings, false, encoders, log);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
@@ -174,7 +177,8 @@ public sealed class SaveIntegrationTests
             OutputFolder = folder.Path,
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
-        var export = new ClipExport(source, settings, false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, settings, false, encoders, log);
         var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1, 2], [], []);
         var previous = GlobalFFOptions.Current;
@@ -198,7 +202,7 @@ public sealed class SaveIntegrationTests
             Assert.Contains("libx264", preview.Commands);
             Assert.Contains("2500k", preview.Commands);
             var useSource = settings with { Video = settings.Video with { BitrateKbps = null }, OutputExtension = VideoExtension.Mkv };
-            var unknown = await new ClipExport(source, useSource, false, encoders).PreviewAsync(range, streams, null);
+            var unknown = await new ClipExport(source, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(unknown.TrimBytes);
             Assert.Null(unknown.ShareBytes);
             Assert.DoesNotContain("libx264", unknown.Commands);
@@ -262,7 +266,8 @@ public sealed class SaveIntegrationTests
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            var export = new ClipExport(source, settings, false, encoders);
+            using var log = new OperationLog(settingsDirectory: null);
+            var export = new ClipExport(source, settings, false, encoders, log);
             var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
@@ -341,7 +346,8 @@ public sealed class SaveIntegrationTests
         var videoFile = VideoFile.FromFile(new FileInfo(source));
         Assert.NotNull(videoFile);
         var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
-        var export = new ClipExport(videoFile, preferences.Settings with { Video = profile }, false, encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(videoFile, preferences.Settings with { Video = profile }, false, encoders, log);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try

@@ -25,7 +25,8 @@ public sealed class FFmpegStartupTests
         string? attempted = null;
         string? savedBeforeLoad = null;
 
-        var result = FFmpegStartup.Retry(new SettingsPaths(root, root), elevated: false, StartEngine, selected);
+        using var log = new OperationLog(root);
+        var result = FFmpegStartup.Retry(new SettingsPaths(root, root), elevated: false, StartEngine, selected, log);
 
         Assert.Equal(selected, attempted);
         Assert.Null(savedBeforeLoad);
@@ -67,7 +68,7 @@ public sealed class FFmpegStartupTests
         Assert.True(initial.CanRetry);
 
         folder.Install();
-        var failed = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Retry(paths, false, FailLoad, null, log));
+        var failed = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Retry(paths, false, FailLoad, log));
         Assert.Equal(folder.Bin, failed.Folder);
         Assert.Equal(FFmpegRecovery.ReplaceFiles, failed.Recovery);
         Assert.False(failed.CanInstall);
@@ -103,7 +104,7 @@ public sealed class FFmpegStartupTests
         var requested = new Version(FFmpegReleaseStub.ReleaseVersion.Major, 0);
         var options = new { FFmpegSettings = new { DownloadVersion = requested.ToString() } };
         File.WriteAllText(folder.ConfigPath, System.Text.Json.JsonSerializer.Serialize(options));
-        var retry = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Retry(paths, elevated: false, _ => started = true));
+        var retry = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Retry(paths, elevated: false, _ => started = true, log));
         Assert.True(retry.CanInstall);
         Assert.Equal(folder.Bin, retry.Folder);
         Assert.Equal(FFmpegRecovery.CheckInstallation, retry.Recovery);

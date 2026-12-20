@@ -69,18 +69,18 @@ public abstract record FFmpegStartup
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    public static FFmpegStartup Start(SettingsPaths paths, bool elevated, Action<string> startEngine, OperationLog? log = null) =>
+    public static FFmpegStartup Start(SettingsPaths paths, bool elevated, Action<string> startEngine, OperationLog log) =>
         StartCore(paths, elevated, startEngine, retry: false, selectedFolder: null, log);
 
-    public static FFmpegStartup Retry(SettingsPaths paths, bool elevated, Action<string> startEngine) =>
-        Retry(paths, elevated, startEngine, selectedFolder: null);
+    public static FFmpegStartup Retry(SettingsPaths paths, bool elevated, Action<string> startEngine, OperationLog log) =>
+        Retry(paths, elevated, startEngine, selectedFolder: null, log);
 
     public static FFmpegStartup Retry(
         SettingsPaths paths,
         bool elevated,
         Action<string> startEngine,
         string? selectedFolder,
-        OperationLog? log = null
+        OperationLog log
     ) => StartCore(paths, elevated, startEngine, retry: true, selectedFolder, log);
 
     private static FFmpegStartup StartCore(
@@ -89,25 +89,26 @@ public abstract record FFmpegStartup
         Action<string> startEngine,
         bool retry,
         string? selectedFolder,
-        OperationLog? log)
+        OperationLog log)
     {
+        ArgumentNullException.ThrowIfNull(log);
         // Retry must see repairs to settings.json and files copied into place.
         var file = new SettingsFile(paths.SettingsDirectory);
         var settings = file.Load(elevated, out var error);
         if (error != null || settings.FFmpegSettings == null)
         {
-            log?.Failed(Operation.SettingsLoad, FailureReason.InvalidSettings, error: error);
+            log.Failed(Operation.SettingsLoad, FailureReason.InvalidSettings, error: error);
         }
         else
         {
-            log?.Succeeded(Operation.SettingsLoad);
+            log.Succeeded(Operation.SettingsLoad);
         }
         var installation = settings.FFmpegSettings is { } ffmpeg
             ? FFmpegInstallation.ForProcess(ffmpeg, elevated, paths.FFmpegTestRoot, selectedFolder)
             : null;
         if (installation?.Find() is not { } folder)
         {
-            log?.Failed(Operation.FFmpegSetup, installation == null ? FailureReason.InvalidSettings : FailureReason.MissingBuild);
+            log.Failed(Operation.FFmpegSetup, installation == null ? FailureReason.InvalidSettings : FailureReason.MissingBuild);
             return new Setup(installation, null, retry);
         }
 
@@ -117,7 +118,7 @@ public abstract record FFmpegStartup
         }
         catch (Exception exception)
         {
-            log?.Failed(Operation.FFmpegSetup, FailureReason.EngineLoad, error: exception);
+            log.Failed(Operation.FFmpegSetup, FailureReason.EngineLoad, error: exception);
             // Flyleaf wraps native load failures in Exception.
             return new Setup(installation, folder, retry);
         }
@@ -127,7 +128,7 @@ public abstract record FFmpegStartup
             file.TrySaveFFmpegFolder(folder);
         }
 
-        log?.Succeeded(Operation.FFmpegSetup);
+        log.Succeeded(Operation.FFmpegSetup);
         return new Ready(file, settings, folder);
     }
 }

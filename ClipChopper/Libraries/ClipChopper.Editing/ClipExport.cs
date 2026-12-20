@@ -32,14 +32,15 @@ public sealed class ClipExport
     private readonly VideoFile _source;
     private readonly AdvancedSaveSettings _settings;
     private readonly EncoderCheck _encoders;
-    private readonly OperationLog? _log;
+    private readonly OperationLog _log;
     private readonly bool _crop;
     // A preview can describe the actual FFmpeg destinations without creating either file.
     private readonly string _firstToken = Path.GetRandomFileName();
     private readonly string _secondToken = Path.GetRandomFileName();
 
-    public ClipExport(VideoFile source, AdvancedSaveSettings settings, bool crop, EncoderCheck encoders, OperationLog? log = null)
+    public ClipExport(VideoFile source, AdvancedSaveSettings settings, bool crop, EncoderCheck encoders, OperationLog log)
     {
+        ArgumentNullException.ThrowIfNull(log);
         _source = source;
         _settings = settings;
         _encoders = encoders;
@@ -137,7 +138,7 @@ public sealed class ClipExport
         string? historyWarning = null;
         var save = Guid.NewGuid();
         var stage = Mode == SaveMode.ShareOnly ? Operation.ShareCopy : Operation.Trim;
-        _log?.Started(stage, save);
+        _log.Started(stage, save);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -147,7 +148,7 @@ public sealed class ClipExport
 
             if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
-                _log?.Failed(stage, FailureReason.EncoderUnavailable, save);
+                _log.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = missing };
             }
 
@@ -156,7 +157,7 @@ public sealed class ClipExport
             {
                 await EncodeAsync(source, output, _settings.Audio, range);
                 var outputPath = Publish(output, share: true);
-                _log?.Succeeded(stage, save);
+                _log.Succeeded(stage, save);
                 return new ExportResult(trim, outputPath, historyWarning);
             }
 
@@ -171,18 +172,18 @@ public sealed class ClipExport
                 cancellationToken
             );
             trim = Publish(output, share: false);
-            _log?.Succeeded(stage, save);
+            _log.Succeeded(stage, save);
             if (plan.Second == null)
             {
                 return new ExportResult(trim, null, historyWarning);
             }
 
             stage = Operation.ShareCopy;
-            _log?.Started(stage, save);
+            _log.Started(stage, save);
             // A re-check can finish while FFmpeg writes the trim.
             if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder))
             {
-                _log?.Failed(stage, FailureReason.EncoderUnavailable, save);
+                _log.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = _settings.Video.Encoder };
             }
 
@@ -197,23 +198,23 @@ public sealed class ClipExport
             }
 
             var copyPath = Publish(copy, share: true);
-            _log?.Succeeded(stage, save);
+            _log.Succeeded(stage, save);
             return new ExportResult(trim, copyPath, historyWarning);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _log?.Cancelled(stage, save);
+            _log.Cancelled(stage, save);
             return new ExportResult(trim, null, historyWarning) { Cancelled = true };
         }
         catch (Exception exception)
         {
             if (exception is ArgumentOutOfRangeException { ParamName: "sourceBitrate" })
             {
-                _log?.Failed(stage, FailureReason.UnknownBitrate, save, exception);
+                _log.Failed(stage, FailureReason.UnknownBitrate, save, exception);
             }
             else
             {
-                _log?.Failed(stage, exception, save, (exception as FFMpegProcessException)?.Result.ExitCode);
+                _log.Failed(stage, exception, save, (exception as FFMpegProcessException)?.Result.ExitCode);
             }
             var log = exception is FFMpegProcessException processError
                 ? $"FFmpeg exit code {processError.Result.ExitCode}.{Environment.NewLine}" +
