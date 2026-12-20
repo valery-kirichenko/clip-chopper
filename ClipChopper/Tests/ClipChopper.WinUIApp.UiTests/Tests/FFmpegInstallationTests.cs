@@ -1,5 +1,6 @@
 using ClipChopper.Configuration;
 using ClipChopper.FFmpegSetup;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
@@ -76,37 +77,48 @@ public sealed class FFmpegInstallationTests
     }
 
     [Fact]
-    public void UsesTheSelectedBuildAfterTheDeveloperBuildWithoutChangingTheInstallFolder()
+    public void StartupPrefersTheSavedBuildAndFallsBackToTheUserBuild()
     {
         using var folder = new FFmpegTestFolder();
         folder.Install();
-        var selected = TestPaths.FFmpegDirectory;
-        var settings = folder.Settings with { ExistingFolder = selected };
-        var installation = new FFmpegInstallation(settings, null, folder.Bin, null);
+        var selected = folder.SelectExternalBuild();
+        folder.Install();
+        var root = Path.GetDirectoryName(folder.ConfigPath);
+        Assert.NotNull(root);
+        var paths = new SettingsPaths(root, root);
+        using var log = new OperationLog(root);
+        var attempts = new List<string>();
 
-        Assert.Equal(selected, installation.Find());
-        Assert.Equal(folder.Bin, installation.InstallFolder);
+        var first = FFmpegStartup.Start(paths, elevated: false, attempts.Add, log);
+        Assert.Equal(selected, Assert.IsType<FFmpegStartup.Ready>(first).Folder);
 
-        var developer = installation with { DeveloperFolder = folder.Bin };
-        Assert.Equal(folder.Bin, developer.Find());
+        File.Delete(Path.Combine(selected, AppConstants.FFprobeExecutable));
+        var fallback = FFmpegStartup.Start(paths, elevated: false, attempts.Add, log);
+        Assert.Equal(folder.Bin, Assert.IsType<FFmpegStartup.Ready>(fallback).Folder);
+        Assert.Equal([selected, folder.Bin], attempts);
 
-        var unavailable = installation with { Settings = settings with { ExistingFolder = folder.ConfigPath } };
-        Assert.Equal(folder.Bin, unavailable.Find());
+        File.Delete(Path.Combine(folder.Bin, AppConstants.FFprobeExecutable));
+        var missing = FFmpegStartup.Start(paths, elevated: false, attempts.Add, log);
+        Assert.Equal(folder.Bin, Assert.IsType<FFmpegStartup.Setup>(missing).Folder);
+        Assert.Equal(selected, folder.Settings.ExistingFolder);
     }
 
     [Fact]
-    public void IsolatedSetupOnlyUsesSelectedFoldersUnderTheTestRoot()
+    public void IsolatedSetupRejectsASavedBuildOutsideTheTestRoot()
     {
-        using var root = new TestSettingsFolder();
-        var settings = new SettingsFile(null).LoadAsUser().FFmpegSettings;
-        Assert.NotNull(settings);
-        var external = settings with { ExistingFolder = TestPaths.FFmpegDirectory };
-        var isolated = FFmpegInstallation.ForProcess(external, elevated: false, testRoot: root.Path);
-        Assert.Null(isolated.Find());
+        using var folder = new FFmpegTestFolder();
+        Assert.True(folder.FileSettings.TrySaveFFmpegFolder(TestPaths.FFmpegDirectory));
+        var root = Path.GetDirectoryName(folder.ConfigPath);
+        Assert.NotNull(root);
+        using var log = new OperationLog(root);
+        var started = false;
 
-        var local = settings with { ExistingFolder = Path.Combine(root.Path, "selected") };
-        var allowed = FFmpegInstallation.ForProcess(local, elevated: false, testRoot: root.Path);
-        Assert.Equal(local.ExistingFolder, allowed.Settings.ExistingFolder);
+        var result = FFmpegStartup.Start(new SettingsPaths(root, root), elevated: false, _ => started = true, log);
+
+        Assert.False(started);
+        var setup = Assert.IsType<FFmpegStartup.Setup>(result);
+        Assert.Equal(FFmpegRecovery.Install, setup.Recovery);
+        Assert.Equal(folder.Bin, setup.Folder);
     }
 
     [Fact]
@@ -114,44 +126,60 @@ public sealed class FFmpegInstallationTests
     {
         using var folder = new FFmpegTestFolder();
         folder.Configure("User", FFmpegTestFolder.SampleVersion);
-        var settings = folder.FileSettings.Load(elevated: true);
-        Assert.Equal(new SettingsFile(null).LoadAsUser().FFmpegSettings, settings.FFmpegSettings);
-        Assert.NotNull(settings.FFmpegSettings);
-        var selected = settings.FFmpegSettings with { ExistingFolder = TestPaths.FFmpegDirectory };
-        var installation = FFmpegInstallation.ForProcess(selected, elevated: true, testRoot: Path.GetTempPath(),
-            selectedFolder: folder.Bin);
-
-        Assert.Null(installation.UserFolder);
-        Assert.Null(installation.Settings.ExistingFolder);
+        folder.Install();
+        Assert.True(folder.FileSettings.TrySaveFFmpegFolder(folder.Bin));
+        var root = Path.GetDirectoryName(folder.ConfigPath);
+        Assert.NotNull(root);
+        var trusted = new SettingsFile(null).LoadAsUser().FFmpegSettings;
+        Assert.NotNull(trusted);
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        Assert.Equal(Path.Combine(programFiles, settings.FFmpegSettings.MachineFolder), installation.InstallFolder);
-        Assert.Equal(installation.MachineFolder, installation.InstallFolder);
+        var machine = Path.Combine(programFiles, trusted.MachineFolder);
+        using var log = new OperationLog(root);
+
+        // Simulate a load failure without loading any native libraries.
+        var result = FFmpegStartup.Retry(
+            new SettingsPaths(root, root),
+            elevated: true,
+            _ => throw new DllNotFoundException(),
+            folder.Bin,
+            log
+        );
+
+        var setup = Assert.IsType<FFmpegStartup.Setup>(result);
+        Assert.Equal(trusted, setup.Settings);
+        Assert.False(setup.CanInstall);
+        var developer = SettingsPaths.GetFFmpegDirectory(AppContext.BaseDirectory);
+        if (setup.Folder == developer)
+        {
+            Assert.True(File.Exists(Path.Combine(developer, AppConstants.FFmpegMarkerName)));
+            Assert.Equal(FFmpegRecovery.ReplaceFiles, setup.Recovery);
+            return;
+        }
+
+        Assert.Equal(machine, setup.Folder);
+        var recovery = FFmpegBinaries.IsCompatible(machine) ? FFmpegRecovery.RepairMachineBuild : FFmpegRecovery.ManualInstall;
+        Assert.Equal(recovery, setup.Recovery);
     }
 
     [Fact]
     public void SkipsIncompleteAndIncompatibleBuilds()
     {
         using var folder = new FFmpegTestFolder();
-        var installation = new FFmpegInstallation(folder.Settings, null, folder.Bin, null);
-        Assert.Null(installation.Find());
+        Assert.False(FFmpegBinaries.IsCompatible(folder.Bin));
 
         folder.Install();
-        Assert.Equal(folder.Bin, installation.Find());
+        Assert.True(FFmpegBinaries.IsCompatible(folder.Bin));
 
         var library = Assert.Single(Directory.GetFiles(folder.Bin, "avcodec-*.dll"));
         File.Move(library, Path.ChangeExtension(library, "backup"));
-        Assert.Null(installation.Find());
+        Assert.False(FFmpegBinaries.IsCompatible(folder.Bin));
 
         var wrongLibrary = Assert.Single(Directory.GetFiles(folder.Bin, "avformat-*.dll"));
         File.Copy(wrongLibrary, library);
-        Assert.Null(installation.Find());
+        Assert.False(FFmpegBinaries.IsCompatible(folder.Bin));
 
         File.WriteAllText(library, "Not a PE file");
-        Assert.Null(installation.Find());
-
-        var fallback = TestPaths.FFmpegDirectory;
-        var withMachineBuild = installation with { MachineFolder = fallback };
-        Assert.Equal(fallback, withMachineBuild.Find());
+        Assert.False(FFmpegBinaries.IsCompatible(folder.Bin));
     }
 
     [Fact]
@@ -159,13 +187,12 @@ public sealed class FFmpegInstallationTests
     {
         using var folder = new FFmpegTestFolder();
         folder.Install();
-        var installation = new FFmpegInstallation(folder.Settings, null, folder.Bin, null);
         var overrideFolder = Directory.CreateDirectory(Path.Combine(folder.Bin, AppConstants.Architecture));
         var tool = Path.Combine(overrideFolder.FullName, AppConstants.FFprobeExecutable);
         File.Copy(TestPaths.AppExePath, tool);
-        Assert.Null(installation.Find());
+        Assert.False(FFmpegBinaries.IsCompatible(folder.Bin));
 
         File.Move(tool, Path.Combine(folder.Bin, AppConstants.FFprobeExecutable), overwrite: true);
-        Assert.Null(installation.Find());
+        Assert.False(FFmpegBinaries.IsCompatible(folder.Bin));
     }
 }

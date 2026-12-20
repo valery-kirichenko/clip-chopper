@@ -10,8 +10,6 @@
     <ProjectReference Include="..\ClipChopper.Compression\ClipChopper.Compression.csproj" />
     <ProjectReference Include="..\ClipChopper.Logging\ClipChopper.Logging.csproj" />
     <PackageReference Include="FFMpegCore" />
-    <!-- A real export cannot reliably trigger a second Dispose or a file lock at publication. -->
-    <InternalsVisibleTo Include="ClipChopper.WinUIApp.UiTests" />
   </ItemGroup>
 
 </Project>

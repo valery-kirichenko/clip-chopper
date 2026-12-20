@@ -1,4 +1,3 @@
-using ClipChopper.Domain;
 using ClipChopper.Editing;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
@@ -12,156 +11,100 @@ public sealed class PendingOutputTests
     }
 
     [Fact]
-    public void LockedDestinationKeepsItsContentsAndLeavesNoTemporaryTrim()
+    public async Task LockedDestinationKeepsItsContentsAndLeavesNoTemporaryTrim()
     {
         using var folder = new TestSettingsFolder();
         var path = Path.Combine(folder.Path, "clip.mp4");
         const string previous = "Earlier export";
         File.WriteAllText(path, previous);
+        var picked = new PickedFile(path);
 
-        using (var output = new PendingOutput(PlannedFile.Picked(new PickedFile(path), VideoExtension.Mp4, Path.GetRandomFileName())))
-        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            File.WriteAllText(output.TemporaryPath, "New trim");
-            var failure = Record.Exception(() => output.Publish());
-            Assert.True(failure is IOException or UnauthorizedAccessException);
-        }
+        using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var result = await ExportPublication.TrimAsync(folder.Path, picked, progress: null);
 
+        Assert.NotNull(result.Error);
+        Assert.Null(result.TrimPath);
         Assert.Equal(previous, File.ReadAllText(path));
         Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));
     }
 
     [Fact]
-    public void QuickTrimKeepsANumberedNameTakenDuringEncoding()
+    public async Task QuickTrimKeepsANumberedNameTakenDuringEncoding()
     {
         using var folder = new TestSettingsFolder();
         var path = Path.Combine(folder.Path, "Trimmed part.1.mp4");
         var taken = Path.Combine(folder.Path, "Trimmed part.1 (1).mp4");
         Directory.CreateDirectory(path);
-        var target = PlannedFile.Automatic(folder.Path, new OutputName("Trimmed part.1", false),
-            VideoExtension.Mp4, DuplicateSuffix.Parentheses, Path.GetRandomFileName(), null);
-        using var output = new PendingOutput(target);
-        File.WriteAllText(output.TemporaryPath, "New clip");
-        File.WriteAllText(taken, "Concurrent clip");
+        var competing = new CompetingSave(taken);
 
-        var result = output.Publish();
+        var result = await ExportPublication.TrimAsync(folder.Path, null, competing);
 
-        Assert.Equal(Path.Combine(folder.Path, "Trimmed part.1 (2).mp4"), result);
-        Assert.Equal("New clip", File.ReadAllText(result));
+        Assert.Null(result.Error);
+        Assert.Equal(Path.Combine(folder.Path, "Trimmed part.1 (2).mp4"), result.TrimPath);
+        Assert.NotNull(result.TrimPath);
+        using var media = ClipProbe.Probe(result.TrimPath);
+        Assert.NotEmpty(media.RootElement.GetProperty("streams").EnumerateArray());
         Assert.True(Directory.Exists(path));
-        Assert.Equal("Concurrent clip", File.ReadAllText(taken));
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(taken));
+        Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
     }
 
     [Fact]
-    public void FailedEncodeLeavesTheFinishedTrimAndNoPartialCopy()
+    public async Task SaveAsKeepsAReplacementThatArrivedDuringEncoding()
     {
         using var folder = new TestSettingsFolder();
         var path = Path.Combine(folder.Path, "clip.mp4");
-        const string original = "completed trim";
-        File.WriteAllText(path, original);
+        const string previous = "Earlier export";
+        File.WriteAllText(path, previous);
+        var picked = new PickedFile(path);
+        var replacement = new CompetingSave(path);
 
-        using (var output = new PendingOutput(PlannedFile.Picked(new PickedFile(path), VideoExtension.Mp4, Path.GetRandomFileName())))
-        {
-            File.WriteAllText(output.TemporaryPath, "partial copy");
-        }
+        var result = await ExportPublication.TrimAsync(folder.Path, picked, replacement);
 
-        Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));
-        Assert.Equal(original, File.ReadAllText(path));
-    }
-
-    [Fact]
-    public void RepeatedDisposalLeavesAReplacementAtTheFormerTemporaryPath()
-    {
-        using var folder = new TestSettingsFolder();
-        var output = new PendingOutput(PlannedFile.Picked(new PickedFile(Path.Combine(folder.Path, "clip.mp4")), VideoExtension.Mp4, Path.GetRandomFileName()));
-        output.Dispose();
-        Assert.False(File.Exists(output.TemporaryPath));
-
-        const string replacement = "another save";
-        File.WriteAllText(output.TemporaryPath, replacement);
-        output.Dispose();
-
-        Assert.Equal(replacement, File.ReadAllText(output.TemporaryPath));
-    }
-
-    [Fact]
-    public void LockedTemporaryFileDoesNotHideTheEncodeFailure()
-    {
-        using var folder = new TestSettingsFolder();
-        var output = new PendingOutput(PlannedFile.Picked(new PickedFile(Path.Combine(folder.Path, "clip.mp4")), VideoExtension.Mp4, Path.GetRandomFileName()));
-        var failure = new InvalidOperationException("Encode failed.");
-        using (File.Open(output.TemporaryPath, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            var error = Assert.Throws<InvalidOperationException>(FailEncode);
-            Assert.Same(failure, error);
-        }
-
-        output.Dispose();
-        Assert.True(File.Exists(output.TemporaryPath));
-
-        void FailEncode()
-        {
-            using (output)
-            {
-                throw failure;
-            }
-        }
-    }
-
-    [Fact]
-    public void MissingTemporaryFileDoesNotAffectOtherFiles()
-    {
-        using var folder = new TestSettingsFolder();
-        var path = Path.Combine(folder.Path, "clip.mp4");
-        const string original = "completed trim";
-        File.WriteAllText(path, original);
-        using (var output = new PendingOutput(PlannedFile.Picked(new PickedFile(path), VideoExtension.Mp4, Path.GetRandomFileName())))
-        {
-            File.Delete(output.TemporaryPath);
-        }
-
-        Assert.Equal(original, File.ReadAllText(path));
-    }
-
-    [Fact]
-    public void SaveAsKeepsAReplacementThatArrivedDuringEncoding()
-    {
-        using var folder = new TestSettingsFolder();
-        var path = Path.Combine(folder.Path, "clip.mp4");
-        File.WriteAllText(path, "old");
-        using var output = new PendingOutput(PlannedFile.Picked(new PickedFile(path), VideoExtension.Mp4, Path.GetRandomFileName()));
-        File.WriteAllText(output.TemporaryPath, "trim");
-        File.Move(path, path + ".bak");
-        File.WriteAllText(path, "new");
-
-        Assert.Throws<IOException>(() => output.Publish());
-        Assert.Equal("new", File.ReadAllText(path));
+        Assert.Null(result.TrimPath);
+        Assert.NotNull(result.Error);
+        Assert.Equal(previous, File.ReadAllText(path + ".bak"));
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(path));
+        Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void TrimCannotReplaceAFileThatAppearedAfterPicking(bool beforeEncoding)
+    public async Task TrimCannotReplaceAFileThatAppearedAfterPicking(bool beforeEncoding)
     {
         using var folder = new TestSettingsFolder();
         var path = Path.Combine(folder.Path, "clip.mp4");
-        const string other = "another save";
         var selection = new PickedFile(path);
         if (beforeEncoding)
         {
-            File.WriteAllText(path, other);
-        }
-        using (var output = new PendingOutput(PlannedFile.Picked(selection, VideoExtension.Mp4, Path.GetRandomFileName())))
-        {
-            File.WriteAllText(output.TemporaryPath, "trim");
-            if (!beforeEncoding)
-            {
-                File.WriteAllText(path, other);
-            }
-            Assert.Throws<IOException>(() => output.Publish());
+            File.WriteAllText(path, CompetingSave.Contents);
         }
 
+        var result = await ExportPublication.TrimAsync(folder.Path, selection, beforeEncoding ? null : new CompetingSave(path));
+
+        Assert.NotNull(result.Error);
+        Assert.Null(result.TrimPath);
         Assert.Equal(path, Assert.Single(Directory.GetFiles(folder.Path)));
-        Assert.Equal(other, File.ReadAllText(path));
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InterruptedCleanupKeepsTheTrimAndReportsTheOriginalError(bool lockCopy)
+    {
+        using var folder = new TestSettingsFolder();
+        var trim = Path.Combine(folder.Path, "clip.mkv");
+        using var interruption = new InterruptShareCopy(folder.Path, lockCopy);
+
+        var result = await ExportPublication.SaveWithUnknownBitrateAsync(new PickedFile(trim), interruption);
+
+        Assert.True(interruption.Interrupted);
+        Assert.Contains("bitrate", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(result.SharePath);
+        Assert.Equal(trim, result.TrimPath);
+        using var media = ClipProbe.Probe(trim);
+        Assert.NotEmpty(media.RootElement.GetProperty("streams").EnumerateArray());
     }
 }
