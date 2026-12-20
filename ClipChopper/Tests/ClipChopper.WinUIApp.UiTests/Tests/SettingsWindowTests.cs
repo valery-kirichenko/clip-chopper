@@ -82,9 +82,10 @@ public sealed class SettingsWindowTests
         Assert.True(page.Find("CancelReset").Properties.IsKeyboardFocusable.Value);
         page.Capture($"settings-confirm-{theme}");
         page.Select("AboutTab");
-        var version = FileVersionInfo.GetVersionInfo(TestPaths.AppExePath).ProductVersion!.Split('+')[0];
+        var version = FileVersionInfo.GetVersionInfo(TestPaths.AppExePath).ProductVersion;
+        Assert.NotNull(version);
         Assert.Equal(AppConstants.DisplayName, page.Find("Product").Name);
-        Assert.Equal($"Version {version}", page.Find("ProductVersion").Name);
+        Assert.Equal($"Version {version.Split('+')[0]}", page.Find("ProductVersion").Name);
         page.Capture($"settings-about-{theme}");
 
         page.Resize(360, 520);

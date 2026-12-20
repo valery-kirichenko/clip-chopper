@@ -23,8 +23,8 @@ public sealed partial class SettingsWindow : Window
         Product.Text = AppConstants.DisplayName;
         var assembly = typeof(SettingsWindow).Assembly;
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? assembly.GetName().Version!.ToString();
-        ProductVersion.Text = $"Version {version.Split('+')[0]}";
+            ?? assembly.GetName().Version?.ToString();
+        ProductVersion.Text = version == null ? "Version unavailable" : $"Version {version.Split('+')[0]}";
 
         Pages.SizeChanged += (_, args) =>
         {
