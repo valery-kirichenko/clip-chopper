@@ -893,7 +893,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        DirectoryList.ItemsSource = VideoFile.InFolder(SelectedFolder, SortAttribute, SortKind);
+        DirectoryList.ItemsSource = VideoFile.InFolder(SelectedFolder, SortAttribute, SortKind).ToArray();
         SelectedFile?.Refresh();
         if (SelectedFile != null && !SelectedFile.Exists)
         {

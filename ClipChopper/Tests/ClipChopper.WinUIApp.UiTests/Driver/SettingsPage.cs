@@ -38,6 +38,8 @@ internal sealed class SettingsPage(Window window)
 
     public void Capture(string name)
     {
+        // The navigation indicator can still be moving after UI Automation reports the new page.
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
         using var bitmap = WindowCapture.Print(Handle, Bounds.Size);
         ClipChopperApp.Save(bitmap, name);
     }
