@@ -173,8 +173,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         _settingsFile = settingsFile;
         _editor = new EditorSession(user.Editor, settingsFile);
         _preferences = new AdvancedSavePreferences(appSettings, settingsFile);
-        _sortAttribute = user.SortBy;
-        _sortKind = user.Order;
+        _sortAttribute = user.Files.SortBy;
+        _sortKind = user.Files.Order;
 
         Config config = new Config();
         Color color = ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
@@ -255,9 +255,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         SeekFrameForwardButton.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         SeekFrameForwardButton.KeyboardAccelerators.Add(ka2);
 
-        if (Directory.Exists(user.PreviousPath))
+        if (Directory.Exists(user.Files.PreviousPath))
         {
-            _selectedFolder = new DirectoryInfo(user.PreviousPath);
+            _selectedFolder = new DirectoryInfo(user.Files.PreviousPath);
             RefreshFolder();
         }
     }
@@ -1015,10 +1015,10 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         _previewExport = null;
         MicaKind.IsChecked = false;
         UpdateSeeking();
-        if (_sortAttribute != defaults.SortBy || _sortKind != defaults.Order)
+        if (_sortAttribute != defaults.Files.SortBy || _sortKind != defaults.Files.Order)
         {
-            _sortAttribute = defaults.SortBy;
-            _sortKind = defaults.Order;
+            _sortAttribute = defaults.Files.SortBy;
+            _sortKind = defaults.Files.Order;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 
             // The folder may be offline. Keep the loaded clip and its marks.

@@ -16,7 +16,7 @@ public sealed class FFmpegInstallationTests
     [Theory]
     [InlineData(null)]
     [InlineData("{}")]
-    [InlineData("""{"UserSettings":{"OutputExtension":".mkv"}}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputExtension":".mkv"}}}""")]
     public void UsesBuiltInDefaultsWithoutOverrides(string? json)
     {
         using var folder = new FFmpegTestFolder();

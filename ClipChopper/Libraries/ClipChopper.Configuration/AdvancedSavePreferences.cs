@@ -23,9 +23,9 @@ public sealed class AdvancedSavePreferences
     {
         return new AdvancedSaveSettings
         {
-            OutputExtension = app.UserSettings.OutputExtension,
-            OutputFolder = app.UserSettings.OutputFolder,
-            HistoryDirectory = app.UserSettings.SaveHistoryEnabled ? _file.SettingsDirectory : null,
+            OutputExtension = app.UserSettings.Saving.OutputExtension,
+            OutputFolder = app.UserSettings.Saving.OutputFolder,
+            HistoryDirectory = app.UserSettings.Saving.SaveHistoryEnabled ? _file.SettingsDirectory : null,
             Video = app.VideoSettings,
             Presets = app.VideoPresets,
             Audio = new AudioSelection(app.AudioSettings.Mode, []),

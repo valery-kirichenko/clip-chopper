@@ -22,7 +22,7 @@ public sealed class SaveFailureTests
     {
         using var settings = new TestSettingsFolder();
         File.WriteAllText(settings.FilePath, """
-            {"UserSettings":{"OutputExtension":".webm","SaveHistoryEnabled":true},"VideoSettings":{"Reencode":false}}
+            {"UserSettings":{"Saving":{"OutputExtension":".webm","SaveHistoryEnabled":true}},"VideoSettings":{"Reencode":false}}
             """);
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var trim = Path.Combine(settings.Path, "test.webm");
@@ -52,7 +52,7 @@ public sealed class SaveFailureTests
         using var clip = new TestClipFixture(TestClipFixture.FFmpegPath, extension: ".mkv", audioCodec: unsupportedAudio);
         File.WriteAllText(settings.FilePath, """
             {
-              "UserSettings": { "SaveHistoryEnabled": true },
+              "UserSettings": { "Saving": { "SaveHistoryEnabled": true } },
               "VideoSettings": { "Reencode": true, "Encoder": "libx264" },
               "NamingSettings": { "ShareTemplate": "test.share" },
               "AudioSettings": { "Mode": "Copy" }
@@ -100,7 +100,7 @@ public sealed class SaveFailureTests
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
         File.WriteAllText(settings.FilePath, """
-            {"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":true,"Encoder":"libx264","BitrateKbps":null}}
+            {"UserSettings":{"Saving":{"SaveHistoryEnabled":true}},"VideoSettings":{"Reencode":true,"Encoder":"libx264","BitrateKbps":null}}
             """);
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var trim = Path.Combine(settings.Path, "test.mkv");
@@ -121,7 +121,7 @@ public sealed class SaveFailureTests
     public void BlockedHistoryWarnsWithoutLosingTheVideo()
     {
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, """{"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":false}}""");
+        File.WriteAllText(settings.FilePath, """{"UserSettings":{"Saving":{"SaveHistoryEnabled":true}},"VideoSettings":{"Reencode":false}}""");
         var history = SavedOutput.HistoryPath(settings.Path);
         const string unrelated = "A different program wrote this file.\n";
         File.WriteAllText(history, unrelated);

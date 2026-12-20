@@ -266,7 +266,7 @@ public sealed class ShareSaveTests
     {
         using var settings = new TestSettingsFolder();
         File.WriteAllText(settings.FilePath, """
-            {"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
+            {"UserSettings":{"Saving":{"SaveHistoryEnabled":true}},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
             """);
         using (var app = _clip.OpenInAppWithSettings(settings.Path))
         {

@@ -33,6 +33,19 @@ Before removing an earlier installation, setup asks for permission. You can canc
 If removal fails, open the list of installed apps in Windows. If Clip Chopper still appears there, uninstall it. Run setup again.
 See [licenses and silent setup](Clip%20Chopper%20-%20Build%20and%20Test.md#licenses) for unattended installations.
 
+### User preferences in 2.3
+
+Version 2.3 groups preferences under `UserSettings` in the same `settings.json` file.
+The editor ignores old keys directly under `UserSettings`. To keep your choices, close the app and run the [converter](../ClipChopper/Scripts/Convert-UserSettings.ps1) from the repository root with PowerShell 7.4 or later.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'ClipChopper'
+pwsh -NoProfile -File .\ClipChopper\Scripts\Convert-UserSettings.ps1 -Path "$folder\settings.json" -Destination "$folder\converted.json"
+```
+
+The script writes a new file. Review it, keep a backup of the original and rename the new file to `settings.json`.
+For keys with colons or conflicting values, move the settings into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
+
 ### Import settings from 1.5 or 2.0
 
 From version 2.1, Clip Chopper stores [your preferences](https://github.com/valery-kirichenko/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
@@ -42,7 +55,7 @@ To import your previous folder and sort order, close the app. From the repositor
 pwsh -NoProfile -File .\ClipChopper\Scripts\Copy-RegistrySettings.ps1
 ```
 
-The script copies only missing values. It leaves existing values and the registry unchanged.
+The script copies only missing values into `UserSettings.Files`. It leaves existing values and the registry unchanged.
 
 ## Saving
 
@@ -106,7 +119,7 @@ After a change to the marks, select **Refresh**. Save checks names again in case
 ### Save history
 
 From version 2.3, history is off by default, even after an upgrade. Clip Chopper leaves the history files from version 2.2 in their output folders.
-To turn history on, close the app and set `SaveHistoryEnabled` to `true` under `UserSettings` in `%LOCALAPPDATA%\ClipChopper\settings.json`.
+To turn history on, close the app and set `SaveHistoryEnabled` to `true` under `UserSettings.Saving` in `%LOCALAPPDATA%\ClipChopper\settings.json`.
 Restart the app. Save and Save as now append one JSON line per finished video to `ClipChopper.saves.jsonl` beside `settings.json`.
 Preview writes nothing. If you cancel compression or it fails, a finished trim keeps its entry.
 

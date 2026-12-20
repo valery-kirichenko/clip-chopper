@@ -28,7 +28,7 @@ public sealed class CancelExportTests
         }
         File.WriteAllText(settings.FilePath, JsonSerializer.Serialize(new
         {
-            UserSettings = new { OutputFolder = output.Path, SaveHistoryEnabled = true },
+            UserSettings = new { Saving = new { OutputFolder = output.Path, SaveHistoryEnabled = true } },
             ShareSettings = new { SeparateFile = separate },
             NamingSettings = new { TrimTemplate = "cut", ShareTemplate = "share" },
             VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "slow", Height = 1080 },

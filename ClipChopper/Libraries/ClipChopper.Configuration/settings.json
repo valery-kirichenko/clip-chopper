@@ -6,7 +6,11 @@
     "DownloadVersion": null,
     "ExistingFolder": null
   },
-  "UserSettings": {},
+  "UserSettings": {
+    "Files": {},
+    "Editor": {},
+    "Saving": {}
+  },
   "NamingSettings": {
     "TrimTemplate": "Trimmed <FILENAME>",
     "ShareTemplate": "Converted_<START:HHmm_dd_MM_yyyy>",

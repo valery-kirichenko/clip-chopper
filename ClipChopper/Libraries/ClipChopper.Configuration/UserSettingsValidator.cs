@@ -1,39 +1,54 @@
-using System.IO;
 using System.Linq;
-using ClipChopper.Domain;
 using FluentValidation;
 
 namespace ClipChopper.Configuration;
 
-internal sealed class UserSettingsValidator : AbstractValidator<UserSettingsInput>
+internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
 {
     public UserSettingsValidator()
     {
-        RuleFor(user => user.OutputFolder).Must(path => path == null || Path.IsPathFullyQualified(path));
-        RuleFor(user => user.PreviousPath).Must(path => path == null || Path.IsPathFullyQualified(path));
-        RuleFor(user => user.SortAttribute).IsEnumName(typeof(SortAttributeEnum));
-        RuleFor(user => user.SortKind).IsEnumName(typeof(SortKindEnum));
+        RuleFor(user => user.Files).NotNull().SetValidator(new FilesSettingsValidator());
+        RuleFor(user => user.Editor).NotNull().SetValidator(new EditorSettingsValidator());
+        RuleFor(user => user.Saving).NotNull().SetValidator(new SavingSettingsValidator());
     }
 
-    public UserSettings ApplyDefaults(UserSettingsInput user)
+    public UserSettings ApplyDefaults(UserSettingsInput input)
     {
-        var invalid = Validate(user).Errors.Select(error => error.PropertyName).ToHashSet();
+        var defaults = new UserSettings();
+        var user = new UserSettings
+        {
+            Files = input.Files?.Bind() ?? defaults.Files,
+            Editor = input.Editor?.Bind(defaults.Editor) ?? defaults.Editor,
+            Saving = input.Saving?.Bind() ?? defaults.Saving,
+        };
+        var result = Validate(user);
+        if (result.IsValid)
+        {
+            return user;
+        }
+
+        // Child validators report the full path, for example Editor.StartupVolume.
+        var invalid = result.Errors.Select(error => error.PropertyName).ToHashSet();
+        bool Invalid(string section, string key) => invalid.Contains($"{section}.{key}");
+
         return new UserSettings
         {
-            OutputExtension = VideoExtension.FromSuffix(user.OutputExtension),
-            OutputFolder = invalid.Contains(nameof(UserSettings.OutputFolder)) ? null : user.OutputFolder,
-            SaveHistoryEnabled = bool.TryParse(user.SaveHistoryEnabled, out var enabled) && enabled,
+            Files = new FilesSettings
+            {
+                PreviousPath = Invalid(nameof(user.Files), nameof(user.Files.PreviousPath)) ? null : user.Files.PreviousPath,
+                SortAttribute = Invalid(nameof(user.Files), nameof(user.Files.SortAttribute)) ? null : user.Files.SortAttribute,
+                SortKind = Invalid(nameof(user.Files), nameof(user.Files.SortKind)) ? null : user.Files.SortKind,
+            },
             Editor = new EditorSettings
             {
-                FilesPaneWidth = int.TryParse(user.FilesPaneWidth, out var width) && EditorSettings.PaneWidths.Contains(width)
-                    ? width : EditorSettings.DefaultWidth,
-                PreciseSeeking = user.PreciseSeeking == nameof(SeekingMode.Always) ? SeekingMode.Always : SeekingMode.Auto,
-                StartupVolume = int.TryParse(user.StartupVolume, out var volume) && volume is >= 0 and <= EditorSettings.MaximumVolume
-                    ? volume : EditorSettings.MaximumVolume,
+                FilesPaneWidth = Invalid(nameof(user.Editor), nameof(user.Editor.FilesPaneWidth)) ? defaults.Editor.FilesPaneWidth : user.Editor.FilesPaneWidth,
+                PreciseSeeking = Invalid(nameof(user.Editor), nameof(user.Editor.PreciseSeeking)) ? defaults.Editor.PreciseSeeking : user.Editor.PreciseSeeking,
+                StartupVolume = Invalid(nameof(user.Editor), nameof(user.Editor.StartupVolume)) ? defaults.Editor.StartupVolume : user.Editor.StartupVolume,
             },
-            PreviousPath = invalid.Contains(nameof(UserSettings.PreviousPath)) ? null : user.PreviousPath,
-            SortAttribute = invalid.Contains(nameof(UserSettings.SortAttribute)) ? null : user.SortAttribute,
-            SortKind = invalid.Contains(nameof(UserSettings.SortKind)) ? null : user.SortKind,
+            Saving = user.Saving with
+            {
+                OutputFolder = Invalid(nameof(user.Saving), nameof(user.Saving.OutputFolder)) ? null : user.Saving.OutputFolder,
+            },
         };
     }
 }

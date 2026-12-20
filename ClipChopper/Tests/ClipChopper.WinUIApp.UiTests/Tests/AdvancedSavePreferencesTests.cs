@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
@@ -75,7 +76,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
 
         preferences.SetOutputFolder(_folder.Path);
         Assert.False(preferences.HasUnsavedOutput);
-        var saved = _file.LoadAsUser().UserSettings;
+        var saved = _file.LoadAsUser().UserSettings.Saving;
         Assert.Equal(_folder.Path, saved.OutputFolder);
         Assert.Equal(VideoExtension.Mkv, saved.OutputExtension);
     }
@@ -88,7 +89,13 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
             {
               "VideoPresets": { "Cpu": "fast", "Nvenc": "p6" },
               "VideoSettings:Height": 720,
-              "UserSettings:SortKind": "Descending",
+              "UserSettings:Files:SortKind": "Descending",
+              "UserSettings": {
+                "Files": { "Extra": "first" },
+                "Editor": { "Extra": "second", "StartupVolume": 0 },
+                "Editor:PreciseSeeking": "Always",
+                "Saving": { "Extra": "third" }
+              },
               "Other": "keep"
             }
             """);
@@ -97,6 +104,9 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.True(_file.TrySaveWindow(new WindowSettings(10, 20, 800, 600, 96, false)));
         Assert.True(_file.TrySaveSortAttribute(SortAttributeEnum.Size));
         var app = _file.LoadAsUser();
+        Assert.Equal(SortKindEnum.Descending, app.UserSettings.Files.Order);
+        Assert.Equal(0, app.UserSettings.Editor.StartupVolume);
+        Assert.Equal(SeekingMode.Always, app.UserSettings.Editor.PreciseSeeking);
         var preferences = new AdvancedSavePreferences(app, _file);
         preferences.SetOutputExtension(VideoExtension.Mkv);
         preferences.SetOutputFolder(_folder.Path);
@@ -110,10 +120,10 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Equal(720, preferences.Settings.Video.Height);
 
         preferences.SetHistoryEnabled(true);
-        Assert.True(_file.LoadAsUser().UserSettings.SaveHistoryEnabled);
+        Assert.True(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         Assert.Equal(defaults.UserSettings, preferences.TryResetPreferences());
         Assert.Null(preferences.Settings.HistoryDirectory);
-        Assert.False(_file.LoadAsUser().UserSettings.SaveHistoryEnabled);
+        Assert.False(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         var expected = new AdvancedSavePreferences(defaults, _file);
         expected.SelectTracks(preferences.Settings.Audio.StreamIndices);
         Assert.Equal([2], preferences.Settings.Audio.StreamIndices);
@@ -124,13 +134,42 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         var expectedApp = defaults with
         {
-            UserSettings = defaults.UserSettings with { PreviousPath = _folder.Path },
+            UserSettings = defaults.UserSettings with
+            {
+                Files = defaults.UserSettings.Files with { PreviousPath = _folder.Path },
+            },
             FFmpegSettings = app.FFmpegSettings,
             WindowSettings = app.WindowSettings,
         };
         Assert.Equal(expectedApp, restarted);
         Assert.Equal(_folder.Path, restarted.FFmpegSettings?.ExistingFolder);
-        Assert.Contains("keep", File.ReadAllText(_folder.FilePath));
+        using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
+        Assert.Equal("keep", saved.RootElement.GetProperty("Other").GetString());
+        var user = saved.RootElement.GetProperty("UserSettings");
+        Assert.Equal("first", user.GetProperty("Files").GetProperty("Extra").GetString());
+        Assert.Equal("second", user.GetProperty("Editor").GetProperty("Extra").GetString());
+        Assert.Equal("third", user.GetProperty("Saving").GetProperty("Extra").GetString());
+    }
+
+    [Fact]
+    public void ResetLetsTheUserSaveAgainAfterDamageToOneGroup()
+    {
+        File.WriteAllText(_folder.FilePath, """
+            {
+              "UserSettings": {
+                "Saving": false,
+                "Files": { "PreviousPath": "D:\\Videos" }
+              }
+            }
+            """);
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.False(_file.TrySaveOutput(VideoExtension.Mov, null));
+
+        Assert.NotNull(preferences.TryResetPreferences());
+        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
+        var restarted = new SettingsFile(_folder.Path).LoadAsUser().UserSettings;
+        Assert.Equal(VideoExtension.Mov, restarted.Saving.OutputExtension);
+        Assert.Equal(@"D:\Videos", restarted.Files.PreviousPath);
     }
 
     [Fact]

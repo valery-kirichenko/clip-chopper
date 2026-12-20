@@ -36,6 +36,11 @@ public sealed record SettingsPaths(string? SettingsDirectory, string? FFmpegTest
         return Path.Combine(appDirectory, AppConstants.FFmpegDirectoryName);
     }
 
+    internal static bool IsAbsoluteFolder(string path)
+    {
+        return Path.IsPathFullyQualified(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0;
+    }
+
     private static string GetSettingsDirectory(string local)
     {
         return Path.Combine(local, AppConstants.ProductName);

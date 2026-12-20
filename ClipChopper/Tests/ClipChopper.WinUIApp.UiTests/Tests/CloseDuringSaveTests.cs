@@ -266,7 +266,7 @@ public sealed class CloseDuringSaveTests
     {
         var profile = new
         {
-            UserSettings = new { OutputFolder = output.Path, SaveHistoryEnabled = true },
+            UserSettings = new { Saving = new { OutputFolder = output.Path, SaveHistoryEnabled = true } },
             ShareSettings = new { SeparateFile = separate },
             NamingSettings = new { TrimTemplate = "cut", ShareTemplate = ShareName },
             VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "veryslow", Height = 1080 },

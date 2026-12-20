@@ -22,7 +22,7 @@ public sealed class SettingsFileTests : IDisposable
     public void InvalidShareSettingsCanBeRepairedWithoutLosingTheOutputType(string section)
     {
         var defaults = _file.LoadAsUser().ShareSettings;
-        var json = $$"""{"ShareSettings":{{section}},"UserSettings":{"OutputExtension":".mkv"} }""";
+        var json = $$"""{"ShareSettings":{{section}},"UserSettings":{"Saving":{"OutputExtension":".mkv"} } }""";
         File.WriteAllText(_folder.FilePath, json);
         Assert.Equal(defaults, _file.LoadAsUser().ShareSettings);
 
@@ -30,7 +30,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.True(_file.TrySaveShare(changed));
         var saved = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(changed, saved.ShareSettings);
-        Assert.Equal(VideoExtension.Mkv, saved.UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mkv, saved.UserSettings.Saving.OutputExtension);
     }
 
     [Theory]
@@ -141,11 +141,11 @@ public sealed class SettingsFileTests : IDisposable
     public void RepairsInvalidVideoSettingsWithoutChangingTheOutputType(string section)
     {
         var defaults = _file.LoadAsUser().VideoSettings;
-        var json = $$"""{"UserSettings":{"OutputExtension":".mov"},"VideoSettings":{{section}} }""";
+        var json = $$"""{"UserSettings":{"Saving":{"OutputExtension":".mov"} },"VideoSettings":{{section}} }""";
         File.WriteAllText(_folder.FilePath, json);
         var settings = _file.LoadAsUser();
         Assert.Equal(defaults, settings.VideoSettings);
-        Assert.Equal(VideoExtension.Mov, settings.UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mov, settings.UserSettings.Saving.OutputExtension);
 
         var video = defaults with { Height = 1080 };
         Assert.True(_file.TrySaveVideo(video));
@@ -157,7 +157,7 @@ public sealed class SettingsFileTests : IDisposable
     [Fact]
     public void SavesWindowBoundsAndKeepsOtherChoicesInTheSameFile()
     {
-        const string json = """{"UserSettings":{"OutputExtension":".mkv"},"FFmpegSettings":{"TestedVersion":"12.3"},"Other":true}""";
+        const string json = """{"UserSettings":{"Saving":{"OutputExtension":".mkv"}},"FFmpegSettings":{"TestedVersion":"12.3"},"Other":true}""";
         File.WriteAllText(_folder.FilePath, json);
         var window = new WindowSettings(120, -1000, 1100, 700, 144, true);
         Assert.True(_file.TrySaveWindow(window));
@@ -165,8 +165,8 @@ public sealed class SettingsFileTests : IDisposable
 
         var settings = _file.LoadAsUser();
         Assert.Equal(window, settings.WindowSettings);
-        Assert.Equal(VideoExtension.Mkv, settings.UserSettings.OutputExtension);
-        Assert.Equal("Descending", settings.UserSettings.SortKind);
+        Assert.Equal(VideoExtension.Mkv, settings.UserSettings.Saving.OutputExtension);
+        Assert.Equal("Descending", settings.UserSettings.Files.SortKind);
         Assert.Equal(new Version(12, 3), settings.FFmpegSettings?.TestedVersion);
         Assert.Equal(_folder.FilePath, Assert.Single(Directory.GetFiles(_folder.Path)));
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
@@ -180,40 +180,41 @@ public sealed class SettingsFileTests : IDisposable
     [InlineData("""{"Width":900,"Height":800,"Dpi":96,"Maximized":true}""")]
     public void IgnoresInvalidWindowSettingsWithoutResettingOtherChoices(string window)
     {
-        File.WriteAllText(_folder.FilePath, $$"""{"UserSettings":{"SortKind":"Descending"},"WindowSettings":{{window}}}""");
+        File.WriteAllText(_folder.FilePath, $$"""{"UserSettings":{"Files":{"SortKind":"Descending"} },"WindowSettings":{{window}} }""");
         var settings = _file.LoadAsUser();
         Assert.Null(settings.WindowSettings);
         Assert.NotNull(settings.FFmpegSettings);
-        Assert.Equal("Descending", settings.UserSettings.SortKind);
+        Assert.Equal("Descending", settings.UserSettings.Files.SortKind);
     }
 
     [Fact]
     public void CreatesTheFileOnlyOnChangeAndRestoresTheSourceDefault()
     {
         var extension = VideoExtension.Mp4;
-        Assert.Null(_file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.False(File.Exists(_folder.FilePath));
 
         Assert.True(_file.TrySaveOutput(extension, null));
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
-        Assert.Equal(".mp4", saved.RootElement.GetProperty("UserSettings").GetProperty("OutputExtension").GetString());
+        var saving = saved.RootElement.GetProperty("UserSettings").GetProperty("Saving");
+        Assert.Equal(".mp4", saving.GetProperty("OutputExtension").GetString());
         var restarted = new SettingsFile(_folder.Path);
-        Assert.Equal(extension, restarted.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Equal(extension, restarted.LoadAsUser().UserSettings.Saving.OutputExtension);
 
         Assert.True(restarted.TrySaveOutput(null, null));
-        Assert.Null(_file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
     }
 
     [Fact]
     public void ReplacesAnInvalidWindowSectionOnClose()
     {
-        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"SortKind":"Descending"},"WindowSettings":[]}""");
+        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"Files":{"SortKind":"Descending"}},"WindowSettings":[]}""");
         var window = new WindowSettings(10, 20, 900, 600, EditorDefaults.StandardDpi, true);
 
         Assert.True(_file.TrySaveWindow(window));
         var saved = _file.LoadAsUser();
         Assert.Equal(window, saved.WindowSettings);
-        Assert.Equal("Descending", saved.UserSettings.SortKind);
+        Assert.Equal("Descending", saved.UserSettings.Files.SortKind);
     }
 
     [Fact]
@@ -222,7 +223,7 @@ public sealed class SettingsFileTests : IDisposable
         var settings = new
         {
             ffmpegsettings = new { Other = true, DownloadVersion = FFmpegTestFolder.SampleVersion },
-            UserSettings = new { OutputExtension = ".mov" },
+            UserSettings = new { Saving = new { OutputExtension = ".mov" } },
         };
         File.WriteAllText(_folder.FilePath, JsonSerializer.Serialize(settings));
         var original = _file.LoadAsUser().FFmpegSettings;
@@ -232,7 +233,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.True(_file.TrySaveFFmpegFolder(_folder.Path));
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(original with { ExistingFolder = _folder.Path }, restarted.FFmpegSettings);
-        Assert.Equal(VideoExtension.Mov, restarted.UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mov, restarted.UserSettings.Saving.OutputExtension);
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         Assert.True(saved.RootElement.GetProperty("ffmpegsettings").GetProperty("Other").GetBoolean());
         Assert.Null(_file.Load(elevated: true).FFmpegSettings?.ExistingFolder);
@@ -256,53 +257,64 @@ public sealed class SettingsFileTests : IDisposable
         var root = saved.RootElement;
         Assert.Equal(2, root.EnumerateObject().Count());
         Assert.Equal(JsonValueKind.Object, root.GetProperty(nameof(FFmpegSettings)).ValueKind);
-        Assert.Equal(".mkv", root.GetProperty(nameof(UserSettings)).GetProperty(nameof(UserSettings.OutputExtension)).GetString());
+        var user = root.GetProperty("UserSettings");
+        Assert.False(user.TryGetProperty("OutputExtension", out _));
+        Assert.Equal(".mkv", user.GetProperty("Saving").GetProperty("OutputExtension").GetString());
     }
 
     [Fact]
     public void UpdatesTheExistingKeyAndKeepsOtherValues()
     {
-        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"outputExtension":".mov"},"Other":{"Ids":[1,2]},"UserFolder":"Custom"}""");
-        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.OutputExtension);
+        File.WriteAllText(_folder.FilePath, """
+            {
+              "UserSettings": { "saving": { "outputExtension": ".mov", "Extra": 17, "SaveHistoryEnabled": true } },
+              "Other": { "Ids": [1,2] },
+              "UserFolder": "Custom"
+            }
+            """);
+        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.True(_file.TrySaveOutput(VideoExtension.WebM, null));
 
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         var ids = saved.RootElement.GetProperty("Other").GetProperty("Ids");
         Assert.Equal([1, 2], ids.EnumerateArray().Select(id => id.GetInt32()));
         Assert.Equal("Custom", saved.RootElement.GetProperty("UserFolder").GetString());
-        Assert.Equal(VideoExtension.WebM, _file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Equal(17, saved.RootElement.GetProperty("UserSettings").GetProperty("saving").GetProperty("Extra").GetInt32());
+        var restarted = new SettingsFile(_folder.Path).LoadAsUser().UserSettings.Saving;
+        Assert.Equal(VideoExtension.WebM, restarted.OutputExtension);
+        Assert.True(restarted.SaveHistoryEnabled);
     }
 
     [Theory]
     [InlineData("{")]
     [InlineData("[]")]
     [InlineData("null")]
-    [InlineData("""{"UserSettings":{"OutputExtension":".mov","outputExtension":".webm"}}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputExtension":".mov","outputExtension":".webm"}}}""")]
     public void KeepsAnInvalidFileIntact(string json)
     {
         File.WriteAllText(_folder.FilePath, json);
-        Assert.Null(_file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.False(_file.TrySaveOutput(VideoExtension.Mkv, null));
         Assert.Equal(json, File.ReadAllText(_folder.FilePath));
     }
 
     [Theory]
-    [InlineData("""{"UserSettings":{"OutputExtension":{"value":".mkv"}}}""")]
-    [InlineData("""{"UserSettings":{"OutputExtension":[".mkv"]}}""")]
-    [InlineData("""{"UserSettings":{"OutputExtension":"mkv"}}""")]
-    [InlineData("""{"UserSettings":{"OutputExtension":".mp4 "}}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputExtension":{"value":".mkv"}}}}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputExtension":[".mkv"]}}}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputExtension":"mkv"}}}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputExtension":".mp4 "}}}""")]
     public void ReplacesAnInvalidFileTypeWithAValidChoice(string json)
     {
         File.WriteAllText(_folder.FilePath, json);
-        Assert.Null(_file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
-        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
     }
 
     [Fact]
     public void FolderAndSortChangesPreserveBothSections()
     {
-        const string json = """{"FFmpegSettings":{"TestedVersion":"12.3"},"usersettings":{"OutputExtension":".mov","Other":true}}""";
+        const string json = """{"FFmpegSettings":{"TestedVersion":"12.3"},"usersettings":{"Saving":{"OutputExtension":".mov"},"Other":true}}""";
         File.WriteAllText(_folder.FilePath, json);
         Assert.True(_file.TrySavePreviousPath(_folder.Path));
         Assert.True(_file.TrySaveSortAttribute(SortAttributeEnum.Size));
@@ -311,10 +323,10 @@ public sealed class SettingsFileTests : IDisposable
         var settings = new SettingsFile(_folder.Path).LoadAsUser();
         var user = settings.UserSettings;
         Assert.Equal(new Version(12, 3), settings.FFmpegSettings?.TestedVersion);
-        Assert.Equal(VideoExtension.Mov, user.OutputExtension);
-        Assert.Equal(_folder.Path, user.PreviousPath);
-        Assert.Equal("Size", user.SortAttribute);
-        Assert.Equal("Descending", user.SortKind);
+        Assert.Equal(VideoExtension.Mov, user.Saving.OutputExtension);
+        Assert.Equal(_folder.Path, user.Files.PreviousPath);
+        Assert.Equal("Size", user.Files.SortAttribute);
+        Assert.Equal("Descending", user.Files.SortKind);
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         Assert.True(saved.RootElement.GetProperty("usersettings").GetProperty("Other").GetBoolean());
     }
@@ -322,23 +334,59 @@ public sealed class SettingsFileTests : IDisposable
     [Fact]
     public void InvalidUserChoiceDoesNotDisableFFmpegOrResetTheFolderAndOrder()
     {
-        const string json = """{"UserSettings":{"OutputExtension":[".mov"],"SortKind":"Descending","PreviousPath":"D:\\Clips"}}""";
+        const string json = """
+            {
+              "UserSettings": {
+                "Saving": { "OutputExtension": [".mov"] },
+                "Files": { "SortKind": "Descending", "PreviousPath": "D:\\Clips" }
+              }
+            }
+            """;
         File.WriteAllText(_folder.FilePath, json);
         var settings = _file.LoadAsUser();
         var user = settings.UserSettings;
         Assert.NotNull(settings.FFmpegSettings);
-        Assert.Null(user.OutputExtension);
-        Assert.Equal("Descending", user.SortKind);
-        Assert.Equal(@"D:\Clips", user.PreviousPath);
+        Assert.Null(user.Saving.OutputExtension);
+        Assert.Equal("Descending", user.Files.SortKind);
+        Assert.Equal(@"D:\Clips", user.Files.PreviousPath);
+    }
+
+    [Theory]
+    [InlineData("""{"UserSettings:Files:SortKind":"Ascending"}""")]
+    [InlineData("""{"UserSettings":{"Files:SortKind":"Ascending"}}""")]
+    [InlineData("""{"UserSettings:Files":{"SortKind":"Ascending"}}""")]
+    public void UpdatingAFlatKeyDoesNotCreateADuplicate(string json)
+    {
+        File.WriteAllText(_folder.FilePath, json);
+        Assert.Equal("Ascending", _file.LoadAsUser().UserSettings.Files.SortKind);
+        Assert.True(_file.TrySaveSortKind(SortKindEnum.Descending));
+        var restarted = new SettingsFile(_folder.Path).LoadAsUser();
+        Assert.Equal(SortKindEnum.Descending, restarted.UserSettings.Files.Order);
     }
 
     [Fact]
-    public void UpdatingAFlatKeyDoesNotCreateADuplicate()
+    public void InvalidUserChangesKeepTheSavedPreferencesIntact()
     {
-        File.WriteAllText(_folder.FilePath, """{"UserSettings:SortKind":"Ascending"}""");
-        Assert.Equal("Ascending", _file.LoadAsUser().UserSettings.SortKind);
-        Assert.True(_file.TrySaveSortKind(SortKindEnum.Descending));
-        Assert.Equal("Descending", _file.LoadAsUser().UserSettings.SortKind);
+        var editor = new EditorSettings { StartupVolume = 0, PreciseSeeking = SeekingMode.Always };
+        Assert.True(_file.TrySaveEditor(editor));
+        Assert.True(_file.TrySavePreviousPath(_folder.Path));
+        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, _folder.Path));
+        var before = File.ReadAllText(_folder.FilePath);
+
+        Assert.False(_file.TrySavePreviousPath("relative"));
+        Assert.False(_file.TrySaveSortAttribute((SortAttributeEnum)99));
+        Assert.False(_file.TrySaveSortKind((SortKindEnum)99));
+        Assert.False(_file.TrySaveOutput(VideoExtension.WebM, "relative"));
+        Assert.False(_file.TrySaveEditor(editor with { StartupVolume = -1 }));
+        Assert.False(_file.TrySaveEditor(editor with { FilesPaneWidth = 0 }));
+        Assert.False(_file.TrySaveEditor(editor with { PreciseSeeking = (SeekingMode)99 }));
+
+        Assert.Equal(before, File.ReadAllText(_folder.FilePath));
+        var restarted = new SettingsFile(_folder.Path).LoadAsUser().UserSettings;
+        Assert.Equal(editor, restarted.Editor);
+        Assert.Equal(_folder.Path, restarted.Files.PreviousPath);
+        Assert.Equal(VideoExtension.Mov, restarted.Saving.OutputExtension);
+        Assert.Equal(_folder.Path, restarted.Saving.OutputFolder);
     }
 
     [Fact]
@@ -347,7 +395,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
         using var locked = File.OpenRead(_folder.FilePath);
         Assert.False(_file.TrySaveOutput(VideoExtension.WebM, null));
-        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.Single(Directory.GetFiles(_folder.Path));
     }
 
