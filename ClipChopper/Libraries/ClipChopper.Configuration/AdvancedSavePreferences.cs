@@ -16,11 +16,16 @@ public sealed class AdvancedSavePreferences
     {
         _file = file;
         _savedNaming = app.NamingSettings;
-        Settings = new AdvancedSaveSettings
+        Settings = CreateSettings(app);
+    }
+
+    private AdvancedSaveSettings CreateSettings(AppSettings app)
+    {
+        return new AdvancedSaveSettings
         {
             OutputExtension = app.UserSettings.OutputExtension,
             OutputFolder = app.UserSettings.OutputFolder,
-            HistoryDirectory = app.UserSettings.SaveHistoryEnabled ? file.SettingsDirectory : null,
+            HistoryDirectory = app.UserSettings.SaveHistoryEnabled ? _file.SettingsDirectory : null,
             Video = app.VideoSettings,
             Presets = app.VideoPresets,
             Audio = new AudioSelection(app.AudioSettings.Mode, []),
@@ -34,6 +39,23 @@ public sealed class AdvancedSavePreferences
     public bool HasUnsavedAudio { get; private set; }
     public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination || _unsavedNaming || _unsavedHistory;
     public string? NamingError => Settings.Naming.ValidationError();
+
+    public UserSettings? TryResetPreferences()
+    {
+        var defaults = new SettingsFile(null).Load(elevated: false);
+        if (!_file.TryResetPreferences())
+        {
+            return null;
+        }
+
+        var tracks = Settings.Audio.StreamIndices;
+        Settings = CreateSettings(defaults);
+        SelectTracks(tracks);
+        _savedNaming = Settings.Naming;
+        HasUnsavedVideo = HasUnsavedAudio = false;
+        _unsavedShare = _unsavedDestination = _unsavedNaming = _unsavedHistory = false;
+        return defaults.UserSettings;
+    }
 
     // Save and preview must see the current text even while the user is still editing it.
     public void SetNaming(NamingSettings naming)

@@ -1,0 +1,210 @@
+using System.Diagnostics;
+using System.Drawing;
+using ClipChopper.Configuration;
+using ClipChopper.WinUIApp.CommandLine;
+using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using ClipChopper.WinUIApp.UiTests.Platform;
+using ClipChopper.WinUIApp.UiTests.Tests.Cases;
+using FlaUI.Core.Tools;
+using Xunit;
+using Screen = System.Windows.Forms.Screen;
+
+namespace ClipChopper.WinUIApp.UiTests.Tests;
+
+[Collection("UI")]
+public sealed class SettingsWindowTests
+{
+    private readonly TestClipFixture _clip;
+
+    public SettingsWindowTests(TestClipFixture clip)
+    {
+        _clip = clip;
+    }
+
+    [UiFact(hiddenOnly: true)]
+    public void SettingsOpensAfterWindowSwitch()
+    {
+        using var folder = new TestSettingsFolder();
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        app.NotifyActivation(true);
+        app.Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
+        app.WaitForMoreItem("SettingsButton");
+        app.NotifyActivation(false);
+        WaitFor(() => app.FindMoreItem("SettingsButton") == null);
+        app.NotifyActivation(true);
+        var page = app.OpenSettings();
+        Assert.True(page.IsVisible("ResetPreferences"));
+    }
+
+    [UiFact]
+    public void ReusesSettingsOnTheEditorDisplayAndClosesItWithTheEditor()
+    {
+        using var folder = new TestSettingsFolder();
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        Assert.True(app.Page.OpenFolderButton.IsEnabled);
+        var page = app.OpenSettings();
+        Assert.True(WindowStyleReader.HasNoActivateStyle(page.Handle));
+        var original = Screen.FromRectangle(app.Window.BoundingRectangle);
+        AssertCentered(page, original.WorkingArea, app.WindowDpi);
+        page.Resize(420, 460);
+        var manual = page.Bounds;
+        DesktopWindows.Minimize(page.Handle);
+        WaitFor(() => WindowStyleReader.IsMinimized(page.Handle));
+        Assert.Equal(page.Handle, app.OpenSettings().Handle);
+        WaitFor(() => !WindowStyleReader.IsMinimized(page.Handle) && page.Bounds == manual);
+
+        foreach (var screen in Screen.AllScreens.Where(screen => !screen.Equals(original)))
+        {
+            var area = screen.WorkingArea;
+            app.Window.Patterns.Transform.Pattern.Move(area.Left, area.Top);
+            Assert.Equal(screen, Screen.FromRectangle(app.Window.BoundingRectangle));
+            Assert.Equal(page.Handle, app.OpenSettings().Handle);
+            AssertCentered(page, area, app.WindowDpi);
+        }
+
+        Assert.True(app.CloseMainWindow());
+    }
+
+    [UiTheory]
+    [ClassData(typeof(ThemeCases))]
+    public void KeepsAboutAccessibleAcrossLayouts(LaunchTheme theme)
+    {
+        using var folder = new TestSettingsFolder();
+        var options = new AppLaunchOptions { Theme = theme };
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false, options);
+        var page = app.OpenSettings();
+        WaitFor(() => page.IsVisible("ResetPreferences"));
+        Assert.True(page.Find("ResetPreferences").Properties.IsKeyboardFocusable.Value);
+        page.Capture($"settings-general-{theme}");
+        page.Invoke("ResetPreferences");
+        WaitFor(() => page.IsVisible("CancelReset"));
+        Assert.True(page.Find("CancelReset").Properties.IsKeyboardFocusable.Value);
+        page.Capture($"settings-confirm-{theme}");
+        page.Select("AboutTab");
+        var version = FileVersionInfo.GetVersionInfo(TestPaths.AppExePath).ProductVersion;
+        Assert.NotNull(version);
+        Assert.Equal(AppConstants.DisplayName, page.Find("Product").Name);
+        Assert.Equal($"Version {version.Split('+')[0]}", page.Find("ProductVersion").Name);
+        page.Capture($"settings-about-{theme}");
+
+        page.Resize(360, 520);
+        WaitFor(() => page.IsVisible("ProductVersion") && page.IsVisible("AboutTab") && page.IsVisible("GeneralTab"));
+        var narrow = page.Bounds;
+        Assert.True(narrow.Contains(page.Find("ProductVersion").BoundingRectangle));
+        Assert.True(narrow.Contains(page.Find("Authors").BoundingRectangle));
+        page.Capture($"settings-about-narrow-{theme}");
+        DesktopWindows.Maximize(page.Handle);
+        WaitFor(() => DesktopWindows.IsMaximized(page.Handle) && page.IsVisible("ProductVersion"));
+        page.Capture($"settings-about-maximized-{theme}");
+        DesktopWindows.Restore(page.Handle);
+        WaitFor(() => page.Bounds == narrow && page.IsVisible("ProductVersion"));
+        page.Capture($"settings-about-restored-{theme}");
+        page.Select("GeneralTab");
+        WaitFor(() => page.IsVisible("ResetPreferences"));
+        Assert.False(page.IsVisible("ConfirmReset"));
+        page.Invoke("ResetPreferences");
+        WaitFor(() => page.IsVisible("ConfirmReset"));
+        Assert.True(page.Bounds.Contains(page.Find("ResetDetails").BoundingRectangle));
+        Assert.True(page.Bounds.Contains(page.Find("ConfirmReset").BoundingRectangle));
+        page.Capture($"settings-confirm-narrow-{theme}");
+    }
+
+    [UiFact]
+    public void ResetRestoresFileOrderWithoutRemovingVideosOrHistory()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        const string first = "a.mp4";
+        const string second = "b.mp4";
+        var history = Path.Combine(folder.Path, "ClipChopper.saves.jsonl");
+        File.WriteAllBytes(Path.Combine(folder.Path, first), [1, 2]);
+        File.WriteAllBytes(Path.Combine(folder.Path, second), [3]);
+        File.WriteAllText(history, "{}");
+        Assert.True(file.TrySavePreviousPath(folder.Path));
+        Assert.True(file.TrySaveSortAttribute(SortAttributeEnum.Size));
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        app.Page.WaitForFileOrder(second, first);
+        var page = app.OpenSettings();
+        page.Invoke("ResetPreferences");
+        page.Invoke("ConfirmReset");
+        app.Page.WaitForFileOrder(first, second);
+        Assert.Equal("{}", File.ReadAllText(history));
+        Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(Path.Combine(folder.Path, first)));
+        Assert.Equal(new byte[] { 3 }, File.ReadAllBytes(Path.Combine(folder.Path, second)));
+    }
+
+    [UiFact]
+    public void ResetSortsTheCurrentListAfterTheFolderMoves()
+    {
+        using var settings = new TestSettingsFolder();
+        using var media = new TestSettingsFolder();
+        var folder = Directory.CreateDirectory(Path.Combine(media.Path, "original"));
+        File.WriteAllBytes(Path.Combine(folder.FullName, "a.mp4"), [1, 2]);
+        File.WriteAllBytes(Path.Combine(folder.FullName, "b.mp4"), [3]);
+        var file = new SettingsFile(settings.Path);
+        Assert.True(file.TrySavePreviousPath(folder.FullName));
+        Assert.True(file.TrySaveSortAttribute(SortAttributeEnum.Size));
+        using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false);
+        app.Page.WaitForFileOrder("b.mp4", "a.mp4");
+        var page = app.OpenSettings();
+        folder.MoveTo(Path.Combine(media.Path, "moved"));
+
+        page.Invoke("ResetPreferences");
+        page.Invoke("ConfirmReset");
+
+        app.Page.WaitForFileOrder("a.mp4", "b.mp4");
+        Assert.Equal("Settings restored.", page.Find("ResetStatus").Name);
+    }
+
+    [UiFact]
+    public void OnlyConfirmedResetChangesTheOpenProfileAndTheNextLaunch()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        var defaults = file.LoadAsUser();
+        var changed = defaults.VideoSettings with { Reencode = !defaults.VideoSettings.Reencode };
+        Assert.True(file.TrySaveVideo(changed));
+        var option = defaults.VideoSettings.Reencode ? "Re-encode (slower)..." : "Keep as is (faster)";
+        using (var app = _clip.OpenInAppWithSettings(folder.Path))
+        {
+            app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+            var range = app.Page.ReadRange();
+            Assert.NotNull(range);
+            var advanced = app.OpenAdvancedSave();
+            Assert.False(advanced.IsOptionSelected(option));
+            var page = app.OpenSettings();
+            var before = File.ReadAllText(folder.FilePath);
+            page.Invoke("ResetPreferences");
+            page.Invoke("CancelReset");
+            WaitFor(() => !page.IsVisible("ConfirmReset"));
+            Assert.Equal(before, File.ReadAllText(folder.FilePath));
+            Assert.False(advanced.IsOptionSelected(option));
+
+            page.Invoke("ResetPreferences");
+            page.Invoke("ConfirmReset");
+            WaitFor(() => !OwnedDialogFinder.IsOpen(advanced.Handle));
+            Assert.Equal("Settings restored.", page.Find("ResetStatus").Name);
+            Assert.Equal(range, app.Page.ReadRange());
+            Assert.True(app.OpenAdvancedSave().IsOptionSelected(option));
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(folder.Path);
+        Assert.True(restarted.OpenAdvancedSave().IsOptionSelected(option));
+        Assert.Equal(defaults.VideoSettings, file.LoadAsUser().VideoSettings);
+    }
+
+    private static void AssertCentered(SettingsPage page, Rectangle area, uint dpi)
+    {
+        var width = Math.Min(area.Width, CaptureRegions.Scale(EditorDefaults.SettingsWidth, dpi));
+        var height = Math.Min(area.Height, CaptureRegions.Scale(EditorDefaults.SettingsHeight, dpi));
+        var bounds = new Rectangle(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
+        WaitFor(() => page.Bounds == bounds);
+    }
+
+    private static void WaitFor(Func<bool> condition)
+    {
+        Retry.WhileFalse(condition, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true, ignoreException: true);
+    }
+}

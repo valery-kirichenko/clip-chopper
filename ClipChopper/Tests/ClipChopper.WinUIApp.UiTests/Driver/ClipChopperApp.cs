@@ -202,18 +202,29 @@ public sealed class ClipChopperApp : IDisposable
         Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
         var menuItem = FindMenuItem(_automation.ConditionFactory.ByAutomationId("AdvancedSaveMenuItem"));
         menuItem.Patterns.Invoke.Pattern.Invoke();
+        return new AdvancedSavePage(FindSecondaryWindow("Advanced Save"));
+    }
+
+    internal SettingsPage OpenSettings()
+    {
+        Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
+        WaitForMoreItem("SettingsButton").Patterns.Invoke.Pattern.Invoke();
+        return new SettingsPage(FindSecondaryWindow("Settings"));
+    }
+
+    private Window FindSecondaryWindow(string title)
+    {
         var found = Retry.WhileNull(
             () => DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
                 .Where(handle => handle != _windowHandle && DesktopWindows.ReadClassName(handle) == MainWindowFinder.MainWindowClassName)
                 .Select(handle => _automation.FromHandle(handle).AsWindow())
-                .SingleOrDefault(window => window.Title == "Advanced Save"),
+                .SingleOrDefault(window => window.Title == title),
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,
             ignoreException: true
         );
-        var window = found.Result ?? throw new TimeoutException("The Advanced Save window did not open.", found.LastException);
-        return new AdvancedSavePage(window);
+        return found.Result ?? throw new TimeoutException($"The {title} window did not open.", found.LastException);
     }
 
     public bool CloseMainWindow() =>

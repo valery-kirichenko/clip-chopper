@@ -45,13 +45,16 @@ namespace ClipChopper.WinUIApp;
 /// <summary>
 /// An empty window that can be used on its own or navigated to within a Frame.
 /// </summary>
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     private readonly AdvancedSavePreferences _preferences;
     private readonly EncoderCheck _encoders;
     private readonly SemaphoreSlim _dialogGate = new(1, 1);
     private readonly SettingsFile _settingsFile;
     private AdvancedSaveWindow? _advancedSaveWindow;
+    private SettingsWindow? _settingsWindow;
     private ClipExport? _previewExport;
     private ExportSession? _activeExport;
     private bool _closePending;
@@ -216,6 +219,7 @@ public sealed partial class MainWindow : Window
             _closing = true;
             _activeExport?.Detach();
             _encoders.Dispose();
+            _settingsWindow?.Close();
             _advancedSaveWindow?.Close();
         };
 
@@ -917,7 +921,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        DirectoryList.ItemsSource = VideoFile.InFolder(SelectedFolder, SortAttribute, SortKind);
+        DirectoryList.ItemsSource = VideoFile.InFolder(SelectedFolder, SortAttribute, SortKind).ToArray();
         SelectedFile?.Refresh();
         if (SelectedFile != null && !SelectedFile.Exists)
         {
@@ -980,21 +984,68 @@ public sealed partial class MainWindow : Window
             _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
         }
 
+        ShowSecondaryWindow(_advancedSaveWindow, EditorDefaults.AdvancedSaveWidth, EditorDefaults.AdvancedSaveHeight);
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settingsWindow == null)
+        {
+            _settingsWindow = new SettingsWindow(_preferences);
+            _settingsWindow.PreferencesReset += ApplyDefaults;
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        }
+
+        ShowSecondaryWindow(_settingsWindow, EditorDefaults.SettingsWidth, EditorDefaults.SettingsHeight);
+    }
+
+    private void ApplyDefaults(UserSettings defaults)
+    {
+        _advancedSaveWindow?.Close();
+        _previewExport = null;
+        MicaKind.IsChecked = false;
+        preciseSeekingShortcutEnabled = false;
+        Player.Config.Playback.SeekAccurate = _clip.Range != null &&
+            _shortClipSeeking.Apply(TimeSpan.FromTicks(Player.Duration), false);
+        if (_sortAttribute != defaults.SortBy || _sortKind != defaults.Order)
+        {
+            _sortAttribute = defaults.SortBy;
+            _sortKind = defaults.Order;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+
+            // The folder may be offline. Keep the loaded clip and its marks.
+            var selected = DirectoryList.SelectedItem;
+            var files = VideoFile.Sort(DirectoryList.Items.Cast<VideoFile>(), _sortAttribute, _sortKind).ToArray();
+            DirectoryList.SelectionChanged -= DirectoryList_SelectionChanged;
+            try
+            {
+                DirectoryList.ItemsSource = files;
+                DirectoryList.SelectedItem = selected;
+            }
+            finally
+            {
+                DirectoryList.SelectionChanged += DirectoryList_SelectionChanged;
+            }
+        }
+    }
+
+    private void ShowSecondaryWindow(Window window, int width, int height)
+    {
         SecondaryWindowPlacement.PlaceOnDisplay(
-            _advancedSaveWindow.AppWindow,
+            window.AppWindow,
             DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest),
             RootGrid.XamlRoot.RasterizationScale,
-            EditorDefaults.AdvancedSaveWidth,
-            EditorDefaults.AdvancedSaveHeight
+            width,
+            height
         );
 
         if (_launchOptions.UiTest)
         {
-            NoActivateWindow.Show(_advancedSaveWindow);
+            NoActivateWindow.Show(window);
         }
         else
         {
-            _advancedSaveWindow.Activate();
+            window.Activate();
         }
     }
 
