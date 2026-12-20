@@ -163,6 +163,19 @@ public sealed class SettingsFile
 
     public bool TrySavePreviousPath(string path) => TrySave(nameof(UserSettings.PreviousPath), path);
 
+    public bool TrySaveEditor(EditorSettings editor)
+    {
+        return EditorSettings.PaneWidths.Contains(editor.FilesPaneWidth) &&
+            Enum.IsDefined(editor.PreciseSeeking) &&
+            editor.StartupVolume is >= 0 and <= EditorSettings.MaximumVolume &&
+            TrySave(nameof(UserSettings), new JsonObject
+            {
+                [nameof(EditorSettings.FilesPaneWidth)] = editor.FilesPaneWidth,
+                [nameof(EditorSettings.PreciseSeeking)] = editor.PreciseSeeking.ToString(),
+                [nameof(EditorSettings.StartupVolume)] = editor.StartupVolume,
+            });
+    }
+
     internal bool TrySaveHistoryEnabled(bool enabled)
     {
         return TrySave(nameof(UserSettings), new JsonObject { [nameof(UserSettings.SaveHistoryEnabled)] = enabled });
@@ -242,6 +255,7 @@ public sealed class SettingsFile
                 nameof(UserSettings.OutputExtension), nameof(UserSettings.OutputFolder),
                 nameof(UserSettings.SortAttribute), nameof(UserSettings.SortKind),
                 nameof(UserSettings.SaveHistoryEnabled),
+                nameof(EditorSettings.FilesPaneWidth), nameof(EditorSettings.PreciseSeeking), nameof(EditorSettings.StartupVolume),
             ];
             foreach (var key in keys)
             {

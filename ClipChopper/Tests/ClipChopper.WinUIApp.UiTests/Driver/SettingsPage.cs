@@ -1,6 +1,7 @@
 using System.Drawing;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 
 namespace ClipChopper.WinUIApp.UiTests.Driver;
@@ -13,6 +14,21 @@ internal sealed class SettingsPage(Window window)
     public void Invoke(string id) => Find(id).Patterns.Invoke.Pattern.Invoke();
 
     public void Select(string id) => Find(id).Patterns.SelectionItem.Pattern.Select();
+
+    public void Choose(string id, string value)
+    {
+        var box = Find(id);
+        box.Patterns.ExpandCollapse.Pattern.Expand();
+        var item = Retry.WhileNull(
+            () => box.FindFirstDescendant(factory => factory.ByName(value).And(factory.ByControlType(ControlType.ListItem))),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false
+        ).Result ?? throw new TimeoutException($"{id} did not offer '{value}'.");
+        item.Patterns.SelectionItem.Pattern.Select();
+    }
+
+    public string Selection(string id) => Find(id).Patterns.Selection.Pattern.Selection.Value.Single().Name;
 
     public bool IsVisible(string id) => window.FindFirstDescendant(factory => factory.ByAutomationId(id)) is { IsOffscreen: false };
 

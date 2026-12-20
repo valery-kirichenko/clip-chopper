@@ -77,6 +77,11 @@ public sealed class SettingsWindowTests
         WaitFor(() => page.IsVisible("ResetPreferences"));
         Assert.True(page.Find("ResetPreferences").Properties.IsKeyboardFocusable.Value);
         page.Capture($"settings-general-{theme}");
+        page.Select("PlaybackTab");
+        WaitFor(() => page.IsVisible("StartupVolume"));
+        Assert.True(page.Find("PreciseSeeking").Properties.IsKeyboardFocusable.Value);
+        page.Capture($"settings-playback-{theme}");
+        page.Select("GeneralTab");
         page.Invoke("ResetPreferences");
         WaitFor(() => page.IsVisible("CancelReset"));
         Assert.True(page.Find("CancelReset").Properties.IsKeyboardFocusable.Value);
@@ -100,6 +105,11 @@ public sealed class SettingsWindowTests
         DesktopWindows.Restore(page.Handle);
         WaitFor(() => page.Bounds == narrow && page.IsVisible("ProductVersion"));
         page.Capture($"settings-about-restored-{theme}");
+        page.Select("PlaybackTab");
+        WaitFor(() => page.IsVisible("StartupVolume"));
+        Assert.True(page.Bounds.Contains(page.Find("VolumeLevel").BoundingRectangle));
+        Assert.True(page.Bounds.Contains(page.Find("PreciseSeeking").BoundingRectangle));
+        page.Capture($"settings-playback-narrow-{theme}");
         page.Select("GeneralTab");
         WaitFor(() => page.IsVisible("ResetPreferences"));
         Assert.False(page.IsVisible("ConfirmReset"));
@@ -108,6 +118,62 @@ public sealed class SettingsWindowTests
         Assert.True(page.Bounds.Contains(page.Find("ResetDetails").BoundingRectangle));
         Assert.True(page.Bounds.Contains(page.Find("ConfirmReset").BoundingRectangle));
         page.Capture($"settings-confirm-narrow-{theme}");
+    }
+
+    [UiFact]
+    public void PlaybackAndPaneChoicesSurviveRestartAndReset()
+    {
+        using var folder = new TestSettingsFolder();
+        const int wide = 320;
+        const int volume = 37;
+        using (var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false))
+        {
+            var before = app.Page.DirectoryList.BoundingRectangle.Width;
+            var page = app.OpenSettings();
+            var preview = page.Find("PlayerPreview").BoundingRectangle.Left;
+            page.Choose("PaneWidth", $"{wide} px");
+            WaitFor(() => page.Find("PlayerPreview").BoundingRectangle.Left > preview);
+            Assert.Equal(before, app.Page.DirectoryList.BoundingRectangle.Width);
+            page.Select("PlaybackTab");
+            page.Choose("PreciseSeeking", "Always");
+            page.Find("StartupVolume").Patterns.RangeValue.Pattern.SetValue(volume);
+            WaitFor(() => page.Find("VolumeLevel").Name == $"{volume}%");
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using (var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false))
+        {
+            var expected = CaptureRegions.Scale(wide, app.WindowDpi);
+            Assert.InRange(app.Page.DirectoryList.BoundingRectangle.Width, expected - 1, expected + 1);
+            var original = app.Window.BoundingRectangle;
+            var narrow = CaptureRegions.Scale(480, app.WindowDpi);
+            app.Window.Patterns.Transform.Pattern.Resize(narrow, original.Height);
+            WaitFor(() => app.Page.DirectoryList.BoundingRectangle.Width <= narrow / 2);
+            Assert.True(app.Window.BoundingRectangle.Contains(app.Page.PlayButton.BoundingRectangle));
+            app.Window.Patterns.Transform.Pattern.Resize(original.Width, original.Height);
+            WaitFor(() => Math.Abs(app.Page.DirectoryList.BoundingRectangle.Width - expected) <= 1);
+            var page = app.OpenSettings();
+            Assert.Equal($"{wide} px", page.Selection("PaneWidth"));
+            page.Select("PlaybackTab");
+            Assert.Equal("Always", page.Selection("PreciseSeeking"));
+            Assert.Equal(volume, page.Find("StartupVolume").Patterns.RangeValue.Pattern.Value.Value);
+            page.Select("GeneralTab");
+            page.Invoke("ResetPreferences");
+            page.Invoke("ConfirmReset");
+            WaitFor(() => page.Selection("PaneWidth") == "256 px");
+            page.Select("PlaybackTab");
+            Assert.Equal("Auto", page.Selection("PreciseSeeking"));
+            Assert.Equal(100, page.Find("StartupVolume").Patterns.RangeValue.Pattern.Value.Value);
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var defaults = CaptureRegions.Scale(256, restarted.WindowDpi);
+        Assert.InRange(restarted.Page.DirectoryList.BoundingRectangle.Width, defaults - 1, defaults + 1);
+        var playback = restarted.OpenSettings();
+        playback.Select("PlaybackTab");
+        Assert.Equal("Auto", playback.Selection("PreciseSeeking"));
+        Assert.Equal(100, playback.Find("StartupVolume").Patterns.RangeValue.Pattern.Value.Value);
     }
 
     [UiFact]

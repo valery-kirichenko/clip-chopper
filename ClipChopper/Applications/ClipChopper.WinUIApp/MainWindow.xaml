@@ -36,7 +36,7 @@
                 <local:IntToBooleanConverter x:Key="IntToBooleanConverter"/>
             </Grid.Resources>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="256"/>
+                <ColumnDefinition x:Name="FilesColumn"/>
                 <ColumnDefinition Width="auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
@@ -75,9 +75,6 @@
                         </AppBarButton.Flyout>
                     </AppBarButton>
                     <CommandBar.SecondaryCommands>
-                        <AppBarElementContainer>
-                            <CheckBox Margin="12 0" x:Name="PreciseSeeking" Content="Precise Seeking" IsChecked="{Binding Player.Config.Playback.SeekAccurate, Mode=TwoWay}"/>
-                        </AppBarElementContainer>
                         <AppBarElementContainer>
                             <CheckBox Margin="12 0" x:Name="MicaKind" Checked="MicaKind_IsCheckedChanged" Unchecked="MicaKind_IsCheckedChanged" Content="Mica Alt"/>
                         </AppBarElementContainer>

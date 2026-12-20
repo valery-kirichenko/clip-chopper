@@ -163,8 +163,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private bool preciseSeekingShortcutEnabled = false;
-    private readonly ShortClipSeeking _shortClipSeeking = new();
+    private readonly EditorSession _editor;
 
     private readonly LaunchOptions _launchOptions;
 
@@ -173,6 +172,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         var user = appSettings.UserSettings;
         _launchOptions = launchOptions;
         _settingsFile = settingsFile;
+        _editor = new EditorSession(user.Editor, settingsFile);
         _preferences = new AdvancedSavePreferences(appSettings, settingsFile);
         _sortAttribute = user.SortBy;
         _sortKind = user.Order;
@@ -183,12 +183,18 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         config.Playback.AutoPlay = false;
         config.Video.AllowProfileMismatch = true;
         Player = new Player(config);
-        Player.Audio.Volume = _launchOptions.UiTest ? 0 : EditorDefaults.InitialVolume;
+        Player.Audio.Volume = _launchOptions.UiTest ? 0 : user.Editor.StartupVolume;
         Player.PropertyChanged += Player_PropertyChanged;
         Player.OpenCompleted += Player_OpenCompleted;
 
 
         this.InitializeComponent();
+        FilesColumn.Width = new GridLength(user.Editor.FilesPaneWidth);
+        RootGrid.SizeChanged += (_, args) =>
+        {
+            var available = Math.Max(0, args.NewSize.Width - GridSplitter.MinWidth);
+            FilesColumn.MaxWidth = available - Math.Min(available / 2, EditorDefaults.MinimumWindowWidth);
+        };
         // A window on the hidden desktop can open a clip without an activation event.
         Bindings.Initialize();
         Activated += (_, args) =>
@@ -196,6 +202,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             if (args.WindowActivationState == WindowActivationState.Deactivated)
             {
                 FolderCommands.IsOpen = false;
+                _editor.Deactivate();
+                UpdateSeeking();
             }
         };
         CropButton.Checked += (_, _) => _advancedSaveWindow?.ShowCrop(true);
@@ -336,8 +344,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         _selectionRectangle.PropertyChanged += SelectionRectangle_PropertyChanged;
         RenderSelectionRectangle();
 
-        Player.Config.Playback.SeekAccurate = _shortClipSeeking.Apply(
-            TimeSpan.FromTicks(Player.Duration), Player.Config.Playback.SeekAccurate);
+        UpdateSeeking();
     }
 
     private void Fragment_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -993,8 +1000,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (_settingsWindow == null)
         {
-            _settingsWindow = new SettingsWindow(_preferences);
+            _settingsWindow = new SettingsWindow(_preferences, _editor);
             _settingsWindow.PreferencesReset += ApplyDefaults;
+            _settingsWindow.SeekingChanged += UpdateSeeking;
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
@@ -1006,9 +1014,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         _advancedSaveWindow?.Close();
         _previewExport = null;
         MicaKind.IsChecked = false;
-        preciseSeekingShortcutEnabled = false;
-        Player.Config.Playback.SeekAccurate = _clip.Range != null &&
-            _shortClipSeeking.Apply(TimeSpan.FromTicks(Player.Duration), false);
+        UpdateSeeking();
         if (_sortAttribute != defaults.SortBy || _sortKind != defaults.Order)
         {
             _sortAttribute = defaults.SortBy;
@@ -1095,20 +1101,25 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Grid_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Shift && !Player.Config.Playback.SeekAccurate)
+        if (e.Key == VirtualKey.Shift)
         {
-            Player.Config.Playback.SeekAccurate = true;
-            preciseSeekingShortcutEnabled = true;
+            _editor.SetShift(true);
+            UpdateSeeking();
         }
     }
 
     private void Grid_KeyUp(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Shift && preciseSeekingShortcutEnabled)
+        if (e.Key == VirtualKey.Shift)
         {
-            Player.Config.Playback.SeekAccurate = false;
-            preciseSeekingShortcutEnabled = false;
+            _editor.SetShift(false);
+            UpdateSeeking();
         }
+    }
+
+    private void UpdateSeeking()
+    {
+        Player.Config.Playback.SeekAccurate = _editor.SeekPrecisely(TimeSpan.FromTicks(Player.Duration));
     }
 
     private void Canvas_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -1253,14 +1264,14 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void DefaultTitleBar_PaneToggleRequested(TitleBar sender, object args)
     {
-        if (RootGrid.ColumnDefinitions[0].Width.Value > 0)
+        if (FilesColumn.Width.Value > 0)
         {
-            savedWidth = RootGrid.ColumnDefinitions[0].Width.Value;
-            RootGrid.ColumnDefinitions[0].Width = new GridLength(0);
+            savedWidth = FilesColumn.Width.Value;
+            FilesColumn.Width = new GridLength(0);
             RootGrid.ColumnDefinitions[1].Width = new GridLength(0);
         } else
         {
-            RootGrid.ColumnDefinitions[0].Width = new GridLength(savedWidth);
+            FilesColumn.Width = new GridLength(savedWidth);
             RootGrid.ColumnDefinitions[1].Width = GridLength.Auto;
         }
     }

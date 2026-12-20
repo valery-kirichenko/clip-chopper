@@ -23,6 +23,14 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettingsInpu
             OutputExtension = VideoExtension.FromSuffix(user.OutputExtension),
             OutputFolder = invalid.Contains(nameof(UserSettings.OutputFolder)) ? null : user.OutputFolder,
             SaveHistoryEnabled = bool.TryParse(user.SaveHistoryEnabled, out var enabled) && enabled,
+            Editor = new EditorSettings
+            {
+                FilesPaneWidth = int.TryParse(user.FilesPaneWidth, out var width) && EditorSettings.PaneWidths.Contains(width)
+                    ? width : EditorSettings.DefaultWidth,
+                PreciseSeeking = user.PreciseSeeking == nameof(SeekingMode.Always) ? SeekingMode.Always : SeekingMode.Auto,
+                StartupVolume = int.TryParse(user.StartupVolume, out var volume) && volume is >= 0 and <= EditorSettings.MaximumVolume
+                    ? volume : EditorSettings.MaximumVolume,
+            },
             PreviousPath = invalid.Contains(nameof(UserSettings.PreviousPath)) ? null : user.PreviousPath,
             SortAttribute = invalid.Contains(nameof(UserSettings.SortAttribute)) ? null : user.SortAttribute,
             SortKind = invalid.Contains(nameof(UserSettings.SortKind)) ? null : user.SortKind,

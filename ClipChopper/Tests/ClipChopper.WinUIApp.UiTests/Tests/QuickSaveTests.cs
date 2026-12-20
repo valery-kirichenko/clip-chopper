@@ -60,7 +60,12 @@ public sealed class QuickSaveTests
     {
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}""");
+        var options = new
+        {
+            UserSettings = new { StartupVolume = 0 },
+            VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "ultrafast" },
+        };
+        File.WriteAllText(settings.FilePath, JsonSerializer.Serialize(options));
         var existing = clip.CopyClipAs($"Trimmed {clip.FileName}");
         var source = File.ReadAllBytes(clip.ClipPath);
         var trim = Path.ChangeExtension(existing, null) + " (1).mp4";

@@ -13,6 +13,26 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public void InvalidEditorOptionsDoNotOverrideMuteOrOtherValidChoices()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        const string muted = """{"UserSettings":{"FilesPaneWidth":9000,"PreciseSeeking":"Unknown","StartupVolume":0}}""";
+        File.WriteAllText(folder.FilePath, muted);
+        var editor = file.LoadAsUser().UserSettings.Editor;
+        Assert.Equal(256, editor.FilesPaneWidth);
+        Assert.Equal(SeekingMode.Auto, editor.PreciseSeeking);
+        Assert.Equal(0, editor.StartupVolume);
+
+        const string invalidVolume = """{"UserSettings":{"FilesPaneWidth":200,"PreciseSeeking":"Always","StartupVolume":101}}""";
+        File.WriteAllText(folder.FilePath, invalidVolume);
+        editor = file.LoadAsUser().UserSettings.Editor;
+        Assert.Equal(200, editor.FilesPaneWidth);
+        Assert.Equal(SeekingMode.Always, editor.PreciseSeeking);
+        Assert.Equal(100, editor.StartupVolume);
+    }
+
+    [Fact]
     public void HistoryNeedsAnExplicitChoiceAndUsesOnlyTheUserFolder()
     {
         using var user = new TestSettingsFolder();
