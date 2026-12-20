@@ -2,11 +2,23 @@ using System;
 
 namespace ClipChopper.Editing;
 
+public readonly record struct VideoPoint(double X, double Y);
+
+public readonly record struct PictureBounds(double X, double Y, double Width, double Height);
+
+public readonly record struct CropSelection(VideoPoint Start, VideoPoint End)
+{
+    public double X => Math.Min(Start.X, End.X);
+    public double Y => Math.Min(Start.Y, End.Y);
+    public double Width => Math.Abs(Start.X - End.X);
+    public double Height => Math.Abs(Start.Y - End.Y);
+}
+
 /// <summary>
 /// Centers the video picture in the player area with bars on two sides.
 /// Maps pointer positions to video pixels and video pixels back to the area.
 /// </summary>
-public sealed class PicturePlacement
+public readonly struct PicturePlacement
 {
     private readonly int _videoWidth;
     private readonly int _videoHeight;
@@ -35,15 +47,15 @@ public sealed class PicturePlacement
         }
     }
 
-    public (double X, double Y) ToVideo(double x, double y) => (
+    public VideoPoint ToVideo(double x, double y) => new(
         Math.Min(_videoWidth, Math.Max(0, x - _left) * _videoSide / _areaSide),
         Math.Min(_videoHeight, Math.Max(0, y - _top) * _videoSide / _areaSide)
     );
 
-    public (double X, double Y, double Width, double Height) ToArea(double x, double y, double width, double height) => (
-        x * _areaSide / _videoSide + _left,
-        y * _areaSide / _videoSide + _top,
-        width * _areaSide / _videoSide,
-        height * _areaSide / _videoSide
+    public PictureBounds ToArea(CropSelection selection) => new(
+        selection.X * _areaSide / _videoSide + _left,
+        selection.Y * _areaSide / _videoSide + _top,
+        selection.Width * _areaSide / _videoSide,
+        selection.Height * _areaSide / _videoSide
     );
 }

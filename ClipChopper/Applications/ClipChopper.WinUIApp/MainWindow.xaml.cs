@@ -33,7 +33,6 @@ using Windows.System;
 using System.Threading.Tasks;
 using System.Threading;
 using CommunityToolkit.WinUI.Controls;
-using Point = Windows.Foundation.Point;
 using Size = Windows.Foundation.Size;
 
 // To learn more about WinUI, the WinUI project structure,
@@ -66,7 +65,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     SymbolIcon iconPlay = new SymbolIcon(Symbol.Play);
     SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
     private readonly ClipOpenState _clip = new();
-    private SelectionRectangle? _selectionRectangle;
+    private CropSelection? _selectionRectangle;
     public ObservableCollection<AudioTrack> AudioTracks => _clip.AudioTracks;
     private FileInfo? SelectedFile => _clip.Source?.File;
     private DirectoryInfo? _selectedFolder;
@@ -212,6 +211,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             // Keep the normal track colors, but disconnect the slider from the player.
             VolumeSlider.ClearValue(Slider.ValueProperty);
+            VolumeSlider.PointerWheelChanged -= VolumeSlider_PointerWheelChanged;
             VolumeSlider.IsHitTestVisible = false;
             ExposeMuteState();
             Player.Audio.PropertyChanged += Audio_PropertyChanged;
@@ -329,9 +329,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
         UpdateFragmentRange();
-        _selectionRectangle =
-            new SelectionRectangle(new Point(0, 0), new Point(Player.Video.Width, Player.Video.Height));
-        _selectionRectangle.PropertyChanged += SelectionRectangle_PropertyChanged;
+        _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
         RenderSelectionRectangle();
 
         UpdateSeeking();
@@ -875,8 +873,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private CropRegion? ReadCrop() => CropButton.IsChecked == true && _selectionRectangle is { } area
-        ? new CropRegion(area.Width, area.Height, area.TopLeft.X, area.TopLeft.Y,
-            Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
+        ? new CropRegion(area.Width, area.Height, area.X, area.Y, Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
         : null;
 
     private ClipStreams ReadStreams() => new(
@@ -909,12 +906,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e)
+    private void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshFolder();
     }
 
-    private async void RefreshFolder()
+    private void RefreshFolder()
     {
         if (SelectedFolder == null)
         {
@@ -1118,26 +1115,19 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         var position = e.GetCurrentPoint(sender as UIElement).Position;
-        var (x, y) = PlacePicture().ToVideo(position.X, position.Y);
-        _selectionRectangle = new SelectionRectangle(new Point(x, y), new Point(x, y));
-        RenderSelectionRectangle();
+        var start = PlacePicture().ToVideo(position.X, position.Y);
+        SetCropSelection(new CropSelection(start, start));
     }
 
     private void Canvas_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!e.Pointer.IsInContact || CropButton.IsChecked != true)
+        if (!e.Pointer.IsInContact || CropButton.IsChecked != true || _selectionRectangle is not { } selection)
         {
             return;
         }
 
         var position = e.GetCurrentPoint(sender as UIElement).Position;
-        var (x, y) = PlacePicture().ToVideo(position.X, position.Y);
-        if (_selectionRectangle != null)
-        {
-            _selectionRectangle.EndPoint = new Point(x, y);
-        }
-
-        RenderSelectionRectangle();
+        SetCropSelection(selection with { End = PlacePicture().ToVideo(position.X, position.Y) });
     }
 
     private void FlyleafHost_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -1150,8 +1140,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         SelectionRectangle.Visibility = CropButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SelectionRectangle_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void SetCropSelection(CropSelection selection)
     {
+        _selectionRectangle = selection;
         _advancedSaveWindow?.InvalidatePreview();
         RenderSelectionRectangle();
     }
@@ -1163,7 +1154,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        var area = PlacePicture().ToArea(selection.TopLeft.X, selection.TopLeft.Y, selection.Width, selection.Height);
+        var area = PlacePicture().ToArea(selection);
         Canvas.SetTop(SelectionRectangle, area.Y);
         Canvas.SetLeft(SelectionRectangle, area.X);
         SelectionRectangle.Width = area.Width;

@@ -37,7 +37,7 @@ public sealed class EditorSession(EditorSettings settings, SettingsFile file)
 
     // The startup volume limit does not apply. During playback the wheel can amplify up to the player maximum.
     public static int ScrollVolume(int volume, int wheelDelta, int maximum) =>
-        Math.Max(Math.Min(volume + wheelDelta / EditorDefaults.WheelDeltaPerVolumeStep, maximum), 0);
+        Math.Clamp(volume + wheelDelta / EditorDefaults.WheelDeltaPerVolumeStep, 0, maximum);
 
     public bool SeekPrecisely(TimeSpan duration) =>
         Settings.PreciseSeeking == SeekingMode.Always || _shiftHeld ||
