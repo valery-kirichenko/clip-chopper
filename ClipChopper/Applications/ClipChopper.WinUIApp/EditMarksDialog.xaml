@@ -3,6 +3,7 @@
     x:Class="ClipChopper.WinUIApp.EditMarksDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource DefaultContentDialogStyle}"
     Title="Edit clip times" PrimaryButtonText="Apply" CloseButtonText="Cancel"
     DefaultButton="Primary" PrimaryButtonClick="ApplyMarks">
     <StackPanel Spacing="12">
