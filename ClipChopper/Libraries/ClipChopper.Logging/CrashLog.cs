@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 
-namespace ClipChopper.WinUIApp;
+namespace ClipChopper.Logging;
 
-internal sealed class CrashLog
+public sealed class CrashLog
 {
     private readonly string _directory;
 

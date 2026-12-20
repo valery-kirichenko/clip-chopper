@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using ClipChopper.Editing;
 using MediaInfo.Analysis;
 
 namespace ClipChopper.WinUIApp;

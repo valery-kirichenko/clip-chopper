@@ -30,8 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The editor builds separately. Only its UI-independent sources belong in this test assembly. -->
-    <Compile Include="$(AppSource)\Core\**\*.cs" LinkBase="Core" />
+    <!-- The driver uses the editor's public command line contract. -->
+    <Compile Include="$(AppSource)\Core\CommandLine\LaunchOptionNames.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\Core\CommandLine\LaunchOptions.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\Core\CommandLine\LaunchOptionsParser.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\Core\CommandLine\LaunchTheme.cs" LinkBase="CommandLine" />
   </ItemGroup>
 
   <ItemGroup>

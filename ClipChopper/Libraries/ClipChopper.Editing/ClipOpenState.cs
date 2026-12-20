@@ -1,12 +1,13 @@
-using ClipChopper.Domain;
-using ClipChopper.Editing;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
+using ClipChopper.Domain;
 
-namespace ClipChopper.WinUIApp;
+namespace ClipChopper.Editing;
 
-internal sealed class ClipOpenState
+public sealed class ClipOpenState
 {
     public VideoFile? Source { get; private set; }
 
@@ -49,9 +50,22 @@ internal sealed class ClipOpenState
             // Unsupported streams still occupy a slot in the player and metadata.
             if (streamIndices[playerIndex] is int streamIndex)
             {
-                var name = AudioTrackLabel.Get(metadata, playerIndex, AudioTracks.Count + 1);
+                var name = TrackName(metadata.ElementAtOrDefault(playerIndex), AudioTracks.Count + 1);
                 AudioTracks.Add(new AudioTrack(playerIndex, streamIndex, name));
             }
         }
+    }
+
+    private static string TrackName(AudioTrackMetadata? track, int trackNumber)
+    {
+        const string prefix = "SoundHandle / ";
+        var name = string.IsNullOrWhiteSpace(track?.Name) ? track?.Title : track.Name;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            var suffix = string.IsNullOrWhiteSpace(track?.Language) ? "" : $" ({track.Language})";
+            return $"Audio Track {trackNumber}{suffix}";
+        }
+
+        return (name.StartsWith(prefix, StringComparison.Ordinal) ? name[prefix.Length..] : name).Trim();
     }
 }
