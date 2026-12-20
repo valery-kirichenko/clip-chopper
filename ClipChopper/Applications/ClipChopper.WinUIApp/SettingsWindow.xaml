@@ -43,6 +43,8 @@
                                               ToolTipService.ToolTip="The editor uses this width the next time it opens."/>
                                 </Grid>
                             </StackPanel>
+                            <TextBlock Text="Preview at the default window width" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                             <Grid Height="44" BorderThickness="1" CornerRadius="8" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                   Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                                 <Grid.ColumnDefinitions>

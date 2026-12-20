@@ -71,9 +71,8 @@ public sealed partial class SettingsWindow : Window
         PreciseSeeking.SelectedItem = settings.PreciseSeeking.ToString();
         StartupVolume.Value = settings.StartupVolume;
         VolumeLevel.Text = $"{settings.StartupVolume}%";
-        const int previewWidth = 1024;
         PreviewFiles.Width = new GridLength(settings.FilesPaneWidth, GridUnitType.Star);
-        PreviewPlayer.Width = new GridLength(previewWidth - settings.FilesPaneWidth, GridUnitType.Star);
+        PreviewPlayer.Width = new GridLength(EditorDefaults.WindowWidth - settings.FilesPaneWidth, GridUnitType.Star);
         _refreshing = false;
     }
 
