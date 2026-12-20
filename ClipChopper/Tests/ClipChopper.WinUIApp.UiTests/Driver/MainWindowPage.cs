@@ -46,6 +46,8 @@ public sealed class MainWindowPage
 
     public AutomationElement SortButton => FindByName("Sort", ControlType.Button);
 
+    public AutomationElement MoreButton => Find("MoreButton");
+
     public AutomationElement TakeSnapshotButton => Find("TakeSnapshotButton");
 
     public AutomationElement SaveButton => Find("SaveButton");

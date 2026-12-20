@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using ClipChopper.Configuration;
 
 namespace ClipChopper.Editing;
 
@@ -17,19 +18,18 @@ internal static class SaveHistory
         string Output,
         string Kind);
 
-    public static string? Append(string source, EncodingRange range, string output, bool share)
+    public static string? Append(string folder, string source, EncodingRange range, string output, bool share)
     {
         try
         {
-            var folder = Path.GetDirectoryName(output) ?? throw new DirectoryNotFoundException("Missing output folder.");
             var path = Path.Combine(folder, FileName);
             var entry = new Entry(
-                ClipChopper: 1,
+                ClipChopper: 2,
                 DateTime.UtcNow,
-                Path.GetRelativePath(folder, source),
+                source,
                 range.Start,
                 range.Stop,
-                Path.GetFileName(output),
+                Path.GetFullPath(output),
                 share ? "share" : "trim"
             );
             var line = JsonSerializer.SerializeToUtf8Bytes(entry);
@@ -51,14 +51,14 @@ internal static class SaveHistory
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return $"The video is safe. Check that you can write to {FileName} in the output folder.";
+            return $"The video is safe. Make sure that you can write to {FileName} beside {SettingsFile.FileName}.";
         }
     }
 
     private static bool CanAppend(FileStream file)
     {
         // Check the format and the last line boundary without reading the whole history.
-        ReadOnlySpan<byte> prefix = "{\"ClipChopper\":1,"u8;
+        ReadOnlySpan<byte> prefix = "{\"ClipChopper\":2,"u8;
         if (file.Length <= prefix.Length)
         {
             return false;

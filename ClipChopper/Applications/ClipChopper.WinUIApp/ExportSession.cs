@@ -213,6 +213,6 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         }
 
         var time = left.TotalMinutes >= 1 ? $"{Math.Round(left.TotalMinutes, MidpointRounding.AwayFromZero)} min" : $"{Math.Ceiling(left.TotalSeconds)} s";
-        return $"About {time} left in this step";
+        return $"About {time} left";
     }
 }

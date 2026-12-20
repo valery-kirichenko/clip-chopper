@@ -1,6 +1,8 @@
 using ClipChopper.Domain;
+using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
+using ClipChopper.WinUIApp.UiTests.Tests.Cases;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Tools;
 using Xunit;
@@ -61,6 +63,50 @@ public sealed class MarkTimeDialogTests
         _clip = clip;
     }
 
+    [UiTheory]
+    [ClassData(typeof(ThemeCases))]
+    public void CancelHasRoundedCornersAndKeepsTheMarks(LaunchTheme theme)
+    {
+        using var app = _clip.OpenInApp(new AppLaunchOptions { Theme = theme });
+        app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+        var original = app.Page.ReadRange();
+        Assert.NotNull(original);
+        Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
+        var cancel = Find(app, "CloseButton");
+        var start = Find(app, "StartTime");
+        Retry.WhileFalse(
+            () => start.Properties.HasKeyboardFocus.ValueOrDefault,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("+3");
+        // Wait for the WinUI opening animation before sampling the button border.
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        var bounds = cancel.BoundingRectangle;
+        var window = app.Window.BoundingRectangle;
+        using var capture = app.Capture($"edit-marks-{theme}");
+        cancel.Patterns.Invoke.Pattern.Invoke();
+        Retry.WhileTrue(
+            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId("EndTime")) != null,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.Equal(original, app.Page.ReadRange());
+
+        // A rounded corner shows the dialog background. A square corner shows the button border.
+        const int colorTolerance = 2;
+        var x = bounds.Left - window.Left;
+        var y = bounds.Top - window.Top;
+        var corner = capture.GetPixel(x, y);
+        var outside = capture.GetPixel(x - 2, y);
+        var edge = capture.GetPixel(x + bounds.Width / 2, y);
+        var samples = $"{theme} Cancel at {bounds}: background {outside}, corner {corner}, border {edge}.";
+        Assert.True(RangeProbe.AreClose(outside, corner, colorTolerance), samples);
+        Assert.False(RangeProbe.AreClose(edge, corner, colorTolerance), samples);
+    }
+
     [UiFact]
     public void KeepsTheOldMarksUntilTheUserCorrectsTheEnd()
     {
@@ -68,26 +114,26 @@ public sealed class MarkTimeDialogTests
         app.Page.MarkRange(2000, 7000);
         var original = app.Page.ReadRange();
         Assert.NotNull(original);
-        Find("EditMarksButton").Patterns.Invoke.Pattern.Invoke();
-        Find("EndTime").Patterns.Value.Pattern.SetValue("0:01");
-        Find("PrimaryButton").Patterns.Invoke.Pattern.Invoke();
+        Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
+        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("0:01");
+        Find(app, "PrimaryButton").Patterns.Invoke.Pattern.Invoke();
 
-        Assert.False(string.IsNullOrWhiteSpace(Find("MarkError").Name));
+        Assert.False(string.IsNullOrWhiteSpace(Find(app, "MarkError").Name));
         Assert.Equal(original, app.Page.ReadRange());
 
-        Find("EndTime").Patterns.Value.Pattern.SetValue("+3.25");
-        Find("PrimaryButton").Patterns.Invoke.Pattern.Invoke();
+        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("+3.25");
+        Find(app, "PrimaryButton").Patterns.Invoke.Pattern.Invoke();
         var expected = new MarkedRange(original.StartMs, original.StartMs + 3250);
         Retry.WhileFalse(() => app.Page.ReadRange() == expected, UiTiming.Timeout, UiTiming.PollInterval);
         Assert.Equal(expected, app.Page.ReadRange());
+    }
 
-        AutomationElement Find(string id)
-        {
-            return Retry.WhileNull(
-                () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId(id)),
-                UiTiming.Timeout,
-                UiTiming.PollInterval
-            ).Result ?? throw new TimeoutException($"Missing control: {id}.");
-        }
+    private static AutomationElement Find(ClipChopperApp app, string id)
+    {
+        return Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId(id)),
+            UiTiming.Timeout,
+            UiTiming.PollInterval
+        ).Result ?? throw new TimeoutException($"Missing control: {id}.");
     }
 }

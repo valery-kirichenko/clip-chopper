@@ -102,14 +102,15 @@ If you use the bitrate of a future trim, choose a fixed bitrate to see the MP4 c
 After a change to the marks, select **Refresh**. Save checks names again in case another file took one.
 **Save as** overrides the first path. A separate MP4 still uses its template in the chosen folder.
 
-### Save history from version 2.2
+### Save history
 
-Each output folder has a `ClipChopper.saves.jsonl` file. Save and Save as append one JSON line per finished video.
-Preview writes nothing. If compression fails after a trim, the trim keeps its entry.
+From version 2.3, history is off by default, even after an upgrade. Clip Chopper leaves the history files from version 2.2 in their output folders.
+To turn history on, close the app and set `SaveHistoryEnabled` to `true` under `UserSettings` in `%LOCALAPPDATA%\ClipChopper\settings.json`.
+Restart the app. Save and Save as now append one JSON line per finished video to `ClipChopper.saves.jsonl` beside `settings.json`.
+Preview writes nothing. If you cancel compression or it fails, a finished trim keeps its entry.
 
-- `Output` is the final file name, including any number for a duplicate. `Kind` is `trim` or `share`.
-- `Source` identifies the original recording, even for an MP4 made from a trim. The path is relative to the output folder.
-  On another drive, the record includes the full source path. Check these paths before sharing the history file.
+- `Output` is the full path of the finished file. `Kind` is `trim` or `share`.
+- `Source` is the full path of the original recording, even for an MP4 made from a trim.
 - `Start` and `End` are the selected times in the original recording. A copied clip can start at an earlier keyframe.
 - `SavedAtUtc` is the time of the save. `ClipChopper` is the format version.
 
@@ -146,7 +147,9 @@ A cropped trim requires `h264_nvenc` and OpenCL. For a cropped MP4 without a tri
 BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn off Crop and select **Keep as is**.
 
 The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
-Review the **Audio** page and listen to the copy before sharing it.
+To combine only some tracks, open **Audio**, select **Mix selected tracks into one** and choose the tracks.
+For each new recording, choose the tracks again. With no tracks selected, the share copy has no audio.
+Listen to the copy before sharing it.
 
 ## Save errors and crash reports
 

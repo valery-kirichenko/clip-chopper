@@ -22,7 +22,7 @@ public sealed record ClipStreams(
 
     internal AudioSelection AudioInTrim(AudioSelection selection)
     {
-        if (selection.Mode != AudioMode.Selected)
+        if (!selection.UsesSelection)
         {
             return selection;
         }

@@ -227,7 +227,11 @@ public sealed class ClipExport
             // Once the move starts, keep the finished file and complete its history entry.
             cancellationToken.ThrowIfCancellationRequested();
             var path = output.Publish();
-            historyWarning = SaveHistory.Append(_source.File.FullName, range, path, share) ?? historyWarning;
+            if (_settings.HistoryDirectory is { } folder)
+            {
+                historyWarning = SaveHistory.Append(folder, _source.File.FullName, range, path, share) ?? historyWarning;
+            }
+
             return path;
         }
 

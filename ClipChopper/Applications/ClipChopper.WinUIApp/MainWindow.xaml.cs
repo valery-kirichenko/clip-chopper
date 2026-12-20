@@ -186,6 +186,13 @@ public sealed partial class MainWindow : Window
 
 
         this.InitializeComponent();
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            {
+                FolderCommands.IsOpen = false;
+            }
+        };
         CropButton.Checked += (_, _) => _advancedSaveWindow?.ShowCrop(true);
         CropButton.Unchecked += (_, _) => _advancedSaveWindow?.ShowCrop(false);
         DefaultTitleBar.Title = AppConstants.ProductName;
