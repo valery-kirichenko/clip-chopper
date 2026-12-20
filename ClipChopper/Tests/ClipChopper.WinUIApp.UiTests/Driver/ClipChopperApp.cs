@@ -57,6 +57,34 @@ public sealed class ClipChopperApp : IDisposable
 
     public string? DesktopName => _desktop?.Name;
 
+    public void NotifyActivation(bool active)
+    {
+        if (_desktop == null)
+        {
+            throw new InvalidOperationException("Activation tests require a hidden desktop.");
+        }
+
+        DesktopWindows.NotifyActivation(_windowHandle, active);
+    }
+
+    public AutomationElement WaitForMoreItem(string id)
+    {
+        var item = Retry.WhileNull(
+            () => FindMoreItem(id),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        );
+        return item.Result ?? throw new TimeoutException($"More did not show {id}.", item.LastException);
+    }
+
+    public AutomationElement? FindMoreItem(string id)
+    {
+        var condition = _automation.ConditionFactory.ByAutomationId(id);
+        return Window.FindFirstDescendant(condition) ?? FindPopupItem(condition);
+    }
+
     public static ClipChopperApp Launch(AppLaunchOptions options)
     {
         DpiAwareness.EnablePerMonitorV2();
@@ -152,16 +180,21 @@ public sealed class ClipChopperApp : IDisposable
     private AutomationElement FindMenuItem(ConditionBase condition)
     {
         var item = Retry.WhileNull(
-            () => DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
-                .Where(handle => DesktopWindows.ReadClassName(handle) == "Microsoft.UI.Content.PopupWindowSiteBridge")
-                .Select(handle => _automation.FromHandle(handle).FindFirstDescendant(condition))
-                .FirstOrDefault(element => element != null),
+            () => FindPopupItem(condition),
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,
             ignoreException: true
         );
         return item.Result ?? throw new TimeoutException("The menu item did not appear.", item.LastException);
+    }
+
+    private AutomationElement? FindPopupItem(ConditionBase condition)
+    {
+        return DesktopWindows.FindVisible(_desktop?.Handle, ProcessId)
+            .Where(handle => DesktopWindows.ReadClassName(handle) == "Microsoft.UI.Content.PopupWindowSiteBridge")
+            .Select(handle => _automation.FromHandle(handle).FindFirstDescendant(condition))
+            .FirstOrDefault(element => element != null);
     }
 
     public AdvancedSavePage OpenAdvancedSave()

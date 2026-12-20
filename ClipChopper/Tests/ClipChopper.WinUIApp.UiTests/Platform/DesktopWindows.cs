@@ -18,6 +18,12 @@ internal static class DesktopWindows
 
     public static bool IsMaximized(IntPtr handle) => PInvoke.IsZoomed((HWND)handle);
 
+    public static void NotifyActivation(IntPtr handle, bool active)
+    {
+        var state = active ? PInvoke.WA_ACTIVE : PInvoke.WA_INACTIVE;
+        PInvoke.SendMessage((HWND)handle, PInvoke.WM_ACTIVATE, (WPARAM)(uint)state, default);
+    }
+
     public static void Maximize(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_MAXIMIZE, default);
     public static void Restore(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_RESTORE, default);
     public static void Minimize(IntPtr handle) => PInvoke.SendMessage((HWND)handle, PInvoke.WM_SYSCOMMAND, PInvoke.SC_MINIMIZE, default);
