@@ -27,23 +27,22 @@ public sealed class EditorWindowTests
         using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false);
         app.NotifyActivation(true);
         app.Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
-        foreach (var id in new[] { "MicaKind", "PreciseSeeking" })
-        {
-            var initial = app.WaitForMoreItem(id).Patterns.Toggle.Pattern.ToggleState.Value;
+        const string id = "MicaKind";
+        var initial = app.WaitForMoreItem(id).Patterns.Toggle.Pattern.ToggleState.Value;
+        Assert.Null(app.FindMoreItem("PreciseSeeking"));
 
-            app.NotifyActivation(false);
-            var closed = Retry.WhileFalse(() => app.FindMoreItem(id) == null, UiTiming.Timeout, UiTiming.PollInterval);
-            Assert.True(closed.Result, $"{id} stayed open after deactivation.");
-            app.NotifyActivation(true);
-            app.Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
+        app.NotifyActivation(false);
+        var closed = Retry.WhileFalse(() => app.FindMoreItem(id) == null, UiTiming.Timeout, UiTiming.PollInterval);
+        Assert.True(closed.Result, $"{id} stayed open after deactivation.");
+        app.NotifyActivation(true);
+        app.Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
 
-            var item = app.WaitForMoreItem(id);
-            Assert.True(item.Properties.IsKeyboardFocusable.Value);
-            var toggle = item.Patterns.Toggle.Pattern;
-            Assert.Equal(initial, toggle.ToggleState.Value);
-            toggle.Toggle();
-            Assert.Equal(initial == ToggleState.On ? ToggleState.Off : ToggleState.On, toggle.ToggleState.Value);
-        }
+        var item = app.WaitForMoreItem(id);
+        Assert.True(item.Properties.IsKeyboardFocusable.Value);
+        var toggle = item.Patterns.Toggle.Pattern;
+        Assert.Equal(initial, toggle.ToggleState.Value);
+        toggle.Toggle();
+        Assert.Equal(initial == ToggleState.On ? ToggleState.Off : ToggleState.On, toggle.ToggleState.Value);
     }
 
     [UiFact]

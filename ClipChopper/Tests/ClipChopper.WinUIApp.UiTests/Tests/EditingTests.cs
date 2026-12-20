@@ -14,16 +14,56 @@ public sealed class EditingTests
     }
 
     [Fact]
-    public void SwitchingToALongClipOnlyRestoresAnAutomaticSeekingChange()
+    public void SwitchingRecordingsWhileHoldingShiftPreservesTheSavedMode()
     {
-        var seeking = new ShortClipSeeking();
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        var editor = new EditorSession(file.LoadAsUser().UserSettings.Editor, file);
         var shortClip = TimeSpan.FromSeconds(10);
         var longClip = TimeSpan.FromMinutes(10);
 
-        Assert.True(seeking.Apply(shortClip, enabled: false));
-        Assert.False(seeking.Apply(longClip, enabled: true));
-        Assert.True(seeking.Apply(shortClip, enabled: true));
-        Assert.True(seeking.Apply(longClip, enabled: true));
+        Assert.True(editor.SeekPrecisely(shortClip));
+        Assert.False(editor.SeekPrecisely(TimeSpan.FromMinutes(1)));
+        editor.SetShift(true);
+        Assert.True(editor.SeekPrecisely(longClip));
+        editor.SetShift(false);
+        Assert.False(editor.SeekPrecisely(longClip));
+
+        editor.SetShift(true);
+        Assert.True(editor.SeekPrecisely(longClip));
+        Assert.True(editor.SeekPrecisely(shortClip));
+        editor.SetShift(false);
+        Assert.True(editor.SeekPrecisely(shortClip));
+        Assert.False(editor.SeekPrecisely(longClip));
+
+        Assert.True(editor.TrySave(editor.Settings with { PreciseSeeking = SeekingMode.Always }));
+        editor.SetShift(true);
+        Assert.True(editor.SeekPrecisely(shortClip));
+        editor.SetShift(false);
+        Assert.True(editor.SeekPrecisely(longClip));
+        Assert.Equal(SeekingMode.Always, file.LoadAsUser().UserSettings.Editor.PreciseSeeking);
+    }
+
+    [Fact]
+    public void LosingFocusDuringShiftClearsOnlyTemporaryPrecision()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        var editor = new EditorSession(file.LoadAsUser().UserSettings.Editor, file);
+        var recording = TimeSpan.FromMinutes(5);
+        editor.SetShift(true);
+        Assert.True(editor.SeekPrecisely(recording));
+        Assert.True(editor.TrySave(editor.Settings with { StartupVolume = 0 }));
+        Assert.Equal(SeekingMode.Auto, file.LoadAsUser().UserSettings.Editor.PreciseSeeking);
+
+        editor.Deactivate();
+        Assert.False(editor.SeekPrecisely(recording));
+        Assert.True(editor.TrySave(editor.Settings with { PreciseSeeking = SeekingMode.Always }));
+        editor.SetShift(true);
+        editor.Deactivate();
+        Assert.True(editor.SeekPrecisely(recording));
+        Assert.True(editor.TrySave(editor.Settings with { PreciseSeeking = SeekingMode.Auto }));
+        Assert.False(editor.SeekPrecisely(recording));
     }
 
     [Fact]

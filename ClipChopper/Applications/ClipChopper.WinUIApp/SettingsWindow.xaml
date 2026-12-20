@@ -10,7 +10,7 @@
         <MicaBackdrop/>
     </Window.SystemBackdrop>
 
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,*,Auto">
         <Grid.Resources>
             <converters:BoolToVisibilityConverter x:Key="PageVisibility"/>
         </Grid.Resources>
@@ -24,6 +24,7 @@
                         IsPaneToggleButtonVisible="False" IsTitleBarAutoPaddingEnabled="False">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="GeneralTab" Content="General" Icon="Setting" IsSelected="True"/>
+                <NavigationViewItem x:Name="PlaybackTab" Content="Playback" Icon="Play"/>
                 <NavigationViewItem x:Name="AboutTab" Content="About">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;"/>
@@ -34,6 +35,30 @@
                 <Grid Margin="24" MaxWidth="680">
                     <StackPanel Spacing="16" Visibility="{Binding IsSelected, ElementName=GeneralTab, Converter={StaticResource PageVisibility}}">
                         <TextBlock Text="General" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock x:Name="WidthLabel" Text="Files pane width" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    <ComboBox x:Name="PaneWidth" Grid.Column="1" MinWidth="104" AutomationProperties.LabeledBy="{Binding ElementName=WidthLabel}"
+                                              ToolTipService.ToolTip="The editor uses this width the next time it opens."/>
+                                </Grid>
+                            </StackPanel>
+                            <TextBlock Text="Preview at the default window width" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <Grid Height="44" BorderThickness="1" CornerRadius="8" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition x:Name="PreviewFiles" MinWidth="48"/>
+                                    <ColumnDefinition x:Name="PreviewPlayer"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderThickness="0,0,1,0"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                    <TextBlock Text="Files" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                </Border>
+                                <TextBlock x:Name="PlayerPreview" Grid.Column="1" Text="Player" HorizontalTextAlignment="Center"
+                                           VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                            </Grid>
+                        </StackPanel>
                         <Button x:Name="ResetPreferences" Content="Reset to defaults" Click="ResetPreferences_Click"/>
                         <StackPanel x:Name="Confirmation" Style="{StaticResource SaveCard}" Spacing="12" Visibility="Collapsed">
                             <TextBlock Text="Reset all settings?" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
@@ -46,6 +71,30 @@
                             </Grid>
                         </StackPanel>
                         <TextBlock x:Name="ResetStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="16" Visibility="{Binding IsSelected, ElementName=PlaybackTab, Converter={StaticResource PageVisibility}}">
+                        <TextBlock Text="Playback" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                        <StackPanel Style="{StaticResource SaveCard}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock x:Name="SeekingLabel" Text="Precise seeking" TextWrapping="Wrap"/>
+                                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                                               Text="Auto uses precise jumps for short clips. Hold Shift to seek precisely on longer recordings."/>
+                                </StackPanel>
+                                <ComboBox x:Name="PreciseSeeking" Grid.Column="1" MinWidth="104" VerticalAlignment="Center"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=SeekingLabel}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
+                            <Grid ColumnDefinitions="*,*,42" ColumnSpacing="8">
+                                <TextBlock x:Name="VolumeLabel" Text="Startup volume" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Slider x:Name="StartupVolume" Grid.Column="1" VerticalAlignment="Center"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=VolumeLabel}"
+                                        ToolTipService.ToolTip="This affects playback only. Exported audio stays the same."/>
+                                <TextBlock x:Name="VolumeLevel" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
 
                     <StackPanel Spacing="16" Visibility="{Binding IsSelected, ElementName=AboutTab, Converter={StaticResource PageVisibility}}">
@@ -76,5 +125,7 @@
                 </Grid>
             </ScrollViewer>
         </NavigationView>
+        <TextBlock x:Name="SaveError" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                   Margin="16" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     </Grid>
 </Window>

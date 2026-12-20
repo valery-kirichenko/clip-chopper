@@ -12,7 +12,6 @@ public static class EditorDefaults
     public const int SettingsWidth = 760;
     public const int SettingsHeight = 540;
     public const int AudioTrackPadding = 32;
-    public const int InitialVolume = 100;
     public const int WheelDeltaPerVolumeStep = 24;
     public const int ShortClipSeconds = 60;
     public const int DropRefreshDelayMs = 200;
