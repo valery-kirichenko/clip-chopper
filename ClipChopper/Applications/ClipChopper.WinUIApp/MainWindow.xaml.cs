@@ -189,6 +189,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
 
         this.InitializeComponent();
+        // A window on the hidden desktop can open a clip without an activation event.
+        Bindings.Initialize();
         Activated += (_, args) =>
         {
             if (args.WindowActivationState == WindowActivationState.Deactivated)
@@ -366,7 +368,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             var margin = FragmentRange.Margin;
             margin.Left = marginValue;
             FragmentRange.Margin = margin;
-            ExportStatus.ShowSelection(fragment.Start, fragment.Stop);
+            ExportStatus.ShowSelection(fragment);
             if (_launchOptions.ExposeRange)
             {
                 var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);

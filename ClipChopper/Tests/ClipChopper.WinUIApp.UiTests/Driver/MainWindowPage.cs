@@ -1,4 +1,3 @@
-using System.Globalization;
 using ClipChopper.WinUIApp.Automation;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -93,11 +92,20 @@ public sealed class MainWindowPage
 
     public void SeekTo(int ms)
     {
-        SeekSlider.Patterns.RangeValue.Pattern.SetValue(ms);
-        var reached = Retry.WhileFalse(() => IsAt(ms), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: false, ignoreException: true);
+        var slider = SeekSlider.Patterns.RangeValue.Pattern;
+        var duration = TimeSpan.FromMilliseconds(slider.Maximum.Value);
+        var expectedTime = ClipTime.Format(TimeSpan.FromMilliseconds(ms).Ticks, duration.Ticks);
+        slider.SetValue(ms);
+        var reached = Retry.WhileFalse(
+            () => Math.Abs(slider.Value.Value - ms) <= FrameToleranceMs && CurrentTimeText.Name == expectedTime,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: false,
+            ignoreException: true
+        );
         if (!reached.Result)
         {
-            throw new TimeoutException($"The player did not reach {FormatTime(ms)}. Time text: {CurrentTimeText.Name}.", reached.LastException);
+            throw new TimeoutException($"The player did not reach {expectedTime}. Time text: {CurrentTimeText.Name}.", reached.LastException);
         }
     }
 
@@ -225,19 +233,9 @@ public sealed class MainWindowPage
         return PlayButton.IsEnabled && ReadRange() != null;
     }
 
-    private bool IsAt(int ms)
-    {
-        return Math.Abs(SeekSlider.Patterns.RangeValue.Pattern.Value.Value - ms) <= FrameToleranceMs && CurrentTimeText.Name == FormatTime(ms);
-    }
-
     private bool IsMarkedAt(RangeEdge edge, int expectedMs)
     {
         return ReadRange() is { } range && Math.Abs(range[edge] - expectedMs) <= FrameToleranceMs;
-    }
-
-    private static string FormatTime(int ms)
-    {
-        return TimeSpan.FromMilliseconds(ms).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
     }
 
     private AutomationElement FindByName(string name, ControlType controlType)
