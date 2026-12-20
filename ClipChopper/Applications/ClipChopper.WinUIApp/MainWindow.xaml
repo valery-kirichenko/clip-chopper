@@ -32,7 +32,6 @@
                 <x:String x:Key="ClipStartLabel">Set clip start (I)</x:String>
                 <x:String x:Key="ClipEndLabel">Set clip end (O)</x:String>
                 <x:String x:Key="CropLabel">Crop video</x:String>
-                <flyleaf:TicksToTimeConverter x:Key="TicksToTime"/>
                 <flyleaf:TicksToMilliSecondsConverter x:Key="TicksToMilliSeconds"/>
                 <local:IntToBooleanConverter x:Key="IntToBooleanConverter"/>
             </Grid.Resources>
@@ -138,7 +137,8 @@
                                    x:Name="CurrentTimeText"
                                    HorizontalAlignment="Left" 
                                    VerticalAlignment="Center"
-                                   Text="{Binding Player.CurTime, Converter={StaticResource TicksToTime}}"/>
+                                   MinWidth="120" TextAlignment="Right"
+                                   Text="{x:Bind local:ClipTime.Format(Player.CurTime, Player.Duration), Mode=OneWay}"/>
                         <Grid Grid.Column="1" Margin="10,0,10,0">
                             <Rectangle x:Name="FragmentRangeBackground" SizeChanged="FragmentRangeBackground_SizeChanged" Fill="{ThemeResource FragmentRangeTrackBrush}" Height="4" RadiusX="2" RadiusY="2" Grid.Row="0"/>
                             <Rectangle x:Name="FragmentRange" Fill="{ThemeResource FragmentRangeFillBrush}" Height="4" RadiusX="2" RadiusY="2" Grid.Row="0" HorizontalAlignment="Left" />
@@ -168,7 +168,7 @@
                                    x:Name="DurationText"
                                    HorizontalAlignment="Center" 
                                    VerticalAlignment="Center"
-                                   Text="{Binding Player.Duration, Converter={StaticResource TicksToTime}}"/>
+                                   Text="{x:Bind local:ClipTime.Format(Player.Duration, Player.Duration), Mode=OneWay}"/>
                     </Grid>
 
                     <Grid Grid.Row="1" Margin="8">

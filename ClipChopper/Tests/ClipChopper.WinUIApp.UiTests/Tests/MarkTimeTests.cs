@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using ClipChopper.Domain;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
@@ -17,7 +18,51 @@ public sealed class MarkTimeTests
     {
     }
 
+    [Fact]
+    public void UsesTheRecordingLengthToChooseTheClock()
+    {
+        const long hour = TimeSpan.TicksPerHour;
+        const long position = 65 * TimeSpan.TicksPerSecond + TimeSpan.TicksPerSecond / 2;
+        Assert.Equal("1:05.5", ClipTime.Format(position, hour - 1));
+        Assert.Equal("59:59.9999999", ClipTime.Format(hour - 1, hour - 1));
+        Assert.Equal("0:01:05.5", ClipTime.Format(position, hour));
+        Assert.Equal("1:00:00", ClipTime.Format(hour, hour));
+        Assert.Equal("25:00:00", ClipTime.Format(25 * hour, 25 * hour));
+    }
+
     [Theory]
+    [InlineData(59)]
+    [InlineData(60)]
+    public void ApplyWithoutEditsKeepsEveryTick(int minutes)
+    {
+        var clip = new FragmentSelection(TimeSpan.FromMinutes(minutes).Ticks)
+        {
+            Start = 1,
+            Stop = TimeSpan.TicksPerMinute - 1,
+        };
+        var start = ClipTime.Format(clip.Start, clip.Duration);
+        var end = ClipTime.Format(clip.Stop, clip.Duration);
+
+        Assert.Equal(MarkErrorKind.None, clip.SetMarks(start, end));
+        Assert.Equal(1, clip.Start);
+        Assert.Equal(TimeSpan.TicksPerMinute - 1, clip.Stop);
+    }
+
+    [Fact]
+    public void DialogUsesApplyAsTheDefaultAndCancelAsTheCloseAction()
+    {
+        // The hidden driver cannot send keys. Check the native ContentDialog keyboard actions.
+        var path = Path.Combine(TestPaths.TestProjectDir, "..", "..", "Applications", "ClipChopper.WinUIApp", "EditMarksDialog.xaml");
+        var dialog = XDocument.Load(path).Root!;
+        Assert.Equal("Primary", dialog.Attribute("DefaultButton")?.Value);
+        Assert.Equal("Apply", dialog.Attribute("PrimaryButtonText")?.Value);
+        Assert.Equal("Cancel", dialog.Attribute("CloseButtonText")?.Value);
+    }
+
+    [Theory]
+    [InlineData("1:05", "+10", 65000, 75000)]
+    [InlineData("1:05.5", "+1:10", 65500, 135500)]
+    [InlineData("1:02:30", "+45", 3750000, 3795000)]
     [InlineData("0:01.25", "01:30", 1250, 90000)]
     [InlineData("1:01:02.03", "1:03:04.567", 3662030, 3784567)]
     [InlineData("02:05", "+45", 125000, 170000)]
@@ -80,19 +125,15 @@ public sealed class MarkTimeDialogTests
             UiTiming.PollInterval,
             throwOnTimeout: true
         );
-        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("+3");
+        start.Patterns.Value.Pattern.SetValue("0:02.5000001");
+        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("+3.25");
+        Assert.Equal("End time · 0:05.7500001", Find(app, "ResolvedEnd").Name);
         // Wait for the WinUI opening animation before sampling the button border.
         Thread.Sleep(TimeSpan.FromMilliseconds(500));
         var bounds = cancel.BoundingRectangle;
         var window = app.Window.BoundingRectangle;
         using var capture = app.Capture($"edit-marks-{theme}");
-        cancel.Patterns.Invoke.Pattern.Invoke();
-        Retry.WhileTrue(
-            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId("EndTime")) != null,
-            UiTiming.Timeout,
-            UiTiming.PollInterval,
-            throwOnTimeout: true
-        );
+        CloseDialog(app, cancel);
         Assert.Equal(original, app.Page.ReadRange());
 
         // A rounded corner shows the dialog background. A square corner shows the button border.
@@ -115,17 +156,67 @@ public sealed class MarkTimeDialogTests
         var original = app.Page.ReadRange();
         Assert.NotNull(original);
         Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
-        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("0:01");
-        Find(app, "PrimaryButton").Patterns.Invoke.Pattern.Invoke();
-
-        Assert.False(string.IsNullOrWhiteSpace(Find(app, "MarkError").Name));
+        var end = Find(app, "EndTime");
+        var apply = Find(app, "PrimaryButton");
+        Assert.True(end.Properties.IsKeyboardFocusable.Value);
+        end.Patterns.Value.Pattern.SetValue("0:01");
+        Assert.Equal("End must be after Start.", Find(app, "MarkError").Name);
+        Assert.False(apply.IsEnabled);
         Assert.Equal(original, app.Page.ReadRange());
 
-        Find(app, "EndTime").Patterns.Value.Pattern.SetValue("+3.25");
-        Find(app, "PrimaryButton").Patterns.Invoke.Pattern.Invoke();
-        var expected = new MarkedRange(original.StartMs, original.StartMs + 3250);
+        end.Patterns.Value.Pattern.SetValue("+3.25");
+        Assert.Equal("End time · 0:05.25", Find(app, "ResolvedEnd").Name);
+        Find(app, "StartTime").Patterns.Value.Pattern.SetValue("0:02.5");
+        Retry.WhileFalse(
+            () => Find(app, "ResolvedEnd").Name == "End time · 0:05.75",
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.Equal("3.25 s", Find(app, "ClipDuration").Name);
+        Assert.Equal(original, app.Page.ReadRange());
+        Assert.True(apply.IsEnabled);
+        CloseDialog(app, apply);
+        var expected = new MarkedRange(2500, 5750);
         Retry.WhileFalse(() => app.Page.ReadRange() == expected, UiTiming.Timeout, UiTiming.PollInterval);
         Assert.Equal(expected, app.Page.ReadRange());
+        Assert.Equal("Selection   0:02.5 – 0:05.75", app.Page.SelectionLabel.Name);
+    }
+
+    [UiFact]
+    public void ShowsTheSameFractionInThePlayerAndDialogAndKeepsExactMarksOnApply()
+    {
+        using var app = _clip.OpenInApp();
+        app.Page.SeekTo(2500);
+        app.Page.MarkStart(2500);
+        Assert.Equal("0:02.5", app.Page.CurrentTimeText.Name);
+        Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
+        var start = Find(app, "StartTime").Patterns.Value.Pattern;
+        Assert.Equal(app.Page.CurrentTimeText.Name, start.Value.Value);
+        const string first = "0:02.5000001";
+        const string last = "0:05.9999999";
+        start.SetValue(first);
+        Find(app, "EndTime").Patterns.Value.Pattern.SetValue(last);
+        CloseDialog(app, Find(app, "PrimaryButton"));
+        var selection = $"Selection   {first} – {last}";
+        Assert.Equal(selection, app.Page.SelectionLabel.Name);
+
+        Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
+        Assert.Equal(first, Find(app, "StartTime").Patterns.Value.Pattern.Value.Value);
+        Assert.Equal(last, Find(app, "EndTime").Patterns.Value.Pattern.Value.Value);
+        CloseDialog(app, Find(app, "PrimaryButton"));
+        Assert.Equal(selection, app.Page.SelectionLabel.Name);
+    }
+
+    private static void CloseDialog(ClipChopperApp app, AutomationElement button)
+    {
+        button.Patterns.Invoke.Pattern.Invoke();
+        Retry.WhileTrue(
+            () => app.Window.FindFirstDescendant(factory => factory.ByAutomationId("EndTime")) != null,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
     }
 
     private static AutomationElement Find(ClipChopperApp app, string id)

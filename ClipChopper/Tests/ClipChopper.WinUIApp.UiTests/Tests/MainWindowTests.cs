@@ -37,9 +37,9 @@ public sealed class MainWindowTests
 
         Assert.True(state.IsOpened, "VideoOpened: the play button is enabled.");
         Assert.Equal(AppConstants.ProductName, state.Title);
-        Assert.Equal("00:00:10", state.Duration);
+        Assert.Equal("0:10", state.Duration);
         Assert.InRange(state.SeekMaximum, 9900, 10100);
-        Assert.Equal("00:00:00", state.CurrentTime);
+        Assert.Equal("0:00", state.CurrentTime);
         Assert.Equal(_clip.FileName, state.SelectedFileName);
         Assert.True(state.IsAudioSelectorEnabled, "AudioTrackFound: the audio selector is enabled.");
         Assert.False(state.IsCropOn, "CropOff: the crop button is off.");
@@ -96,7 +96,7 @@ public sealed class MainWindowTests
         using var app = _clip.OpenInApp();
 
         app.Page.SeekTo(StartMs);
-        Assert.Equal("00:00:02", app.Page.ReadState().CurrentTime);
+        Assert.Equal("0:02", app.Page.ReadState().CurrentTime);
 
         app.Page.MarkStart(StartMs);
         var afterStart = app.Page.ReadState();

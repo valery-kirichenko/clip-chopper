@@ -237,7 +237,7 @@ public sealed class MainWindowPage
 
     private static string FormatTime(int ms)
     {
-        return TimeSpan.FromMilliseconds(ms).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
+        return TimeSpan.FromMilliseconds(ms).ToString(@"m\:ss\.FFFFFFF", CultureInfo.InvariantCulture).TrimEnd('.');
     }
 
     private AutomationElement FindByName(string name, ControlType controlType)

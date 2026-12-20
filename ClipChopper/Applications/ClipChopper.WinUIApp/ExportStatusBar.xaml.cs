@@ -1,4 +1,5 @@
 using System.IO;
+using ClipChopper.Domain;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -11,8 +12,12 @@ public sealed partial class ExportStatusBar : UserControl
         InitializeComponent();
     }
 
-    internal void ShowSelection(long start, long stop) =>
-        SelectionLabel.Text = $"Selection   {ClipTime.Format(start)} – {ClipTime.Format(stop)}";
+    internal void ShowSelection(FragmentSelection fragment)
+    {
+        var start = ClipTime.Format(fragment.Start, fragment.Duration);
+        var end = ClipTime.Format(fragment.Stop, fragment.Duration);
+        SelectionLabel.Text = $"Selection   {start} – {end}";
+    }
 
     internal void ResetSelection(bool hasVideo)
     {
