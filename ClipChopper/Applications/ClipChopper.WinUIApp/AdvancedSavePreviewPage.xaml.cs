@@ -108,7 +108,9 @@ public sealed partial class AdvancedSavePreviewPage : Page
             {
                 AudioMode.Mix => "Mix to AAC",
                 AudioMode.Copy => "Copy all audio",
-                _ => preview.Audio.StreamIndices.Count == 0 ? "No audio" : $"Selected audio tracks: {preview.Audio.StreamIndices.Count}",
+                _ when preview.Audio.StreamIndices.Count == 0 => "No audio",
+                AudioMode.MixSelected => $"Mix to AAC · Selected tracks: {preview.Audio.StreamIndices.Count}",
+                _ => $"Selected audio tracks: {preview.Audio.StreamIndices.Count}",
             };
             ShareName.Text = Path.GetFileName(share);
             ShareSize.Text = SizeLabel(preview.ShareBytes);

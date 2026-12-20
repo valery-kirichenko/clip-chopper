@@ -240,7 +240,7 @@ public sealed class ClipChopperApp : IDisposable
         Cleanup(_process, _automation, _job, _desktop);
     }
 
-    private static void Save(Bitmap bitmap, string name)
+    internal static void Save(Bitmap bitmap, string name)
     {
         var path = Path.Combine(TestPaths.ArtifactsDir, name + ".png");
         Directory.CreateDirectory(TestPaths.ArtifactsDir);
