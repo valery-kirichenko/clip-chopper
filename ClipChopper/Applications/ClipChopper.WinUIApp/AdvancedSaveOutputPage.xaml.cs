@@ -71,7 +71,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
                 ChooseFolder.IsEnabled = true;
             }
 
-            if (path != null)
+            if (path != null && IsLoaded)
             {
                 preferences.SetOutputFolder(path);
                 ShowOutput(preferences);

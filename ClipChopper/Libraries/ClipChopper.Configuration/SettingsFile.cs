@@ -212,7 +212,75 @@ public sealed class SettingsFile
             TrySave(nameof(FFmpegSettings), new JsonObject { [nameof(FFmpegSettings.ExistingFolder)] = folder });
     }
 
+    internal bool TryResetPreferences()
+    {
+        return TryUpdate(settings =>
+        {
+            string[] sections =
+            [
+                nameof(VideoSettings), nameof(VideoPresets), nameof(AudioSettings),
+                nameof(ShareSettings), nameof(NamingSettings),
+            ];
+            foreach (var section in sections)
+            {
+                RemoveSection(settings, section);
+            }
+
+            var user = settings[nameof(UserSettings)] as JsonObject;
+            string[] keys =
+            [
+                nameof(UserSettings.OutputExtension), nameof(UserSettings.OutputFolder),
+                nameof(UserSettings.SortAttribute), nameof(UserSettings.SortKind),
+            ];
+            foreach (var key in keys)
+            {
+                user?.Remove(key);
+                RemoveSection(settings, ConfigurationPath.Combine(nameof(UserSettings), key));
+            }
+
+            return true;
+        });
+    }
+
+    private static void RemoveSection(JsonObject settings, string section)
+    {
+        // The configuration binder also reads flat keys such as "VideoSettings:Encoder".
+        settings.Remove(section);
+        var prefix = section + ConfigurationPath.KeyDelimiter;
+        foreach (var key in settings.Select(pair => pair.Key).Where(key => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            settings.Remove(key);
+        }
+    }
+
     private bool TrySave(string section, JsonObject changes)
+    {
+        return TryUpdate(settings =>
+        {
+            if (settings[section] is not JsonObject options)
+            {
+                // A partial update cannot repair a damaged section.
+                if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings)
+                    or nameof(AudioSettings) or nameof(ShareSettings) or nameof(NamingSettings)))
+                {
+                    return false;
+                }
+
+                options = new JsonObject();
+                settings[section] = options;
+            }
+
+            foreach (var (key, value) in changes)
+            {
+                settings.Remove(ConfigurationPath.Combine(section, key));
+                options[key] = value?.DeepClone();
+            }
+
+            return true;
+        });
+    }
+
+    private bool TryUpdate(Func<JsonObject, bool> update)
     {
         if (_directory == null)
         {
@@ -235,28 +303,9 @@ public sealed class SettingsFile
                     [nameof(FFmpegSettings)] = new JsonObject(),
                     [nameof(UserSettings)] = new JsonObject(),
                 };
-            if (root is not JsonObject settings)
+            if (root is not JsonObject settings || !update(settings))
             {
                 return false;
-            }
-
-            if (settings[section] is not JsonObject options)
-            {
-                // A partial update cannot repair a damaged section.
-                if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings)
-                    or nameof(AudioSettings) or nameof(ShareSettings) or nameof(NamingSettings)))
-                {
-                    return false;
-                }
-
-                options = new JsonObject();
-                settings[section] = options;
-            }
-
-            foreach (var (key, value) in changes)
-            {
-                settings.Remove(ConfigurationPath.Combine(section, key));
-                options[key] = value?.DeepClone();
             }
 
             try

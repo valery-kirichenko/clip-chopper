@@ -9,6 +9,8 @@ public static class EditorDefaults
     public const int StandardDpi = 96;
     public const int AdvancedSaveWidth = 520;
     public const int AdvancedSaveHeight = 600;
+    public const int SettingsWidth = 760;
+    public const int SettingsHeight = 540;
     public const int AudioTrackPadding = 32;
     public const int InitialVolume = 100;
     public const int WheelDeltaPerVolumeStep = 24;
