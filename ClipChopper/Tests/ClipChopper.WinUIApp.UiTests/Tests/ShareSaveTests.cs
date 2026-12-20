@@ -88,11 +88,67 @@ public sealed class ShareSaveTests
     }
 
     [UiFact]
-    public void RestartKeepsSelectedModeWithoutSharingAnEarlierTrack()
+    public void MixSelectedCombinesTwoTonesAndKeepsAllThreeSeparateInTheTrim()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
+        // Put audio before video so the trim changes all three stream indices.
+        var reordered = Path.ChangeExtension(clip.ClipPath, ".reordered.mkv");
+        var command = new ProcessStartInfo(FFmpegPath)
+        {
+            ArgumentList =
+            {
+                "-v", "error", "-i", clip.ClipPath, "-f", "lavfi", "-i", "sine=frequency=1200:duration=10",
+                "-map", "0:a", "-map", "1:a", "-map", "0:v", "-c", "copy", "-c:a:2", "aac", reordered,
+            },
+        };
+        var result = MediaTool.Run(command, "three audio tracks", UiTiming.Timeout);
+        Assert.True(result.ExitCode == 0, result.Error);
+        File.Move(reordered, clip.ClipPath, overwrite: true);
+
+        WriteCpuProfile(settings);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Mix selected tracks into one");
+        Assert.Equal([false, false, false], advanced.SelectedTracks(3));
+        advanced.Capture("mix-selected-empty");
+        advanced.SelectTrack(index: 0, count: 3);
+        advanced.AddTrack(index: 2, count: 3);
+        Assert.Equal([true, false, true], advanced.SelectedTracks(3));
+        advanced.Capture("mix-selected");
+        advanced.SelectTab("Preview");
+        Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
+        advanced.ShowCommands();
+        Assert.Contains("[0:1][0:3]amix=inputs=2", advanced.WaitForText("Commands"));
+        advanced.Close();
+
+        var trim = Save(app, settings, "selected.mkv");
+        using var original = Probe(trim);
+        var streams = original.RootElement.GetProperty("streams").EnumerateArray();
+        Assert.Equal(3, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+        AssertAudioTones(trim, 0, 440);
+        AssertAudioTones(trim, 1, 880);
+        AssertAudioTones(trim, 2, 1200);
+
+        var copyPath = Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4"));
+        using var share = Probe(copyPath);
+        var compressed = share.RootElement.GetProperty("streams").EnumerateArray();
+        var audio = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
+        Assert.Equal("aac", audio.GetProperty("codec_name").GetString());
+        AssertAudioTones(copyPath, 0, 440, 1200);
+    }
+
+    [UiTheory]
+    [InlineData("Keep only selected tracks...")]
+    [InlineData("Mix selected tracks into one")]
+    public void RestartKeepsSelectedModeWithoutSharingAnEarlierTrack(string selected)
     {
         using var settings = new TestSettingsFolder();
         WriteCpuProfile(settings);
-        const string selected = "Keep only selected tracks...";
         using (var app = _clip.OpenInAppWithSettings(settings.Path))
         {
             var advanced = app.OpenAdvancedSave();

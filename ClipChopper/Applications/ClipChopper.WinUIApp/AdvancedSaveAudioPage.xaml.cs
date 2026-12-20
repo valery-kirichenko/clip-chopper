@@ -34,16 +34,24 @@ public sealed partial class AdvancedSaveAudioPage : Page
         CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
         MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
         ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
+        MixSelectedTracks.IsChecked = audio.Mode == AudioMode.MixSelected;
         AudioError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
-        AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMode();
 
         CopyTracks.Checked += (_, _) => Save(AudioMode.Copy);
         MixTracks.Checked += (_, _) => Save(AudioMode.Mix);
         ChooseTracks.Checked += (_, _) => Save(AudioMode.Selected);
+        MixSelectedTracks.Checked += (_, _) => Save(AudioMode.MixSelected);
 
         void Save(AudioMode mode)
         {
             preferences.SetAudioMode(mode);
+            UpdateMode();
+        }
+
+        void UpdateMode()
+        {
+            TrackSelection.Visibility = preferences.Settings.Audio.UsesSelection ? Visibility.Visible : Visibility.Collapsed;
             AudioError.Visibility = preferences.HasUnsavedAudio ? Visibility.Visible : Visibility.Collapsed;
         }
     }

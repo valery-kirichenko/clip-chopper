@@ -33,13 +33,18 @@ internal static class ClipProbe
 
     internal static void AssertAudioTones(string path, bool includeFirstTrack)
     {
+        AssertAudioTones(path, 0, includeFirstTrack ? [440, 880] : [880]);
+    }
+
+    internal static void AssertAudioTones(string path, int track, params int[] expected)
+    {
         const int rate = 8000;
-        var raw = Path.ChangeExtension(path, ".pcm");
+        var raw = Path.ChangeExtension(path, $"{track}.pcm");
         var decoder = new ProcessStartInfo(Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable))
         {
             ArgumentList =
             {
-                "-v", "error", "-i", path, "-t", "2", "-ac", "1",
+                "-v", "error", "-i", path, "-map", $"0:a:{track}", "-t", "2", "-ac", "1",
                 "-ar", rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", raw,
             },
         };
@@ -48,18 +53,13 @@ internal static class ClipProbe
         var samples = File.ReadAllBytes(raw);
         // Audio timestamps can shift by a few samples. Analyze the first full second.
         Assert.True(samples.Length >= rate * sizeof(short), "The clip has less than one second of audio.");
-        // Compare both input tones with the empty band between them.
         var noise = Amplitude(660);
-        var first = Amplitude(440);
-        var second = Amplitude(880);
-        Assert.True(second > 10 * noise, "The second audio track is missing.");
-        if (includeFirstTrack)
+        var tones = expected.Select(Amplitude).ToArray();
+        var weakest = tones.Min();
+        Assert.True(weakest > 10 * noise && weakest > tones.Max() / 10, $"Track {track} in {path} lacks an expected tone.");
+        foreach (var frequency in new[] { 440, 880, 1200 }.Except(expected))
         {
-            Assert.True(first > 10 * noise, "The first audio track is missing.");
-        }
-        else
-        {
-            Assert.True(first < second / 100, "The share copy contains the excluded track.");
+            Assert.True(Amplitude(frequency) < weakest / 100, $"Track {track} in {path} contains the excluded {frequency} Hz tone.");
         }
 
         double Amplitude(int frequency)
