@@ -1,3 +1,4 @@
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 

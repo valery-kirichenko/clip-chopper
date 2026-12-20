@@ -2,7 +2,6 @@ using ClipChopper.Domain;
 using ClipChopper.Editing;
 using ClipChopper.Configuration;
 using ClipChopper.Logging;
-using ClipChopper.WinUIApp.Automation;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.Interop;
 using CommunityToolkit.WinUI.Helpers;
@@ -373,7 +372,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             {
                 var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);
                 var stopMs = (int)(fragment.Stop / TimeSpan.TicksPerMillisecond);
-                AutomationProperties.SetItemStatus(SeekSlider, RangeStatusFormat.Format(startMs, stopMs));
+                AutomationProperties.SetItemStatus(SeekSlider, FormattableString.Invariant($"start={startMs};stop={stopMs}"));
             }
         });
     }
@@ -388,7 +387,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ExposeMuteState()
     {
-        AutomationProperties.SetItemStatus(VolumeSlider, MuteStatusFormat.Format(Player.Audio.Mute || Player.Audio.Volume == 0));
+        var silent = Player.Audio.Mute || Player.Audio.Volume == 0;
+        AutomationProperties.SetItemStatus(VolumeSlider, silent ? "Muted" : "NotMuted");
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)

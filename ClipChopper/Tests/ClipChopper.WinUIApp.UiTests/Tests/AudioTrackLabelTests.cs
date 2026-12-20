@@ -1,3 +1,4 @@
+using ClipChopper.Editing;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
@@ -9,21 +10,25 @@ public sealed class AudioTrackLabelTests
     }
 
     [Fact]
-    public void UsesFirstNumberWithoutMetadata()
+    public async Task UsesFirstNumberWithoutMetadata()
     {
-        Assert.Equal("Audio Track 1", AudioTrackLabel.Get([], streamIndex: 0, trackNumber: 1));
+        var clip = new ClipOpenState();
+        await clip.LoadAudioTracksAsync(Task.FromResult(Array.Empty<AudioTrackMetadata>()), [1]);
+        Assert.Equal("Audio Track 1", Assert.Single(clip.AudioTracks).Name);
     }
 
     [Fact]
-    public void FallsBackWhenTheSecondStreamHasNoMetadata()
+    public async Task FallsBackWhenTheSecondStreamHasNoMetadata()
     {
         AudioTrackMetadata[] tracks = [new("Game", null, null)];
 
-        Assert.Equal("Audio Track 2", AudioTrackLabel.Get(tracks, streamIndex: 1, trackNumber: 2));
+        var clip = new ClipOpenState();
+        await clip.LoadAudioTracksAsync(Task.FromResult(tracks), [1, 2]);
+        Assert.Equal("Audio Track 2", clip.AudioTracks[1].Name);
     }
 
     [Fact]
-    public void PreservesNamesTitlesAndLanguages()
+    public async Task PreservesNamesTitlesAndLanguages()
     {
         const string name = "Game";
         const string title = "Commentary";
@@ -34,16 +39,18 @@ public sealed class AudioTrackLabelTests
             new(null, null, "French"),
         ];
 
-        Assert.Equal(name, AudioTrackLabel.Get(tracks, streamIndex: 0, trackNumber: 1));
-        Assert.Equal(title, AudioTrackLabel.Get(tracks, streamIndex: 1, trackNumber: 2));
-        Assert.Equal("Audio Track 3 (French)", AudioTrackLabel.Get(tracks, streamIndex: 2, trackNumber: 3));
+        var clip = new ClipOpenState();
+        await clip.LoadAudioTracksAsync(Task.FromResult(tracks), [1, 2, 3]);
+        Assert.Equal([name, title, "Audio Track 3 (French)"], clip.AudioTracks.Select(track => track.Name));
     }
 
     [Fact]
-    public void UsesTheVisibleTrackNumberAfterASkippedStream()
+    public async Task UsesTheVisibleTrackNumberAfterASkippedStream()
     {
         AudioTrackMetadata[] tracks = [new("Skipped", null, null), new(null, null, null)];
 
-        Assert.Equal("Audio Track 1", AudioTrackLabel.Get(tracks, streamIndex: 1, trackNumber: 1));
+        var clip = new ClipOpenState();
+        await clip.LoadAudioTracksAsync(Task.FromResult(tracks), [null, 2]);
+        Assert.Equal("Audio Track 1", Assert.Single(clip.AudioTracks).Name);
     }
 }

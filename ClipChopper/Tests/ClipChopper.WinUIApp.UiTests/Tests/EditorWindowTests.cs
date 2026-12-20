@@ -5,6 +5,7 @@ using ClipChopper.WinUIApp.UiTests.Platform;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using Xunit;
+using Screen = System.Windows.Forms.Screen;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests;
 
@@ -51,7 +52,12 @@ public sealed class EditorWindowTests
         using var settings = new TestSettingsFolder();
         using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
         var bounds = app.Window.BoundingRectangle;
-        Assert.Contains(MonitorWorkAreas.Read(), area => area.Contains(bounds));
+        var work = Screen.FromRectangle(bounds).WorkingArea;
+        Assert.True(work.Contains(bounds));
+        var width = Math.Min(work.Width, CaptureRegions.Scale(EditorDefaults.WindowWidth, app.WindowDpi));
+        var height = Math.Min(work.Height, CaptureRegions.Scale(EditorDefaults.WindowHeight, app.WindowDpi));
+        Assert.InRange(bounds.Width, width, width + 1);
+        Assert.InRange(bounds.Height, height, height + 1);
         Assert.False(app.IsMaximized);
         Assert.False(app.IsMinimized);
     }
@@ -161,14 +167,47 @@ public sealed class EditorWindowTests
     }
 
     [UiFact]
-    public void FitsTheEditorWhenTheSavedMonitorIsMissing()
+    public void CentersTheEditorAtTheNewScaleWhenTheSavedMonitorIsMissing()
     {
         using var settings = new TestSettingsFolder();
-        var missing = new WindowSettings(-30000, -30000, 8000, 5000, 96, false);
+        // The missing display used 200% scaling.
+        var missing = new WindowSettings(-30000, -30000, 960, 576, 192, false);
         Assert.True(new SettingsFile(settings.Path).TrySaveWindow(missing));
         using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
         var bounds = app.Window.BoundingRectangle;
-        Assert.Contains(MonitorWorkAreas.Read(), area => area.Contains(bounds));
+        var work = Screen.FromPoint(System.Drawing.Point.Empty).WorkingArea;
+        Assert.True(work.Contains(bounds));
+        Assert.InRange(Math.Abs((bounds.Left - work.Left) - (work.Right - bounds.Right)), 0, 1);
+        Assert.InRange(Math.Abs((bounds.Top - work.Top) - (work.Bottom - bounds.Bottom)), 0, 1);
+        Assert.Equal(Math.Min(work.Width, CaptureRegions.Scale(480, app.WindowDpi)), bounds.Width);
+        Assert.Equal(Math.Min(work.Height, CaptureRegions.Scale(288, app.WindowDpi)), bounds.Height);
+    }
+
+    [UiFact]
+    public void RestoresTheWholeTitleBarWhenTheSavedWindowCrossesTheTopAndRightEdges()
+    {
+        using var settings = new TestSettingsFolder();
+        var work = MonitorWorkAreas.Read().MaxBy(area => area.Width);
+        var saved = new WindowSettings(work.Right - 720, work.Top - 48, 960, 576, 96, false);
+        Assert.True(new SettingsFile(settings.Path).TrySaveWindow(saved));
+        using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
+        var bounds = app.Window.BoundingRectangle;
+        Assert.True(work.Contains(bounds));
+        Assert.Equal(work.Top, bounds.Top);
+        Assert.Equal(work.Right, bounds.Right);
+        Assert.Equal(Math.Min(work.Width, CaptureRegions.Scale(960, app.WindowDpi)), bounds.Width);
+        Assert.Equal(Math.Min(work.Height, CaptureRegions.Scale(576, app.WindowDpi)), bounds.Height);
+    }
+
+    [UiFact]
+    public void FitsAnOversizedNormalWindowToTheWorkArea()
+    {
+        using var settings = new TestSettingsFolder();
+        var oversized = new WindowSettings(-30000, -30000, 24000, 24000, 96, false);
+        Assert.True(new SettingsFile(settings.Path).TrySaveWindow(oversized));
+        using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false, options: Unchanged);
+        Assert.False(app.IsMaximized);
+        Assert.Contains(app.Window.BoundingRectangle, MonitorWorkAreas.Read());
     }
 
     [UiFact]

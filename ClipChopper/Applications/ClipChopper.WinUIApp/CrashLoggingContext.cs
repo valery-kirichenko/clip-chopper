@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using ClipChopper.Logging;
 using Microsoft.UI.Dispatching;
 
 namespace ClipChopper.WinUIApp;

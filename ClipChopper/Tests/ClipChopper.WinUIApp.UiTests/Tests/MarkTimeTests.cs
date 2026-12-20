@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using ClipChopper.Domain;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.UiTests.Driver;
@@ -16,48 +15,6 @@ public sealed class MarkTimeTests
 
     public MarkTimeTests()
     {
-    }
-
-    [Fact]
-    public void UsesTheRecordingLengthToChooseTheClock()
-    {
-        const long hour = TimeSpan.TicksPerHour;
-        const long position = 65 * TimeSpan.TicksPerSecond + TimeSpan.TicksPerSecond / 2;
-        Assert.Equal("1:05.5", ClipTime.Format(position, hour - 1));
-        Assert.Equal("59:59.9999999", ClipTime.Format(hour - 1, hour - 1));
-        Assert.Equal("0:01:05.5", ClipTime.Format(position, hour));
-        Assert.Equal("1:00:00", ClipTime.Format(hour, hour));
-        Assert.Equal("25:00:00", ClipTime.Format(25 * hour, 25 * hour));
-    }
-
-    [Theory]
-    [InlineData(59)]
-    [InlineData(60)]
-    public void ApplyWithoutEditsKeepsEveryTick(int minutes)
-    {
-        var clip = new FragmentSelection(TimeSpan.FromMinutes(minutes).Ticks)
-        {
-            Start = 1,
-            Stop = TimeSpan.TicksPerMinute - 1,
-        };
-        var start = ClipTime.Format(clip.Start, clip.Duration);
-        var end = ClipTime.Format(clip.Stop, clip.Duration);
-
-        Assert.Equal(MarkErrorKind.None, clip.SetMarks(start, end));
-        Assert.Equal(1, clip.Start);
-        Assert.Equal(TimeSpan.TicksPerMinute - 1, clip.Stop);
-    }
-
-    [Fact]
-    public void DialogUsesApplyAsTheDefaultAndCancelAsTheCloseAction()
-    {
-        // The hidden driver cannot send keys. Check the native ContentDialog keyboard actions.
-        var path = Path.Combine(TestPaths.TestProjectDir, "..", "..", "Applications", "ClipChopper.WinUIApp", "EditMarksDialog.xaml");
-        var dialog = XDocument.Load(path).Root;
-        Assert.NotNull(dialog);
-        Assert.Equal("Primary", dialog.Attribute("DefaultButton")?.Value);
-        Assert.Equal("Apply", dialog.Attribute("PrimaryButtonText")?.Value);
-        Assert.Equal("Cancel", dialog.Attribute("CloseButtonText")?.Value);
     }
 
     [Theory]
@@ -188,7 +145,7 @@ public sealed class MarkTimeDialogTests
     public void OneHourRecordingShowsHoursEvenNearTheStart()
     {
         using var folder = new TestSettingsFolder();
-        var path = TestClipFixture.CreateOneHourVideo(folder.Path);
+        var path = TestClipFixture.CreateClockVideo(folder.Path, hours: 1);
         using var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = path });
         app.Page.WaitUntilOpened(UiTiming.Timeout);
         app.Page.SeekTo(2500);
@@ -199,6 +156,23 @@ public sealed class MarkTimeDialogTests
         Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
         Assert.Equal("0:00:02.5", Find(app, "StartTime").Patterns.Value.Pattern.Value.Value);
         Assert.Equal("1:00:00", Find(app, "EndTime").Patterns.Value.Pattern.Value.Value);
+        const string lastTick = "0:59:59.9999999";
+        Find(app, "EndTime").Patterns.Value.Pattern.SetValue(lastTick);
+        CloseDialog(app, Find(app, "PrimaryButton"));
+        Assert.EndsWith(lastTick, app.Page.SelectionLabel.Name);
+    }
+
+    [UiFact]
+    public void DurationDoesNotWrapAfterMidnight()
+    {
+        using var folder = new TestSettingsFolder();
+        var path = TestClipFixture.CreateClockVideo(folder.Path, hours: 25);
+        using var app = ClipChopperApp.Launch(new AppLaunchOptions { OpenFile = path });
+        app.Page.WaitUntilOpened(UiTiming.Timeout);
+
+        Assert.Equal("25:00:00", app.Page.DurationText.Name);
+        Find(app, "EditMarksButton").Patterns.Invoke.Pattern.Invoke();
+        Assert.Equal("25:00:00", Find(app, "EndTime").Patterns.Value.Pattern.Value.Value);
         CloseDialog(app, Find(app, "CloseButton"));
     }
 

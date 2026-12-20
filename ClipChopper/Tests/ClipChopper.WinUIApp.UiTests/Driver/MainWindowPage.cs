@@ -1,4 +1,4 @@
-using ClipChopper.WinUIApp.Automation;
+using System.Globalization;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
@@ -93,11 +93,10 @@ public sealed class MainWindowPage
     public void SeekTo(int ms)
     {
         var slider = SeekSlider.Patterns.RangeValue.Pattern;
-        var duration = TimeSpan.FromMilliseconds(slider.Maximum.Value);
-        var expectedTime = ClipTime.Format(TimeSpan.FromMilliseconds(ms).Ticks, duration.Ticks);
+        var expected = TimeSpan.FromMilliseconds(ms);
         slider.SetValue(ms);
         var reached = Retry.WhileFalse(
-            () => Math.Abs(slider.Value.Value - ms) <= FrameToleranceMs && CurrentTimeText.Name == expectedTime,
+            () => Math.Abs(slider.Value.Value - ms) <= FrameToleranceMs && ReadPosition() == expected,
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: false,
@@ -105,8 +104,27 @@ public sealed class MainWindowPage
         );
         if (!reached.Result)
         {
-            throw new TimeoutException($"The player did not reach {expectedTime}. Time text: {CurrentTimeText.Name}.", reached.LastException);
+            throw new TimeoutException($"The player did not reach {expected}. Time text: {CurrentTimeText.Name}.", reached.LastException);
         }
+    }
+
+    private TimeSpan? ReadPosition()
+    {
+        var text = CurrentTimeText.Name;
+        var fields = text.Split(':');
+        if (fields.Length is not (2 or 3) ||
+            !int.TryParse(fields[^2], out var minutes) ||
+            !decimal.TryParse(fields[^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return null;
+        }
+
+        var hours = 0;
+        if (fields.Length == 3 && !int.TryParse(fields[0], out hours))
+        {
+            return null;
+        }
+        return new TimeSpan(hours, minutes, 0) + TimeSpan.FromTicks((long)(seconds * TimeSpan.TicksPerSecond));
     }
 
     public void MarkStart(int expectedMs)
@@ -194,8 +212,8 @@ public sealed class MainWindowPage
         var status = VolumeSlider.Properties.ItemStatus.ValueOrDefault;
         return status switch
         {
-            MuteStatusFormat.Muted => true,
-            MuteStatusFormat.NotMuted => false,
+            "Muted" => true,
+            "NotMuted" => false,
             _ => throw new InvalidOperationException($"The volume slider shows no mute state. ItemStatus: '{status}'."),
         };
     }

@@ -1,4 +1,6 @@
-namespace ClipChopper.WinUIApp;
+namespace ClipChopper.Editing;
+
+public sealed record AudioTrackMetadata(string? Name, string? Title, string? Language);
 
 public sealed class AudioTrack(int playerIndex, int streamIndex, string name)
 {

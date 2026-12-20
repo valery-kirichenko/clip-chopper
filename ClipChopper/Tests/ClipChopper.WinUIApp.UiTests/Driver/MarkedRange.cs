@@ -1,10 +1,9 @@
-using ClipChopper.WinUIApp.Automation;
+using System.Globalization;
 
 namespace ClipChopper.WinUIApp.UiTests.Driver;
 
 /// <summary>
 /// The marked fragment that the app shows in the ItemStatus of the seek slider.
-/// RangeStatusFormat defines the form of the text.
 /// </summary>
 public sealed record MarkedRange(int StartMs, int StopMs)
 {
@@ -26,7 +25,12 @@ public sealed record MarkedRange(int StartMs, int StopMs)
             return null;
         }
 
-        if (!RangeStatusFormat.TryParse(status, out var startMs, out var stopMs))
+        const string startKey = "start=";
+        const string stopKey = "stop=";
+        if (status.Split(';') is not [var start, var stop] ||
+            !start.StartsWith(startKey, StringComparison.Ordinal) || !stop.StartsWith(stopKey, StringComparison.Ordinal) ||
+            !int.TryParse(start.AsSpan(startKey.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var startMs) ||
+            !int.TryParse(stop.AsSpan(stopKey.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var stopMs))
         {
             throw new FormatException($"Unexpected ItemStatus of the seek slider: '{status}'.");
         }
