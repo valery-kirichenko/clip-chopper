@@ -55,6 +55,7 @@ Press `I` to mark the start at the current position. Press `O` to mark the end.
 For exact times, select the clock next to the Start and End buttons.
 Enter minutes and seconds (`1:05` or `01:05.5`) or hours, minutes and seconds (`1:02:30`).
 For End, you can also enter a duration from Start. For example, `+45` adds 45 seconds and `+1:10` adds 70 seconds.
+From version 2.3, the dialog shows the resulting end time as you type. For recordings of an hour or more, the editor shows hours throughout.
 Select **Apply** to set both marks. An invalid range leaves both marks unchanged.
 
 ### Save with one action from version 2.2

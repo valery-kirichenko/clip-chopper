@@ -17,6 +17,25 @@ public sealed class TestClipFixture : IDisposable
 
     internal static string FFmpegPath => Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable);
 
+    internal static string CreateOneHourVideo(string folder)
+    {
+        var path = Path.Combine(folder, "one-hour.mp4");
+        var command = new ProcessStartInfo(FFmpegPath)
+        {
+            ArgumentList =
+            {
+                "-v", "error", "-f", "lavfi", "-i", "color=size=160x90:rate=2:duration=3600",
+                "-c:v", "libx264", "-preset", "ultrafast", "-g", "1", path,
+            },
+        };
+        var result = MediaTool.Run(command, "one-hour test video", UiTiming.Timeout);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException(result.Error);
+        }
+        return path;
+    }
+
     public TestClipFixture()
         : this(UiEnvironment.NoUiTestRuns ? null : FFmpegPath)
     {
