@@ -119,6 +119,29 @@ public sealed class SettingsWindowTests
     }
 
     [UiFact]
+    public void ResetSortsTheCurrentListAfterTheFolderMoves()
+    {
+        using var settings = new TestSettingsFolder();
+        using var media = new TestSettingsFolder();
+        var folder = Directory.CreateDirectory(Path.Combine(media.Path, "original"));
+        File.WriteAllBytes(Path.Combine(folder.FullName, "a.mp4"), [1, 2]);
+        File.WriteAllBytes(Path.Combine(folder.FullName, "b.mp4"), [3]);
+        var file = new SettingsFile(settings.Path);
+        Assert.True(file.TrySavePreviousPath(folder.FullName));
+        Assert.True(file.TrySaveSortAttribute(SortAttributeEnum.Size));
+        using var app = _clip.OpenInAppWithSettings(settings.Path, openClip: false);
+        app.Page.WaitForFileOrder("b.mp4", "a.mp4");
+        var page = app.OpenSettings();
+        folder.MoveTo(Path.Combine(media.Path, "moved"));
+
+        page.Invoke("ResetPreferences");
+        page.Invoke("ConfirmReset");
+
+        app.Page.WaitForFileOrder("a.mp4", "b.mp4");
+        Assert.Equal("Settings restored.", page.Find("ResetStatus").Name);
+    }
+
+    [UiFact]
     public void OnlyConfirmedResetChangesTheOpenProfileAndTheNextLaunch()
     {
         using var folder = new TestSettingsFolder();

@@ -22,6 +22,11 @@ public sealed class VideoFile
     public static IEnumerable<VideoFile> InFolder(DirectoryInfo folder, SortAttributeEnum sort, SortKindEnum order)
     {
         var files = folder.EnumerateFiles().Select(FromFile).OfType<VideoFile>();
+        return Sort(files, sort, order);
+    }
+
+    public static IEnumerable<VideoFile> Sort(IEnumerable<VideoFile> files, SortAttributeEnum sort, SortKindEnum order)
+    {
         var descending = order == SortKindEnum.Descending;
         return sort switch
         {

@@ -983,7 +983,20 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             _sortAttribute = defaults.SortBy;
             _sortKind = defaults.Order;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
-            RefreshFolder();
+
+            // The folder may be offline. Keep the loaded clip and its marks.
+            var selected = DirectoryList.SelectedItem;
+            var files = VideoFile.Sort(DirectoryList.Items.Cast<VideoFile>(), _sortAttribute, _sortKind).ToArray();
+            DirectoryList.SelectionChanged -= DirectoryList_SelectionChanged;
+            try
+            {
+                DirectoryList.ItemsSource = files;
+                DirectoryList.SelectedItem = selected;
+            }
+            finally
+            {
+                DirectoryList.SelectionChanged += DirectoryList_SelectionChanged;
+            }
         }
     }
 
