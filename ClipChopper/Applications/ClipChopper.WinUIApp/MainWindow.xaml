@@ -47,7 +47,7 @@
                     <RowDefinition Height="48" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <CommandBar Grid.Row="0" DefaultLabelPosition="Right" HorizontalAlignment="Center" AllowFocusOnInteraction="False">
+                <CommandBar x:Name="FolderCommands" Grid.Row="0" DefaultLabelPosition="Right" HorizontalAlignment="Center" AllowFocusOnInteraction="False">
                     <CommandBar.Resources>
                         <ResourceDictionary>
                             <StaticResource x:Key="CommandBarBackgroundOpen" ResourceKey="ControlFillColorTransparentBrush"/>

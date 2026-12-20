@@ -24,9 +24,31 @@ public sealed class AudioArgumentsTests
     }
 
     [Fact]
-    public void RejectsAStreamOutsideTheCurrentAudioList()
+    public void MixUsesOnlyDistinctSelectedStreamIdsInSourceOrder()
     {
-        var selection = new AudioSelection(AudioMode.Selected, [1, 3]);
+        var selection = new AudioSelection(AudioMode.MixSelected, [5, 1, 5]);
+
+        var options = AudioArguments.Build(selection, [1, 2, 5]);
+
+        Assert.Equal("-filter_complex \"[0:1][0:5]amix=inputs=2:duration=longest[mix]\" -map \"[mix]\" -c:a aac", options);
+    }
+
+    [Fact]
+    public void MixWithOneOrNoSelectedTracksNeverAddsOtherAudio()
+    {
+        int[] streams = [1, 2, 5];
+        var selection = new AudioSelection(AudioMode.MixSelected, [5]);
+
+        Assert.Equal("-map 0:5 -c:a aac", AudioArguments.Build(selection, streams));
+        Assert.Equal("-an", AudioArguments.Build(selection with { StreamIndices = [] }, streams));
+    }
+
+    [Theory]
+    [InlineData(AudioMode.Selected)]
+    [InlineData(AudioMode.MixSelected)]
+    public void RejectsAStreamOutsideTheCurrentAudioList(AudioMode mode)
+    {
+        var selection = new AudioSelection(mode, [1, 3]);
 
         Assert.Throws<InvalidOperationException>(() => AudioArguments.Build(selection, [1, 2]));
     }

@@ -22,6 +22,7 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettingsInpu
         {
             OutputExtension = VideoExtension.FromSuffix(user.OutputExtension),
             OutputFolder = invalid.Contains(nameof(UserSettings.OutputFolder)) ? null : user.OutputFolder,
+            SaveHistoryEnabled = bool.TryParse(user.SaveHistoryEnabled, out var enabled) && enabled,
             PreviousPath = invalid.Contains(nameof(UserSettings.PreviousPath)) ? null : user.PreviousPath,
             SortAttribute = invalid.Contains(nameof(UserSettings.SortAttribute)) ? null : user.SortAttribute,
             SortKind = invalid.Contains(nameof(UserSettings.SortKind)) ? null : user.SortKind,

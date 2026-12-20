@@ -109,7 +109,11 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.NotNull(preferences.NamingError);
         Assert.Equal(720, preferences.Settings.Video.Height);
 
+        preferences.SetHistoryEnabled(true);
+        Assert.True(_file.LoadAsUser().UserSettings.SaveHistoryEnabled);
         Assert.Equal(defaults.UserSettings, preferences.TryResetPreferences());
+        Assert.Null(preferences.Settings.HistoryDirectory);
+        Assert.False(_file.LoadAsUser().UserSettings.SaveHistoryEnabled);
         var expected = new AdvancedSavePreferences(defaults, _file);
         expected.SelectTracks(preferences.Settings.Audio.StreamIndices);
         Assert.Equal([2], preferences.Settings.Audio.StreamIndices);
@@ -127,6 +131,22 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Equal(expectedApp, restarted);
         Assert.Equal(_folder.Path, restarted.FFmpegSettings?.ExistingFolder);
         Assert.Contains("keep", File.ReadAllText(_folder.FilePath));
+    }
+
+    [Fact]
+    public void ResetClearsThePendingHistoryChangeAfterAWriteFailure()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        preferences.SetOutputExtension(VideoExtension.Mkv);
+        using (File.OpenRead(_folder.FilePath))
+        {
+            preferences.SetHistoryEnabled(true);
+            Assert.True(preferences.HasUnsavedOutput);
+        }
+
+        Assert.NotNull(preferences.TryResetPreferences());
+        Assert.Null(preferences.Settings.HistoryDirectory);
+        Assert.False(preferences.HasUnsavedOutput);
     }
 
     [Fact]

@@ -28,9 +28,11 @@ public sealed class ExportCancellationTests
         var destination = Path.Combine(folder.Path, "chosen.mp4");
         const string previousFile = "Earlier video";
         File.WriteAllText(destination, previousFile);
-        var file = new SettingsFile(null);
+        using var user = new TestSettingsFolder();
+        var file = new SettingsFile(user.Path);
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings with
         {
+            HistoryDirectory = user.Path,
             Video = new VideoSettings(true, "libx264") { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
             Share = new ShareSettings(separateFile, UseTrimmedFile: false),
         };
@@ -72,16 +74,17 @@ public sealed class ExportCancellationTests
         if (stage == ExportStage.Encoding && separateFile)
         {
             Assert.Equal(destination, result.TrimPath);
-            var entry = Assert.Single(SavedOutput.Read(folder.Path));
+            var entry = Assert.Single(SavedOutput.Read(user.Path));
             Assert.Equal("trim", entry.Kind);
-            Assert.Equal(Path.GetFileName(destination), entry.Output);
+            Assert.Equal(destination, entry.Output);
             using var trim = ClipProbe.Probe(destination);
             Assert.NotEmpty(trim.RootElement.GetProperty("streams").EnumerateArray());
-            Assert.Equal(destination, Assert.Single(Directory.GetFiles(folder.Path).Except([SavedOutput.HistoryPath(folder.Path)])));
+            Assert.Equal(destination, Assert.Single(Directory.GetFiles(folder.Path)));
         }
         else
         {
             Assert.Null(result.TrimPath);
+            Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));
             Assert.Equal(destination, Assert.Single(Directory.GetFiles(folder.Path)));
             Assert.Equal(previousFile, File.ReadAllText(destination));
         }

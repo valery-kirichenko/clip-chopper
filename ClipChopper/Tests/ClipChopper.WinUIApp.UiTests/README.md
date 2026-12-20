@@ -64,6 +64,20 @@ If Windows logs a new NVIDIA driver error or Explorer hang, the test host blocks
 It also stops after a failed editor shutdown. Check the Windows logs and `ClipChopper/artifacts/ui-tests/processes-*.log` before another run.
 The process log covers editor launches and tools that the test host starts directly.
 
+## Test More with the keyboard
+
+The [hidden test](Tests/EditorWindowTests.cs) sends activation notifications and uses UI Automation.
+It cannot test physical input or the appearance of the backdrop. For a manual test in the editor, use these steps.
+
+1. Open More. Press Alt+Tab to switch to another app and return. Make sure that More closed.
+2. Reopen More. Move keyboard focus to Mica Alt and press Space once. Make sure that the box changes once.
+   Compare the backdrop with the editor active before and after the change.
+3. Repeat the switch with More open. Make sure that the Mica Alt setting stays the same.
+   Press Space once on Precise Seeking and make sure that the box changes once.
+4. Repeat with one mouse click per option.
+5. Open a video and pause it. Repeat the keyboard steps. Space must change only the focused option.
+   The video must stay paused.
+
 ## Skips and debugging
 
 Without an interactive desktop, UI tests skip. A normal run skips the administrator cases. With administrator rights, the runner skips the normal UI cases. See the [session rules](Infrastructure/UiEnvironment.cs).

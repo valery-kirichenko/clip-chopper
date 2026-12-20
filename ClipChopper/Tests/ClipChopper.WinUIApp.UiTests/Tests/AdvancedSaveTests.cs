@@ -214,9 +214,11 @@ public sealed class AdvancedSaveTests
     }
 
     [UiTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void OpeningAnotherVideoRefreshesTheTracksAndClearsTheSelection(bool closeBeforeSwitch)
+    [InlineData(true, "Keep only selected tracks...")]
+    [InlineData(false, "Keep only selected tracks...")]
+    [InlineData(true, "Mix selected tracks into one")]
+    [InlineData(false, "Mix selected tracks into one")]
+    public void OpeningAnotherVideoRefreshesTheTracksAndClearsTheSelection(bool closeBeforeSwitch, string mode)
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
         const string next = "single-track.mp4";
@@ -225,7 +227,7 @@ public sealed class AdvancedSaveTests
         using var app = clip.OpenInApp();
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
-        advanced.SelectOption("Keep only selected tracks...");
+        advanced.SelectOption(mode);
         advanced.SelectTrack(index: 0, count: 2);
         Assert.Equal([true, false], advanced.SelectedTracks(2));
 
@@ -242,6 +244,7 @@ public sealed class AdvancedSaveTests
             advanced.SelectTab("Audio");
         }
 
+        Assert.True(advanced.IsOptionSelected(mode));
         Assert.Equal([false], advanced.SelectedTracks(1));
     }
 

@@ -22,6 +22,21 @@ public sealed class SettingsWindowTests
         _clip = clip;
     }
 
+    [UiFact(hiddenOnly: true)]
+    public void SettingsOpensAfterWindowSwitch()
+    {
+        using var folder = new TestSettingsFolder();
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        app.NotifyActivation(true);
+        app.Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
+        app.WaitForMoreItem("SettingsButton");
+        app.NotifyActivation(false);
+        WaitFor(() => app.FindMoreItem("SettingsButton") == null);
+        app.NotifyActivation(true);
+        var page = app.OpenSettings();
+        Assert.True(page.IsVisible("ResetPreferences"));
+    }
+
     [UiFact]
     public void ReusesSettingsOnTheEditorDisplayAndClosesItWithTheEditor()
     {

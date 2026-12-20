@@ -68,6 +68,17 @@ public sealed class AdvancedSavePage
         AudioTracks(count)[index].Patterns.SelectionItem.Pattern.Select();
     }
 
+    public void AddTrack(int index, int count)
+    {
+        AudioTracks(count)[index].Patterns.SelectionItem.Pattern.AddToSelection();
+    }
+
+    public void Capture(string name)
+    {
+        using var bitmap = WindowCapture.Print(Handle, Bounds.Size);
+        ClipChopperApp.Save(bitmap, name);
+    }
+
     private AutomationElement[] AudioTracks(int count)
     {
         AutomationElement[] items = [];
