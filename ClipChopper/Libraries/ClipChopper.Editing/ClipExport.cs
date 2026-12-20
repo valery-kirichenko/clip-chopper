@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using ClipChopper.Logging;
 using FFMpegCore.Exceptions;
 
 namespace ClipChopper.Editing;
@@ -31,16 +32,18 @@ public sealed class ClipExport
     private readonly VideoFile _source;
     private readonly AdvancedSaveSettings _settings;
     private readonly EncoderCheck _encoders;
+    private readonly OperationLog? _log;
     private readonly bool _crop;
     // A preview can describe the actual FFmpeg destinations without creating either file.
     private readonly string _firstToken = Path.GetRandomFileName();
     private readonly string _secondToken = Path.GetRandomFileName();
 
-    public ClipExport(VideoFile source, AdvancedSaveSettings settings, bool crop, EncoderCheck encoders)
+    public ClipExport(VideoFile source, AdvancedSaveSettings settings, bool crop, EncoderCheck encoders, OperationLog? log = null)
     {
         _source = source;
         _settings = settings;
         _encoders = encoders;
+        _log = log;
         _crop = crop;
     }
 
@@ -132,6 +135,9 @@ public sealed class ClipExport
     {
         string? trim = null;
         string? historyWarning = null;
+        var save = Guid.NewGuid();
+        var stage = Mode == SaveMode.ShareOnly ? Operation.ShareCopy : Operation.Trim;
+        _log?.Started(stage, save);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -141,6 +147,7 @@ public sealed class ClipExport
 
             if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
+                _log?.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = missing };
             }
 
@@ -168,9 +175,12 @@ public sealed class ClipExport
                 return new ExportResult(trim, null, historyWarning);
             }
 
+            stage = Operation.ShareCopy;
+            _log?.Started(stage, save);
             // A re-check can finish while FFmpeg writes the trim.
             if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder))
             {
+                _log?.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = _settings.Video.Encoder };
             }
 
@@ -189,10 +199,19 @@ public sealed class ClipExport
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            _log?.Cancelled(stage, save);
             return new ExportResult(trim, null, historyWarning) { Cancelled = true };
         }
         catch (Exception exception)
         {
+            if (exception is ArgumentOutOfRangeException { ParamName: "sourceBitrate" })
+            {
+                _log?.Failed(stage, FailureReason.UnknownBitrate, save, exception);
+            }
+            else
+            {
+                _log?.Failed(stage, exception, save, (exception as FFMpegProcessException)?.Result.ExitCode);
+            }
             var log = exception is FFMpegProcessException processError
                 ? $"FFmpeg exit code {processError.Result.ExitCode}.{Environment.NewLine}" +
                     string.Join(Environment.NewLine, processError.Result.StandardError)
@@ -205,6 +224,7 @@ public sealed class ClipExport
             // Once the move starts, keep the finished file and complete its history entry.
             cancellationToken.ThrowIfCancellationRequested();
             var path = output.Publish();
+            _log?.Succeeded(stage, save);
             historyWarning = SaveHistory.Append(_source.File.FullName, range, path, share) ?? historyWarning;
             return path;
         }

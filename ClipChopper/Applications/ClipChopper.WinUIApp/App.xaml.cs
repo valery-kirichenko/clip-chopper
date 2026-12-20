@@ -1,6 +1,7 @@
 ﻿using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.Configuration;
 using ClipChopper.FFmpegSetup;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.Interop;
 using FFMpegCore;
 using FlyleafLib;
@@ -27,6 +28,8 @@ public partial class App : Application
         _launchOptions = LaunchOptionsParser.Parse(Environment.GetCommandLineArgs()[1..]);
         _elevated = FFmpegStartup.IsElevated();
         _paths = SettingsPaths.ForProcess(_launchOptions.UiTest, _elevated);
+        Operations = new OperationLog(_paths.SettingsDirectory);
+        Operations.Started(Operation.Startup);
         if (_paths.SettingsDirectory is { } directory)
         {
             var log = new CrashLog(directory);
@@ -55,11 +58,11 @@ public partial class App : Application
     /// <param name="args">Details about the launch request and process.</param>
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        ShowStartupResult(FFmpegStartup.Start(_paths, _elevated, StartEngine));
+        ShowStartupResult(FFmpegStartup.Start(_paths, _elevated, StartEngine, Operations));
     }
 
     private void RetryStartup(string? selectedFolder) =>
-        ShowStartupResult(FFmpegStartup.Retry(_paths, _elevated, StartEngine, selectedFolder));
+        ShowStartupResult(FFmpegStartup.Retry(_paths, _elevated, StartEngine, selectedFolder, Operations));
 
     private void ShowStartupResult(FFmpegStartup result)
     {
@@ -81,10 +84,18 @@ public partial class App : Application
         var window = new MainWindow(_launchOptions, ready.File, ready.Settings, ready.Folder);
         Show(window);
         setup?.Close();
+        Operations.Succeeded(Operation.Startup);
 
-        if (_launchOptions.OpenFile is { } path && File.Exists(path))
+        if (_launchOptions.OpenFile is { } path)
         {
-            window.OpenFile(path);
+            if (File.Exists(path))
+            {
+                window.OpenFile(path);
+            }
+            else
+            {
+                Operations.Failed(Operation.FileOpen, FailureReason.MissingFile);
+            }
         }
     }
 
@@ -107,6 +118,20 @@ public partial class App : Application
     private void Show(Window window)
     {
         m_window = window;
+        window.Closed += (_, _) =>
+        {
+            if (window != m_window)
+            {
+                return;
+            }
+
+            if (window is FFmpegSetupWindow)
+            {
+                Operations.Cancelled(Operation.Startup);
+            }
+            Operations.Succeeded(Operation.Exit);
+            Operations.Dispose();
+        };
         if (_launchOptions.UiTest)
         {
             NoActivateWindow.Show(window);
@@ -126,6 +151,8 @@ public partial class App : Application
             _ => throw new ArgumentOutOfRangeException(nameof(theme), theme, null),
         };
     }
+
+    internal static OperationLog Operations { get; private set; } = null!;
 
     private readonly LaunchOptions _launchOptions;
     private readonly bool _elevated;

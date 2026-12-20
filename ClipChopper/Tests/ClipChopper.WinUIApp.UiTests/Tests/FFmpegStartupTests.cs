@@ -1,5 +1,6 @@
 using ClipChopper.Configuration;
 using ClipChopper.FFmpegSetup;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 
@@ -59,17 +60,22 @@ public sealed class FFmpegStartupTests
         using var folder = new FFmpegTestFolder();
         var root = Path.GetDirectoryName(folder.ConfigPath)!;
         var paths = new SettingsPaths(root, root);
-        var initial = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Start(paths, elevated: false, FailLoad));
+        using var log = new OperationLog(root);
+        var initial = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Start(paths, false, FailLoad, log));
         Assert.Equal(FFmpegRecovery.Install, initial.Recovery);
         Assert.True(initial.CanInstall);
         Assert.True(initial.CanRetry);
 
         folder.Install();
-        var failed = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Retry(paths, elevated: false, FailLoad));
+        var failed = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Retry(paths, false, FailLoad, null, log));
         Assert.Equal(folder.Bin, failed.Folder);
         Assert.Equal(FFmpegRecovery.ReplaceFiles, failed.Recovery);
         Assert.False(failed.CanInstall);
         Assert.False(failed.CanRetry);
+        var records = File.ReadAllText(Path.Combine(root, "logs", "operations.log"));
+        Assert.Contains("FFmpegSetup failed reason=MissingBuild", records);
+        Assert.Contains("FFmpegSetup failed reason=EngineLoad exception=DllNotFoundException hresult=", records);
+        Assert.DoesNotContain(root, records);
 
         static void FailLoad(string path) => throw new DllNotFoundException(path);
     }
@@ -83,7 +89,11 @@ public sealed class FFmpegStartupTests
         var started = false;
         File.WriteAllText(folder.ConfigPath, "{");
 
-        var invalid = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Start(paths, elevated: false, _ => started = true));
+        using var log = new OperationLog(root);
+        var invalid = Assert.IsType<FFmpegStartup.Setup>(FFmpegStartup.Start(paths, false, _ => started = true, log));
+        var records = File.ReadAllText(Path.Combine(root, "logs", "operations.log"));
+        Assert.Contains("SettingsLoad failed reason=InvalidSettings exception=InvalidDataException hresult=", records);
+        Assert.DoesNotContain(folder.ConfigPath, records);
         Assert.True(invalid.CanRetry);
         Assert.False(invalid.CanInstall);
         Assert.Equal(FFmpegRecovery.RepairSettings, invalid.Recovery);

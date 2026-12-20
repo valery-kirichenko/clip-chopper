@@ -153,6 +153,15 @@ Review the **Audio** page and listen to the copy before sharing it.
 From version 2.2, select **View Log** in the error dialog for details. For an FFmpeg failure, the log includes the exit code.
 If the share copy fails, the finished trim stays in place. Check the format and encoder before you try again.
 
+After you close the dialog, open `%LOCALAPPDATA%\ClipChopper\logs` in File Explorer.
+Sort `operations*.log` by date and open the newest file. The editor starts a new file at about 1 MiB and removes older files.
+Look for the UTC time of the error. Lines with the same `save` value describe one save.
+If you see `Trim succeeded` and then `ShareCopy failed`, the trim is safe. The second line gives the reason and any error codes.
+
+Share only the lines that explain the problem. Review the times, app version and actions first.
+The operation log omits file names, paths, commands and error text. Details in **View Log** can include them.
+If the editor cannot write the log, you can still edit and save.
+
 For an unhandled exception, Clip Chopper tries to append a report to `%LOCALAPPDATA%\ClipChopper\crash.log`.
 The report can contain local paths. Review it before sharing it.
 

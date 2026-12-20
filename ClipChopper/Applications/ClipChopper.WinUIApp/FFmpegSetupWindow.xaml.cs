@@ -1,5 +1,6 @@
 using ClipChopper.Configuration;
 using ClipChopper.FFmpegSetup;
+using ClipChopper.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.Windows.Storage.Pickers;
@@ -125,24 +126,37 @@ internal sealed partial class FFmpegSetupWindow : Window
         });
 
         Version? installed = null;
+        App.Operations.Started(Operation.FFmpegInstall);
         try
         {
             installed = await setup.InstallAsync(download, progress);
+            App.Operations.Succeeded(Operation.FFmpegInstall);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException error)
         {
+            if (download.IsCancellationRequested)
+            {
+                App.Operations.Cancelled(Operation.FFmpegInstall);
+            }
+            else
+            {
+                App.Operations.Failed(Operation.FFmpegInstall, FailureReason.Timeout, error: error);
+            }
             Status.Text = download.IsCancellationRequested ? "Download canceled." : "Download timed out. Try again.";
         }
         catch (InvalidDataException error)
         {
+            App.Operations.Failed(Operation.FFmpegInstall, error);
             ShowError(error.Message);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException error)
         {
+            App.Operations.Failed(Operation.FFmpegInstall, error);
             ShowError("Could not download FFmpeg from GitHub. Try again or download manually.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            App.Operations.Failed(Operation.FFmpegInstall, error);
             ShowError("Could not install FFmpeg. Check the folder permissions and free space, or choose another folder.");
         }
         finally
@@ -174,19 +188,22 @@ internal sealed partial class FFmpegSetupWindow : Window
             var folder = await new FolderPicker(AppWindow.Id).PickSingleFolderAsync();
             if (folder == null)
             {
+                App.Operations.Cancelled(Operation.FFmpegSetup);
                 return;
             }
 
             path = folder.Path;
         }
-        catch (COMException)
+        catch (COMException error)
         {
+            App.Operations.Failed(Operation.FFmpegSetup, error);
             ShowError("Could not open the folder picker. Try again or install manually.");
             return;
         }
 
         if (!FFmpegBinaries.IsCompatible(path))
         {
+            App.Operations.Failed(Operation.FFmpegSetup, FailureReason.IncompatibleBuild);
             ShowError($"Choose the bin folder of a compatible Windows {AppConstants.Architecture} shared build.");
             return;
         }

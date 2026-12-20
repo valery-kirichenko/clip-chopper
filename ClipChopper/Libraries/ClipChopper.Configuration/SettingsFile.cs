@@ -33,8 +33,11 @@ public sealed class SettingsFile
 
     public static string GetPath(string directory) => Path.Combine(directory, FileName);
 
-    public AppSettings Load(bool elevated)
+    public AppSettings Load(bool elevated) => Load(elevated, out _);
+
+    public AppSettings Load(bool elevated, out Exception? loadError)
     {
+        loadError = null;
         using var defaults = typeof(SettingsFile).Assembly.GetManifestResourceStream(typeof(SettingsFile), FileName)
             ?? throw new InvalidOperationException($"The application is missing the embedded {FileName} resource.");
         using var configuration = new ConfigurationManager();
@@ -78,6 +81,7 @@ public sealed class SettingsFile
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
         {
+            loadError = error;
             return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio, baseShare, baseNaming);
         }
     }

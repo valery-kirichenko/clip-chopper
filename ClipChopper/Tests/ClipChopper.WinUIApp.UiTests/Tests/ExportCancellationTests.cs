@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FFMpegCore;
@@ -36,7 +37,8 @@ public sealed class ExportCancellationTests
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
         await RunSafety.WaitForEncodersAsync(encoders);
-        var export = new ClipExport(source, settings, false, encoders);
+        using var log = new OperationLog(folder.Path);
+        var export = new ClipExport(source, settings, false, encoders, log);
         using var stop = new CancellationTokenSource();
         var progress = new CancelOnProgress(stage, stop);
         var previous = GlobalFFOptions.Current;
@@ -61,6 +63,15 @@ public sealed class ExportCancellationTests
         }
 
         Assert.True(result.Cancelled, result.Error);
+        var records = File.ReadAllLines(Path.Combine(folder.Path, "logs", "operations.log"));
+        var operation = stage == ExportStage.Encoding ? "ShareCopy" : "Trim";
+        var cancelled = Assert.Single(records, line => line.Contains($"{operation} cancelled save="));
+        Assert.DoesNotContain(records, line => line.Contains("failed") || line.Contains($"{operation} succeeded"));
+        if (stage == ExportStage.Encoding && separateFile)
+        {
+            var save = cancelled.Split("save=")[1];
+            Assert.Contains(records, line => line.EndsWith($"Trim succeeded save={save}"));
+        }
         Assert.Null(result.Error);
         Assert.Null(result.SharePath);
         if (stage == ExportStage.Encoding)
