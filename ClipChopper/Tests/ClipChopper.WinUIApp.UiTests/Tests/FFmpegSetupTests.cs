@@ -131,6 +131,23 @@ public sealed class FFmpegSetupTests
         Assert.True(editor.IsMuted());
     }
 
+    [UiFact]
+    public void DeveloperBuildTakesPrecedenceOverASavedBuildThatCannotLoad()
+    {
+        using var folder = new FFmpegTestFolder();
+        folder.Install();
+        folder.BreakNativeLoad();
+        Assert.True(FFmpegBinaries.IsCompatible(folder.Bin));
+        var selected = folder.SelectExternalBuild();
+        var root = Path.GetDirectoryName(folder.ConfigPath);
+        Assert.NotNull(root);
+
+        using var editor = _clip.OpenInAppWithSettings(root);
+
+        Assert.Equal(_clip.FileName, editor.Page.ReadState().SelectedFileName);
+        Assert.Equal(selected, folder.Settings.ExistingFolder);
+    }
+
     [UiTheory]
     [InlineData(false)]
     [InlineData(true)]

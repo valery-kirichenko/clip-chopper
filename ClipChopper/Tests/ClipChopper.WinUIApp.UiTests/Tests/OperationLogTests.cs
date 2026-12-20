@@ -57,14 +57,14 @@ public sealed class OperationLogTests
         Assert.Contains("Exit succeeded", File.ReadAllText(newest.FullName));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task BrokenConfigurationOrFullDiskPreservesTheSaveError(bool invalidConfiguration)
+    [Fact]
+    public async Task LockedLogPreservesTheSaveErrorAndRecoversAfterUnlock()
     {
         using var folder = new TestSettingsFolder();
-        var target = new FailingLogTarget(invalidConfiguration);
-        using var log = new OperationLog(folder.Path, target);
+        using var log = new OperationLog(folder.Path);
+        log.Succeeded(Operation.Startup);
+        var path = Path.Combine(folder.Path, "logs", "operations.log");
+        var original = File.ReadAllText(path);
         var source = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "private.mp4")));
         Assert.NotNull(source);
         var file = new SettingsFile(null);
@@ -75,10 +75,15 @@ public sealed class OperationLogTests
         var streams = new ClipStreams([0], [], [], []);
 
         var expected = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
-        var result = await export.SaveAsync(range, streams, null, null);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var result = await export.SaveAsync(range, streams, null, null);
+            Assert.Equal(expected.Message, result.Error);
+        }
 
-        Assert.True(target.Failed);
-        Assert.Equal(expected.Message, result.Error);
+        Assert.Equal(original, File.ReadAllText(path));
+        log.Succeeded(Operation.Exit);
+        Assert.Contains("Exit succeeded", File.ReadAllText(path));
     }
 
     [Fact]

@@ -51,11 +51,7 @@ public sealed class OperationLog : IDisposable
     private readonly LogFactory? _factory;
     private readonly Logger? _logger;
 
-    public OperationLog(string? settingsDirectory) : this(settingsDirectory, null)
-    {
-    }
-
-    internal OperationLog(string? settingsDirectory, FileTarget? target)
+    public OperationLog(string? settingsDirectory)
     {
         try
         {
@@ -66,12 +62,14 @@ public sealed class OperationLog : IDisposable
 
             var path = Path.Combine(settingsDirectory, "logs", "operations.log");
             var version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
-            target ??= new FileTarget("operations");
-            target.FileName = Layout.FromLiteral(path);
-            target.KeepFileOpen = false;
-            target.ArchiveAboveSize = 1024 * 1024;
-            target.MaxArchiveFiles = 3;
-            target.Layout = "${date:universalTime=true:format=o} ${level} version=" + version + " ${message}";
+            var target = new FileTarget("operations")
+            {
+                FileName = Layout.FromLiteral(path),
+                KeepFileOpen = false,
+                ArchiveAboveSize = 1024 * 1024,
+                MaxArchiveFiles = 3,
+                Layout = "${date:universalTime=true:format=o} ${level} version=" + version + " ${message}",
+            };
             _factory = new LogFactory();
             var configuration = new LoggingConfiguration(_factory);
             configuration.AddRuleForAllLevels(target);

@@ -3,7 +3,6 @@
   <ItemGroup>
     <PackageReference Include="Acolyte.NET" />
     <PackageReference Include="NLog" />
-    <InternalsVisibleTo Include="ClipChopper.WinUIApp.UiTests" />
   </ItemGroup>
 
 </Project>

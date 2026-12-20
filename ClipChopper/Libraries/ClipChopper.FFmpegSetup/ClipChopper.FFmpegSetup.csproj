@@ -10,8 +10,6 @@
     <ProjectReference Include="..\ClipChopper.Logging\ClipChopper.Logging.csproj" />
     <!-- Check DLLs against the same FFmpeg bindings as the player. -->
     <PackageReference Include="FlyleafLib" />
-    <!-- Test DLL search order and administrator isolation without changing Program Files. -->
-    <InternalsVisibleTo Include="ClipChopper.WinUIApp.UiTests" />
   </ItemGroup>
 
 </Project>
