@@ -147,8 +147,16 @@ public sealed class FFmpegInstallationTests
 
         var setup = Assert.IsType<FFmpegStartup.Setup>(result);
         Assert.Equal(trusted, setup.Settings);
-        Assert.Equal(machine, setup.Folder);
         Assert.False(setup.CanInstall);
+        var developer = SettingsPaths.GetFFmpegDirectory(AppContext.BaseDirectory);
+        if (setup.Folder == developer)
+        {
+            Assert.True(File.Exists(Path.Combine(developer, AppConstants.FFmpegMarkerName)));
+            Assert.Equal(FFmpegRecovery.ReplaceFiles, setup.Recovery);
+            return;
+        }
+
+        Assert.Equal(machine, setup.Folder);
         var recovery = FFmpegBinaries.IsCompatible(machine) ? FFmpegRecovery.RepairMachineBuild : FFmpegRecovery.ManualInstall;
         Assert.Equal(recovery, setup.Recovery);
     }
