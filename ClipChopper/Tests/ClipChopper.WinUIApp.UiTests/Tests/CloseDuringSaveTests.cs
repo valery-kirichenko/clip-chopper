@@ -42,7 +42,7 @@ public sealed class CloseDuringSaveTests
         var seconds = double.Parse(stream.GetProperty("duration").ToString(), CultureInfo.InvariantCulture);
         var expectedMs = range.StopMs - range.StartMs;
         Assert.InRange(Math.Abs(seconds * 1000 - expectedMs), 0, MainWindowPage.FrameToleranceMs);
-        Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
+        Assert.Equal(target, Assert.Single(SavedOutput.Read(settings.Path)).Output);
         // The profile has no window section, so only the close can add one.
         Assert.NotNull(new SettingsFile(settings.Path).LoadAsUser().WindowSettings);
     }
@@ -55,7 +55,7 @@ public sealed class CloseDuringSaveTests
         using var settings = new TestSettingsFolder();
         using var output = new TestSettingsFolder();
         WriteProfile(settings, output);
-        var history = SavedOutput.HistoryPath(output.Path);
+        var history = SavedOutput.HistoryPath(settings.Path);
         const string unrelated = "A different program wrote this file.\n";
         File.WriteAllText(history, unrelated);
         using var app = _clip.OpenInAppWithSettings(settings.Path);
@@ -119,7 +119,7 @@ public sealed class CloseDuringSaveTests
         {
             finish.Patterns.Invoke.Pattern.Invoke();
             WaitForExit(app);
-            Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
+            Assert.Equal(target, Assert.Single(SavedOutput.Read(settings.Path)).Output);
             return;
         }
         stay.Patterns.Invoke.Pattern.Invoke();
@@ -159,6 +159,7 @@ public sealed class CloseDuringSaveTests
         WaitForExit(app);
         Assert.True(restored, "The close question stayed in a minimized window.");
         Assert.Empty(Directory.GetFiles(output.Path));
+        Assert.False(File.Exists(SavedOutput.HistoryPath(settings.Path)));
     }
 
     [UiFact]
@@ -204,7 +205,7 @@ public sealed class CloseDuringSaveTests
         Retry.WhileFalse(() => File.Exists(target) && app.Page.SaveButton.IsEnabled,
             TimeSpan.FromSeconds(45), UiTiming.PollInterval, throwOnTimeout: true);
         Assert.True(fits, "Stay open and Cancel must fit at the minimum editor width.");
-        Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
+        Assert.Equal(target, Assert.Single(SavedOutput.Read(settings.Path)).Output);
     }
 
     [UiFact]
@@ -226,7 +227,7 @@ public sealed class CloseDuringSaveTests
             TimeSpan.FromSeconds(45), UiTiming.PollInterval, throwOnTimeout: true);
         Assert.Null(app.Window.FindFirstDescendant(f => f.ByAutomationId("StayOpen")));
         Assert.False(app.HasExited);
-        Assert.Equal(Path.GetFileName(target), Assert.Single(SavedOutput.Read(output.Path)).Output);
+        Assert.Equal(target, Assert.Single(SavedOutput.Read(settings.Path)).Output);
     }
 
     [UiFact]
@@ -243,7 +244,7 @@ public sealed class CloseDuringSaveTests
         WaitForExit(app);
         var trim = Assert.Single(Directory.GetFiles(output.Path, "*.mp4"));
         Assert.Equal("cut.mp4", Path.GetFileName(trim));
-        Assert.Equal(Path.GetFileName(trim), Assert.Single(SavedOutput.Read(output.Path)).Output);
+        Assert.Equal(trim, Assert.Single(SavedOutput.Read(settings.Path)).Output);
     }
 
     private static AutomationElement Find(ClipChopperApp app, string id)
@@ -265,7 +266,7 @@ public sealed class CloseDuringSaveTests
     {
         var profile = new
         {
-            UserSettings = new { OutputFolder = output.Path },
+            UserSettings = new { OutputFolder = output.Path, SaveHistoryEnabled = true },
             ShareSettings = new { SeparateFile = separate },
             NamingSettings = new { TrimTemplate = "cut", ShareTemplate = ShareName },
             VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "veryslow", Height = 1080 },

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
@@ -34,6 +35,74 @@ public sealed class SaveIntegrationTests
         return CutAndEncodeAsync(software);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveAndSaveAsRespectTheHistoryChoiceForMatchingNamesInDifferentFolders(bool enabled)
+    {
+        using var user = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        using var other = new TestSettingsFolder();
+        var copy = Path.Combine(other.Path, clip.FileName);
+        File.Copy(clip.ClipPath, copy);
+        var first = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        var second = VideoFile.FromFile(new FileInfo(copy));
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        var oldHistory = SavedOutput.HistoryPath(other.Path);
+        const string oldLine = "{\"ClipChopper\":1,\"Source\":\"old.mp4\",\"Output\":\"earlier.mp4\"}\n";
+        File.WriteAllText(oldHistory, oldLine);
+        var options = new { UserSettings = new { SaveHistoryEnabled = enabled }, VideoSettings = new { Reencode = false } };
+        File.WriteAllText(user.FilePath, JsonSerializer.Serialize(options));
+        var file = new SettingsFile(user.Path);
+        var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, []);
+        var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(10));
+        var streams = new ClipStreams([0], [1], [], []);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            var before = DateTime.UtcNow;
+            var automatic = new ClipExport(first, settings, false, encoders);
+            var saved = await RunSafety.WaitForSaveAsync(automatic.SaveAsync(range, streams, null, null));
+            Assert.Null(saved.Error);
+            Assert.Null(saved.HistoryWarning);
+            Assert.NotNull(saved.TrimPath);
+            var destination = Path.Combine(other.Path, Path.GetFileName(saved.TrimPath));
+            var manual = new ClipExport(second, settings, false, encoders);
+            var picked = new PickedFile(destination);
+            var result = await RunSafety.WaitForSaveAsync(manual.SaveAsync(range, streams, null, picked));
+            Assert.Null(result.Error);
+            Assert.Null(result.HistoryWarning);
+            Assert.Equal(destination, result.TrimPath);
+            Assert.False(File.Exists(SavedOutput.HistoryPath(first.File.DirectoryName!)));
+            Assert.Equal(oldLine, File.ReadAllText(oldHistory));
+            if (!enabled)
+            {
+                Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));
+                return;
+            }
+
+            var entries = SavedOutput.Read(user.Path);
+            Assert.Equal(2, entries.Length);
+            Assert.Equal(new SavedOutput(clip.ClipPath, range.Start, range.Stop, saved.TrimPath, "trim"), entries[0]);
+            Assert.Equal(new SavedOutput(copy, range.Start, range.Stop, destination, "trim"), entries[1]);
+            var after = DateTime.UtcNow;
+            foreach (var line in File.ReadLines(SavedOutput.HistoryPath(user.Path)))
+            {
+                using var record = JsonDocument.Parse(line);
+                var time = record.RootElement.GetProperty("SavedAtUtc").GetDateTime();
+                Assert.Equal(DateTimeKind.Utc, time.Kind);
+                Assert.InRange(time, before, after);
+            }
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
     [Fact]
     public async Task ShareFailureReturnsThePublishedTrimAndLeavesTheEarlierCopyAlone()
     {
@@ -45,7 +114,9 @@ public sealed class SaveIntegrationTests
         var existing = Path.ChangeExtension(trim, ".share.mp4");
         const string previousCopy = "Existing copy";
         File.WriteAllText(existing, previousCopy);
-        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
+        using var user = new TestSettingsFolder();
+        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(user.Path));
+        preferences.SetHistoryEnabled(true);
         var settings = preferences.Settings with
         {
             Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast" },
@@ -76,11 +147,11 @@ public sealed class SaveIntegrationTests
         }
 
         Assert.Equal(previousCopy, File.ReadAllText(existing));
-        var entry = Assert.Single(SavedOutput.Read(folder.Path));
-        Assert.Equal(Path.GetRelativePath(folder.Path, clip.ClipPath), entry.Source);
-        Assert.Equal(Path.GetFileName(trim), entry.Output);
+        var entry = Assert.Single(SavedOutput.Read(user.Path));
+        Assert.Equal(clip.ClipPath, entry.Source);
+        Assert.Equal(trim, entry.Output);
         Assert.Equal("trim", entry.Kind);
-        Assert.Equal(trim, Assert.Single(Directory.GetFiles(folder.Path).Except([existing, SavedOutput.HistoryPath(folder.Path)])));
+        Assert.Equal(trim, Assert.Single(Directory.GetFiles(folder.Path).Except([existing])));
         using var output = Probe(trim);
         Assert.Contains(output.RootElement.GetProperty("streams").EnumerateArray(),
             stream => stream.GetProperty("codec_name").GetString() == "wmav2");
@@ -93,7 +164,9 @@ public sealed class SaveIntegrationTests
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
         using var folder = new TestSettingsFolder();
-        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
+        using var user = new TestSettingsFolder();
+        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(user.Path));
+        preferences.SetHistoryEnabled(true);
         var settings = preferences.Settings with
         {
             Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast", BitrateKbps = 2500 },
@@ -131,6 +204,7 @@ public sealed class SaveIntegrationTests
             Assert.DoesNotContain("libx264", unknown.Commands);
             Assert.Contains("bitrate", unknown.Warning, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(Directory.GetFiles(folder.Path));
+            Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));
 
             var progress = new ExportLog();
             var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, progress));
@@ -139,12 +213,12 @@ public sealed class SaveIntegrationTests
             Assert.Equal(preview.TrimPath, saved.TrimPath);
             Assert.Equal(preview.SharePath, saved.SharePath);
             Assert.True(File.Exists(saved.SharePath));
-            var original = Path.GetRelativePath(folder.Path, clip.ClipPath);
             Assert.NotNull(saved.TrimPath);
             Assert.NotNull(saved.SharePath);
-            var trim = new SavedOutput(original, range.Start, range.Stop, Path.GetFileName(saved.TrimPath), "trim");
-            var share = new SavedOutput(original, range.Start, range.Stop, Path.GetFileName(saved.SharePath), "share");
-            Assert.Equal(new[] { trim, share }, SavedOutput.Read(folder.Path));
+            var trim = new SavedOutput(clip.ClipPath, range.Start, range.Stop, saved.TrimPath, "trim");
+            var share = new SavedOutput(clip.ClipPath, range.Start, range.Stop, saved.SharePath, "share");
+            Assert.Equal(new[] { trim, share }, SavedOutput.Read(user.Path));
+            Assert.False(File.Exists(SavedOutput.HistoryPath(folder.Path)));
         }
         finally
         {
@@ -157,20 +231,23 @@ public sealed class SaveIntegrationTests
         public void Report(ExportProgress value) => Enqueue(value);
     }
 
-    public enum HistoryProblem { Locked, ReadOnly, Incomplete, OtherFile }
+    public enum HistoryProblem { Locked, ReadOnly, Incomplete, OtherFile, OldFormat }
 
     [Theory]
     [InlineData(HistoryProblem.Locked)]
     [InlineData(HistoryProblem.ReadOnly)]
     [InlineData(HistoryProblem.Incomplete)]
     [InlineData(HistoryProblem.OtherFile)]
+    [InlineData(HistoryProblem.OldFormat)]
     public async Task RepeatedSavesKeepEarlierMarksAndSurviveAHistoryFailure(HistoryProblem problem)
     {
         using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
         using var folder = new TestSettingsFolder();
-        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(null));
+        using var user = new TestSettingsFolder();
+        var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(user.Path));
+        preferences.SetHistoryEnabled(true);
         var settings = preferences.Settings with
         {
             Video = _settings.VideoSettings with { Reencode = false },
@@ -189,7 +266,7 @@ public sealed class SaveIntegrationTests
             var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
-            var history = SavedOutput.HistoryPath(folder.Path);
+            var history = SavedOutput.HistoryPath(user.Path);
             var original = File.ReadAllBytes(history);
             if (problem == HistoryProblem.Incomplete)
             {
@@ -198,6 +275,10 @@ public sealed class SaveIntegrationTests
             else if (problem == HistoryProblem.OtherFile)
             {
                 File.WriteAllText(history, "This file belongs to another application.\n");
+            }
+            else if (problem == HistoryProblem.OldFormat)
+            {
+                File.WriteAllText(history, "{\"ClipChopper\":1,\"Source\":\"old.mkv\",\"Output\":\"trim.mkv\"}\n");
             }
 
             var before = File.ReadAllBytes(history);
@@ -222,7 +303,7 @@ public sealed class SaveIntegrationTests
             }
 
             Assert.Equal(before, File.ReadAllBytes(history));
-            if (problem is HistoryProblem.Incomplete or HistoryProblem.OtherFile)
+            if (problem is HistoryProblem.Incomplete or HistoryProblem.OtherFile or HistoryProblem.OldFormat)
             {
                 File.WriteAllBytes(history, original);
             }
@@ -232,11 +313,11 @@ public sealed class SaveIntegrationTests
             Assert.Null(last.Error);
             Assert.Null(last.HistoryWarning);
             Assert.NotEqual(first.TrimPath, last.TrimPath);
-            var entries = SavedOutput.Read(folder.Path);
+            var entries = SavedOutput.Read(user.Path);
             Assert.Equal(2, entries.Length);
-            Assert.Equal(Path.GetFileName(first.TrimPath), entries[0].Output);
+            Assert.Equal(first.TrimPath, entries[0].Output);
             Assert.Equal(range.Start, entries[0].Start);
-            Assert.Equal(Path.GetFileName(last.TrimPath), entries[1].Output);
+            Assert.Equal(last.TrimPath, entries[1].Output);
             Assert.Equal(later.Stop, entries[1].End);
         }
         finally

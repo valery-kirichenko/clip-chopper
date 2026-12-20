@@ -20,6 +20,7 @@ public sealed class SettingsFile
 {
     public static string FileName => AppConstants.SettingsFileName;
     private readonly string? _directory;
+    internal string? SettingsDirectory => _directory;
 
     public SettingsFile(string? directory)
     {
@@ -157,6 +158,11 @@ public sealed class SettingsFile
     }
 
     public bool TrySavePreviousPath(string path) => TrySave(nameof(UserSettings.PreviousPath), path);
+
+    internal bool TrySaveHistoryEnabled(bool enabled)
+    {
+        return TrySave(nameof(UserSettings), new JsonObject { [nameof(UserSettings.SaveHistoryEnabled)] = enabled });
+    }
 
     public bool TrySaveSortAttribute(SortAttributeEnum attribute) => TrySave(nameof(UserSettings.SortAttribute), attribute.ToString());
 

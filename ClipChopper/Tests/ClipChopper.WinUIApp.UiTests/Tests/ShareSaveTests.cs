@@ -209,7 +209,9 @@ public sealed class ShareSaveTests
     public void CompressedOnlyUsesTheOriginalMarksAfterRestartAndHonorsSaveAs()
     {
         using var settings = new TestSettingsFolder();
-        WriteCpuProfile(settings);
+        File.WriteAllText(settings.FilePath, """
+            {"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
+            """);
         using (var app = _clip.OpenInAppWithSettings(settings.Path))
         {
             var advanced = app.OpenAdvancedSave();
@@ -225,7 +227,7 @@ public sealed class ShareSaveTests
         restarted.Page.MarkRange(betweenKeyframes, EndMs);
         var path = Save(restarted, settings, "only.mp4");
         var entry = Assert.Single(SavedOutput.Read(settings.Path));
-        Assert.Equal(Path.GetFileName(path), entry.Output);
+        Assert.Equal(path, entry.Output);
         Assert.Equal("share", entry.Kind);
         Assert.InRange(Math.Abs(entry.Start.TotalMilliseconds - betweenKeyframes), 0, MainWindowPage.FrameToleranceMs);
         Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, SavedOutput.HistoryPath(settings.Path)])));
