@@ -75,6 +75,8 @@ It cannot test physical input or the appearance of the backdrop. For a manual te
 3. Repeat the switch with More open. Make sure that the Mica Alt setting stays the same.
    Press Space once on Precise Seeking and make sure that the box changes once.
 4. Repeat with one mouse click per option.
+5. Open a video and pause it. Repeat the keyboard steps. Space must change only the focused option.
+   The video must stay paused.
 
 ## Skips and debugging
 
