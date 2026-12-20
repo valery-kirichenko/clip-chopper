@@ -13,6 +13,31 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public void HistoryNeedsAnExplicitChoiceAndUsesOnlyTheUserFolder()
+    {
+        using var user = new TestSettingsFolder();
+        var file = new SettingsFile(user.Path);
+        Assert.False(file.LoadAsUser().UserSettings.SaveHistoryEnabled);
+        File.WriteAllText(user.FilePath, """{"UserSettings":{"SaveHistoryEnabled":"invalid","SortKind":"Descending"}}""");
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
+        Assert.Null(preferences.Settings.HistoryDirectory);
+
+        preferences.SetHistoryEnabled(true);
+        Assert.Equal(user.Path, preferences.Settings.HistoryDirectory);
+        var saved = file.LoadAsUser();
+        Assert.True(saved.UserSettings.SaveHistoryEnabled);
+        Assert.Equal(SortKindEnum.Descending, saved.UserSettings.Order);
+        Assert.Null(new AdvancedSavePreferences(saved, new SettingsFile(null)).Settings.HistoryDirectory);
+
+        var restarted = new AdvancedSavePreferences(saved, file);
+        Assert.Equal(user.Path, restarted.Settings.HistoryDirectory);
+        restarted.SetHistoryEnabled(false);
+        Assert.Null(restarted.Settings.HistoryDirectory);
+        Assert.False(file.LoadAsUser().UserSettings.SaveHistoryEnabled);
+        Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));
+    }
+
+    [Fact]
     public void RequiredFieldsAndCustomRulesRunThroughDataAnnotations()
     {
         var media = new SettingsFile(null).LoadAsUser().FFmpegSettings;

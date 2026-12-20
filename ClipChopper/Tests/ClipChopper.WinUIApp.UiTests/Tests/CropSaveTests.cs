@@ -36,7 +36,8 @@ public sealed class CropSaveTests
         using var folder = new TestSettingsFolder();
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
         await RunSafety.WaitForEncodersAsync(encoders);
-        var settings = _settings with { OutputFolder = folder.Path };
+        using var user = new TestSettingsFolder();
+        var settings = _settings with { OutputFolder = folder.Path, HistoryDirectory = user.Path };
         var export = new ClipExport(source, settings, true, encoders);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
@@ -56,7 +57,7 @@ public sealed class CropSaveTests
             Assert.Null(saved.TrimPath);
             Assert.NotNull(saved.SharePath);
             Assert.Equal(preview.SharePath, saved.SharePath);
-            Assert.Equal(Path.GetFileName(saved.SharePath), Assert.Single(SavedOutput.Read(folder.Path)).Output);
+            Assert.Equal(saved.SharePath, Assert.Single(SavedOutput.Read(user.Path)).Output);
             CheckPicture(saved.SharePath, 480, 360);
 
             var both = settings with { Share = new ShareSettings(true, false) };

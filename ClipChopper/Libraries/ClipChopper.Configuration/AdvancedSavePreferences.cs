@@ -8,6 +8,7 @@ public sealed class AdvancedSavePreferences
     private readonly SettingsFile _file;
     private bool _unsavedShare;
     private bool _unsavedDestination;
+    private bool _unsavedHistory;
     private NamingSettings _savedNaming;
     private bool _unsavedNaming;
 
@@ -19,6 +20,7 @@ public sealed class AdvancedSavePreferences
         {
             OutputExtension = app.UserSettings.OutputExtension,
             OutputFolder = app.UserSettings.OutputFolder,
+            HistoryDirectory = app.UserSettings.SaveHistoryEnabled ? file.SettingsDirectory : null,
             Video = app.VideoSettings,
             Presets = app.VideoPresets,
             Audio = new AudioSelection(app.AudioSettings.Mode, []),
@@ -30,7 +32,7 @@ public sealed class AdvancedSavePreferences
     public AdvancedSaveSettings Settings { get; private set; }
     public bool HasUnsavedVideo { get; private set; }
     public bool HasUnsavedAudio { get; private set; }
-    public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination || _unsavedNaming;
+    public bool HasUnsavedOutput => _unsavedShare || _unsavedDestination || _unsavedNaming || _unsavedHistory;
     public string? NamingError => Settings.Naming.ValidationError();
 
     // Save and preview must see the current text even while the user is still editing it.
@@ -91,6 +93,12 @@ public sealed class AdvancedSavePreferences
             Settings = Settings with { Share = share };
             _unsavedShare = !_file.TrySaveShare(share);
         }
+    }
+
+    public void SetHistoryEnabled(bool enabled)
+    {
+        Settings = Settings with { HistoryDirectory = enabled ? _file.SettingsDirectory : null };
+        _unsavedHistory = !_file.TrySaveHistoryEnabled(enabled);
     }
 
     public void SetOutputExtension(VideoExtension? extension)

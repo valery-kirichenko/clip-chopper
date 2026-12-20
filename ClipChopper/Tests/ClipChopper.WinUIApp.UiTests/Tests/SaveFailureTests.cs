@@ -21,7 +21,9 @@ public sealed class SaveFailureTests
     public void IncompatibleTrimShowsFFmpegErrorAndAllowsAnotherSave()
     {
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, """{"UserSettings":{"OutputExtension":".webm"},"VideoSettings":{"Reencode":false}}""");
+        File.WriteAllText(settings.FilePath, """
+            {"UserSettings":{"OutputExtension":".webm","SaveHistoryEnabled":true},"VideoSettings":{"Reencode":false}}
+            """);
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var trim = Path.Combine(settings.Path, "test.webm");
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
@@ -41,6 +43,7 @@ public sealed class SaveFailureTests
         using var clip = new TestClipFixture(TestClipFixture.FFmpegPath, extension: ".mkv", audioCodec: unsupportedAudio);
         File.WriteAllText(settings.FilePath, """
             {
+              "UserSettings": { "SaveHistoryEnabled": true },
               "VideoSettings": { "Reencode": true, "Encoder": "libx264" },
               "NamingSettings": { "ShareTemplate": "test.share" },
               "AudioSettings": { "Mode": "Copy" }
@@ -57,7 +60,7 @@ public sealed class SaveFailureTests
         Assert.Contains(unsupportedAudio, log, StringComparison.OrdinalIgnoreCase);
         Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
         Assert.Equal(previous, File.ReadAllText(existing));
-        Assert.Equal(Path.GetFileName(trim), Assert.Single(SavedOutput.Read(settings.Path)).Output);
+        Assert.Equal(trim, Assert.Single(SavedOutput.Read(settings.Path)).Output);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, existing, SavedOutput.HistoryPath(settings.Path)])));
         using var media = Probe(trim);
         Assert.Contains(
@@ -71,14 +74,16 @@ public sealed class SaveFailureTests
     {
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","BitrateKbps":null}}""");
+        File.WriteAllText(settings.FilePath, """
+            {"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":true,"Encoder":"libx264","BitrateKbps":null}}
+            """);
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var trim = Path.Combine(settings.Path, "test.mkv");
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
         var log = ReadErrorAndClose(app, trimSaved: true);
         Assert.Contains("bitrate", log, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(Path.GetFileName(trim), Assert.Single(SavedOutput.Read(settings.Path)).Output);
+        Assert.Equal(trim, Assert.Single(SavedOutput.Read(settings.Path)).Output);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, SavedOutput.HistoryPath(settings.Path)])));
         using var media = Probe(trim);
         Assert.NotEmpty(media.RootElement.GetProperty("streams").EnumerateArray());
@@ -88,7 +93,7 @@ public sealed class SaveFailureTests
     public void BlockedHistoryWarnsWithoutLosingTheVideo()
     {
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        File.WriteAllText(settings.FilePath, """{"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":false}}""");
         var history = SavedOutput.HistoryPath(settings.Path);
         const string unrelated = "A different program wrote this file.\n";
         File.WriteAllText(history, unrelated);

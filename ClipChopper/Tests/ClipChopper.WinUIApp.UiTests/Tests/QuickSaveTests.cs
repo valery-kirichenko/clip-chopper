@@ -16,6 +16,44 @@ public sealed class QuickSaveTests
     {
     }
 
+    [UiTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveAndSaveAsLeaveHistoryAloneByDefaultAndAfterTurningItOff(bool upgrade)
+    {
+        using var settings = new TestSettingsFolder();
+        using var folder = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        var history = SavedOutput.HistoryPath(settings.Path);
+        const string earlier = "{\"ClipChopper\":2,\"Output\":\"earlier.mp4\"}\n";
+        if (!upgrade)
+        {
+            var file = new SettingsFile(settings.Path);
+            var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
+            preferences.SetHistoryEnabled(false);
+            File.WriteAllText(history, earlier);
+        }
+
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var source = Path.GetDirectoryName(clip.ClipPath)!;
+        SaveAndWait(app, Path.Combine(source, $"Trimmed {clip.FileName}"));
+        var picked = Path.Combine(folder.Path, "chosen.mp4");
+        app.OpenPicker(PickerButton.SaveClip).SaveAs(picked);
+        WaitForSave(app, picked);
+
+        Assert.False(File.Exists(SavedOutput.HistoryPath(source)));
+        Assert.Equal(picked, Assert.Single(Directory.GetFiles(folder.Path)));
+        if (upgrade)
+        {
+            Assert.False(File.Exists(history));
+        }
+        else
+        {
+            Assert.Equal(earlier, File.ReadAllText(history));
+        }
+    }
+
     [UiFact]
     [Trait("Category", "Smoke")]
     public void SaveKeepsTheMarkedTrimAndShareBesideTheSourceWithoutReplacingAnEarlierClip()
@@ -94,7 +132,7 @@ public sealed class QuickSaveTests
         using var settings = new TestSettingsFolder();
         using var folder = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: false);
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        File.WriteAllText(settings.FilePath, """{"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":false}}""");
         var name = Path.ChangeExtension($"Trimmed {clip.FileName}", ".mkv");
         using (var app = clip.OpenInAppWithSettings(settings.Path))
         {
@@ -109,10 +147,10 @@ public sealed class QuickSaveTests
         using var restarted = clip.OpenInAppWithSettings(settings.Path);
         var custom = Path.Combine(folder.Path, name);
         SaveAndWait(restarted, custom);
-        var entry = Assert.Single(SavedOutput.Read(folder.Path));
-        Assert.Equal(Path.GetRelativePath(folder.Path, clip.ClipPath), entry.Source);
-        Assert.Equal(name, entry.Output);
-        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path).Except([SavedOutput.HistoryPath(folder.Path)])));
+        var entry = Assert.Single(SavedOutput.Read(settings.Path));
+        Assert.Equal(clip.ClipPath, entry.Source);
+        Assert.Equal(custom, entry.Output);
+        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path)));
 
         var advanced = restarted.OpenAdvancedSave();
         advanced.SelectTab("Output");
@@ -122,10 +160,11 @@ public sealed class QuickSaveTests
         Assert.Null(saved.OutputFolder);
         Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
-        SaveAndWait(restarted, Path.Combine(source, name));
-        Assert.Equal(entry, Assert.Single(SavedOutput.Read(folder.Path)));
-        Assert.Equal(clip.FileName, Assert.Single(SavedOutput.Read(source)).Source);
-        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path).Except([SavedOutput.HistoryPath(folder.Path)])));
+        var besideSource = Path.Combine(source, name);
+        SaveAndWait(restarted, besideSource);
+        Assert.Equal([entry, entry with { Output = besideSource }], SavedOutput.Read(settings.Path));
+        Assert.False(File.Exists(SavedOutput.HistoryPath(source)));
+        Assert.Equal(custom, Assert.Single(Directory.GetFiles(folder.Path)));
     }
 
     [UiFact]
@@ -136,7 +175,7 @@ public sealed class QuickSaveTests
         File.WriteAllText(settings.FilePath, """
             {
               "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "ultrafast", "Height": 480 },
-              "UserSettings": { "OutputExtension": ".webm" },
+              "UserSettings": { "OutputExtension": ".webm", "SaveHistoryEnabled": true },
               "NamingSettings": { "ShareTemplate": "<FILENAME>.share", "Suffix": "Underscore" },
               "ShareSettings": { "SeparateFile": false, "UseTrimmedFile": true }
             }
@@ -150,10 +189,10 @@ public sealed class QuickSaveTests
 
         Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(earlier));
         var folder = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
-        var entry = Assert.Single(SavedOutput.Read(folder));
+        var entry = Assert.Single(SavedOutput.Read(settings.Path));
         Assert.Equal("share", entry.Kind);
-        Assert.Equal(Path.GetFileName(next), entry.Output);
-        Assert.Equal(next, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier, SavedOutput.HistoryPath(folder)])));
+        Assert.Equal(next, entry.Output);
+        Assert.Equal(next, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier])));
         using var media = Probe(next);
         var streams = media.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
@@ -167,7 +206,9 @@ public sealed class QuickSaveTests
     {
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}""");
+        File.WriteAllText(settings.FilePath, """
+            {"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
+            """);
         var existing = clip.CopyClipAs("game.mp4");
         var directory = Path.GetDirectoryName(clip.ClipPath)!;
         using (var app = clip.OpenInAppWithSettings(settings.Path))
@@ -194,11 +235,16 @@ public sealed class QuickSaveTests
         preview.ShowCommands();
         Assert.Contains(clip.FileName, preview.WaitForText("Commands"));
         Assert.Empty(Directory.GetFiles(directory).Except([clip.ClipPath, existing]));
+        Assert.False(File.Exists(SavedOutput.HistoryPath(settings.Path)));
         preview.Close();
 
         SaveAndWait(restarted, Path.Combine(directory, share));
         Assert.True(File.Exists(Path.Combine(directory, trim)));
-        Assert.Equal([trim, share], SavedOutput.Read(directory).Select(item => item.Output));
+        Assert.Equal(
+            [Path.Combine(directory, trim), Path.Combine(directory, share)],
+            SavedOutput.Read(settings.Path).Select(item => item.Output)
+        );
+        Assert.False(File.Exists(SavedOutput.HistoryPath(directory)));
         Assert.Equal(File.ReadAllBytes(clip.ClipPath), File.ReadAllBytes(existing));
     }
 
@@ -246,7 +292,7 @@ public sealed class QuickSaveTests
     private static void WaitForSave(ClipChopperApp app, string output)
     {
         Retry.WhileFalse(
-            () => File.Exists(output) && app.Page.SaveButton.IsEnabled,
+            () => File.Exists(output) && new FileInfo(output).Length > 0 && app.Page.SaveButton.IsEnabled,
             TimeSpan.FromSeconds(30),
             UiTiming.PollInterval,
             throwOnTimeout: true
