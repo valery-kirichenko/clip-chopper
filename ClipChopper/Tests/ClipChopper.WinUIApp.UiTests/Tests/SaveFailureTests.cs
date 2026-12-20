@@ -102,10 +102,10 @@ public sealed class SaveFailureTests
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
         var log = ReadErrorAndClose(app, trimSaved: true);
-        Assert.Contains("bitrate", log, StringComparison.OrdinalIgnoreCase);
         var records = File.ReadAllText(Path.Combine(settings.Path, "logs", "operations.log"));
         Assert.Contains("reason=UnknownBitrate exception=ArgumentOutOfRangeException", records);
         Assert.DoesNotContain("Choose a bitrate", records);
+        Assert.Contains("bitrate", log, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(Path.GetFileName(trim), Assert.Single(SavedOutput.Read(settings.Path)).Output);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, SavedOutput.HistoryPath(settings.Path)])));
         using var media = Probe(trim);

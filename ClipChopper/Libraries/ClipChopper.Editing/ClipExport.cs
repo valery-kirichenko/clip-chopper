@@ -156,6 +156,7 @@ public sealed class ClipExport
             {
                 await EncodeAsync(source, output, _settings.Audio, range);
                 var outputPath = Publish(output, share: true);
+                _log?.Succeeded(stage, save);
                 return new ExportResult(trim, outputPath, historyWarning);
             }
 
@@ -170,6 +171,7 @@ public sealed class ClipExport
                 cancellationToken
             );
             trim = Publish(output, share: false);
+            _log?.Succeeded(stage, save);
             if (plan.Second == null)
             {
                 return new ExportResult(trim, null, historyWarning);
@@ -195,6 +197,7 @@ public sealed class ClipExport
             }
 
             var copyPath = Publish(copy, share: true);
+            _log?.Succeeded(stage, save);
             return new ExportResult(trim, copyPath, historyWarning);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -224,7 +227,6 @@ public sealed class ClipExport
             // Once the move starts, keep the finished file and complete its history entry.
             cancellationToken.ThrowIfCancellationRequested();
             var path = output.Publish();
-            _log?.Succeeded(stage, save);
             historyWarning = SaveHistory.Append(_source.File.FullName, range, path, share) ?? historyWarning;
             return path;
         }
