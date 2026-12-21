@@ -2,8 +2,6 @@ using ClipChopper.Domain;
 using ClipChopper.Editing;
 using ClipChopper.Configuration;
 using ClipChopper.Logging;
-using ClipChopper.WinUIApp.CommandLine;
-using ClipChopper.WinUIApp.Interop;
 using FlyleafLib;
 using FlyleafLib.MediaPlayer;
 using Microsoft.UI.Windowing;
@@ -160,12 +158,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private readonly EditorSession _editor;
 
-    private readonly LaunchOptions _launchOptions;
+    private readonly StartupSession _startup;
 
-    internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder, UpdateSession updates)
+    internal MainWindow(StartupSession startup, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder, UpdateSession updates)
     {
         var user = appSettings.UserSettings;
-        _launchOptions = launchOptions;
+        _startup = startup;
         _settingsFile = settingsFile;
         _updates = updates;
         _editor = new EditorSession(user.Editor, settingsFile);
@@ -177,7 +175,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         config.Playback.AutoPlay = false;
         config.Video.AllowProfileMismatch = true;
         Player = new Player(config);
-        Player.Audio.Volume = _launchOptions.UiTest ? 0 : _editor.Settings.StartupVolume;
+        Player.Audio.Volume = startup.Playback.StartupVolume(_editor.Settings.StartupVolume);
         Player.PropertyChanged += Player_PropertyChanged;
         Player.OpenCompleted += Player_OpenCompleted;
 
@@ -203,26 +201,17 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         CropButton.Checked += (_, _) => _advancedSaveWindow?.ShowCrop(true);
         CropButton.Unchecked += (_, _) => _advancedSaveWindow?.ShowCrop(false);
         DefaultTitleBar.Title = AppConstants.ProductName;
-        if (_launchOptions.UiTest)
-        {
-            // Keep the normal track colors, but disconnect the slider from the player.
-            VolumeSlider.ClearValue(Slider.ValueProperty);
-            VolumeSlider.PointerWheelChanged -= VolumeSlider_PointerWheelChanged;
-            VolumeSlider.IsHitTestVisible = false;
-            ExposeMuteState();
-            Player.Audio.PropertyChanged += Audio_PropertyChanged;
-        }
+        startup.Playback.ConfigureVolume(Player, VolumeSlider);
 
         this.ExtendsContentIntoTitleBar = true;
         this.SetTitleBar(DefaultTitleBar);
         WindowAppearance.MatchCaptionButtons(this, DefaultTitleBar);
-        _appearance = new WindowAppearance(settingsFile, user.Appearance, launchOptions.Theme);
+        _appearance = new WindowAppearance(settingsFile, user.Appearance, startup.Theme);
         _appearance.Attach(this);
         VideoSurface.Loaded += (_, _) => UpdateVideoBackground();
         VideoSurface.ActualThemeChanged += (_, _) => UpdateVideoBackground();
         RestoreWindow(appSettings.WindowSettings);
-        var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
-        _encoders = new EncoderCheck(ffmpegFolder, candidates);
+        _encoders = new EncoderCheck(ffmpegFolder, startup.EncoderCandidates);
         _updates.Changed += ShowUpdateNotice;
         Closed += (_, _) =>
         {
@@ -328,11 +317,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void InitializeClip()
     {
-        if (_launchOptions.UiTest)
-        {
-            ExposeMuteState();
-        }
-
+        _startup.Playback.UpdateVolumeStatus(Player, VolumeSlider);
         _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
         UpdateFragmentRange();
         _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
@@ -370,27 +355,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             margin.Left = marginValue;
             FragmentRange.Margin = margin;
             ExportStatus.ShowSelection(fragment);
-            if (_launchOptions.ExposeRange)
-            {
-                var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);
-                var stopMs = (int)(fragment.Stop / TimeSpan.TicksPerMillisecond);
-                AutomationProperties.SetItemStatus(SeekSlider, FormattableString.Invariant($"start={startMs};stop={stopMs}"));
-            }
+            _startup.Playback.UpdateRangeStatus(SeekSlider, fragment);
         });
-    }
-
-    private void Audio_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(Player.Audio.Mute) || e.PropertyName == nameof(Player.Audio.Volume))
-        {
-            DispatcherQueue.TryEnqueue(ExposeMuteState);
-        }
-    }
-
-    private void ExposeMuteState()
-    {
-        var silent = Player.Audio.Mute || Player.Audio.Volume == 0;
-        AutomationProperties.SetItemStatus(VolumeSlider, silent ? "Muted" : "NotMuted");
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -578,10 +544,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         SelectionRectangle.Width = 0;
         SelectionRectangle.Height = 0;
         FragmentRange.Width = 0;
-        if (_launchOptions.ExposeRange)
-        {
-            AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
-        }
+        _startup.Playback.UpdateRangeStatus(SeekSlider, null);
     }
 
     /// <summary>
@@ -1087,20 +1050,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             height
         );
 
-        if (_launchOptions.UiTest)
-        {
-            NoActivateWindow.Show(window);
-        }
-        else
-        {
-            window.Activate();
-        }
-    }
-
-    private void VolumeSlider_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
-    {
-        var delta = e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
-        Player.Audio.Volume = EditorSession.ScrollVolume(Player.Audio.Volume, delta, Player.Config.Audio.VolumeMax);
+        _startup.ShowWindow(window);
     }
 
     private async void DirectoryList_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
