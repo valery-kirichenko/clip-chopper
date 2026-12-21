@@ -8,10 +8,6 @@
         <TextBlock Text="Output file" Style="{ThemeResource SubtitleTextBlockStyle}"/>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
             <CheckBox x:Name="SeparateFile" Content="Write the compressed file separately"/>
-            <ComboBox x:Name="ShareSource" Header="Compressed video source" HorizontalAlignment="Stretch">
-                <x:String>Original recording at the marks</x:String>
-                <x:String>Finished trim from its first frame</x:String>
-            </ComboBox>
             <TextBlock x:Name="ShareHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">

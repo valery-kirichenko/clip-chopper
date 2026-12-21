@@ -3,7 +3,7 @@ using namespace System.Text.Json.Nodes
 
 <#
 .SYNOPSIS
-Copies settings to a new file and groups the flat user preferences from version 2.2.
+Converts the user preferences and export choices from version 2.2 into a new file.
 .EXAMPLE
 pwsh -NoProfile -File .\ClipChopper\Scripts\Convert-UserSettings.ps1 -Path .\settings.json -Destination .\new-settings.json
 #>
@@ -76,6 +76,18 @@ if ($root.ContainsKey('UserSettings')) {
             if (!$group.ContainsKey($name)) { $group[$name] = $value }
         }
     }
+}
+
+# The 2.2 Output page could save both flags without writing the video profile.
+$share = $root['ShareSettings']
+if ($share -is [JsonObject] -and $share.ContainsKey('UseTrimmedFile')) {
+    if (!$root.ContainsKey('VideoSettings') -and
+        $share['SeparateFile']?.GetValueKind() -in 'True', 'False' -and
+        $share['UseTrimmedFile']?.GetValueKind() -in 'True', 'False') {
+        $root['VideoSettings'] = [JsonObject]::new($options)
+        $root['VideoSettings']['Reencode'] = [JsonValue]::Create($true)
+    }
+    $null = $share.Remove('UseTrimmedFile')
 }
 
 $bytes = $utf8.GetBytes($root.ToJsonString([System.Text.Json.JsonSerializerOptions]@{ WriteIndented = $true }))

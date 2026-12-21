@@ -5,5 +5,4 @@ public enum SaveMode
     Trim,
     ShareOnly,
     TrimAndShare,
-    ShareFromTrim,
 }

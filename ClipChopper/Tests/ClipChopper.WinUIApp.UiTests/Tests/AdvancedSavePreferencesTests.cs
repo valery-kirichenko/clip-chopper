@@ -17,6 +17,72 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void CleanProfileCopiesOneTrimInTheSourceFolderAndContainer()
+    {
+        var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings;
+
+        Assert.Equal(SaveMode.Trim, profile.Mode);
+        Assert.Null(profile.OutputExtension);
+        Assert.Null(profile.OutputFolder);
+        Assert.Equal("Trimmed <FILENAME>", profile.Naming.TrimTemplate);
+        Assert.False(File.Exists(_folder.FilePath));
+    }
+
+    [Theory]
+    [InlineData("""{"Encoder":"libx264"}""")]
+    [InlineData("""{"Reencode":false}""")]
+    [InlineData("""{"Reencode":"broken"}""")]
+    [InlineData("""{"Reencode":true,"Encoder":"unknown"}""")]
+    public void OnlyAnExplicitValidReencodeChoiceEnablesCompressionInAVideoSection(string video)
+    {
+        File.WriteAllText(_folder.FilePath, $$"""
+            {
+              "VideoSettings": {{video}},
+              "ShareSettings": { "SeparateFile": true, "UseTrimmedFile": true },
+              "NamingSettings": { "TrimTemplate": "Cut <FILENAME>" },
+              "AudioSettings": { "Mode": "Copy" }
+            }
+            """);
+
+        var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings;
+        Assert.Equal(SaveMode.Trim, profile.Mode);
+        Assert.Equal("Cut <FILENAME>", profile.Naming.TrimTemplate);
+        Assert.Equal(AudioMode.Copy, profile.Audio.Mode);
+    }
+
+    [Fact]
+    public void OutputFlagsAloneDoNotEnableCompression()
+    {
+        File.WriteAllText(_folder.FilePath, """{"ShareSettings":{"SeparateFile":true,"UseTrimmedFile":true}}""");
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
+    }
+
+    [Theory]
+    [InlineData(true, SaveMode.TrimAndShare)]
+    [InlineData(false, SaveMode.ShareOnly)]
+    public void OlderProfilesKeepTheFileChoiceAfterRestart(bool separate, SaveMode expected)
+    {
+        var profile = new
+        {
+            VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "fast" },
+            ShareSettings = new { SeparateFile = separate, UseTrimmedFile = true },
+            AudioSettings = new { Mode = "Selected" },
+        };
+        File.WriteAllText(_folder.FilePath, JsonSerializer.Serialize(profile));
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.Equal(expected, preferences.Settings.Mode);
+        Assert.True(preferences.TrySaveAsDefault(preferences.CreateDraft()));
+
+        var file = new SettingsFile(_folder.Path);
+        var restarted = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
+        Assert.Equal(expected, restarted.Mode);
+        Assert.Equal(profile.VideoSettings.Encoder, restarted.Video.Encoder);
+        Assert.Equal(profile.VideoSettings.Preset, restarted.Video.Preset);
+        Assert.Equal(AudioMode.Selected, restarted.Audio.Mode);
+    }
+
+    [Fact]
     public void SwitchingEncoderKeepsACompatiblePresetAndUsesTheConfiguredFallbackOtherwise()
     {
         const string manual = "fast";
@@ -46,8 +112,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
         draft.SetVideo(draft.Settings.Video with { Reencode = true });
-        draft.SetShare(new ShareSettings(SeparateFile: true, UseTrimmedFile: true));
-        Assert.Equal(SaveMode.ShareFromTrim, draft.Settings.Mode);
+        Assert.Equal(SaveMode.TrimAndShare, draft.Settings.Mode);
 
         draft.SetShare(draft.Settings.Share with { SeparateFile = false });
         Assert.Equal(SaveMode.ShareOnly, draft.Settings.Mode);
@@ -56,9 +121,11 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
 
         Assert.True(preferences.TrySaveAsDefault(draft));
         var restarted = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
+        Assert.Equal(SaveMode.Trim, restarted.Settings.Mode);
         restarted.SetVideo(restarted.Settings.Video with { Reencode = true });
+        Assert.Equal(SaveMode.ShareOnly, restarted.Settings.Mode);
         restarted.SetShare(restarted.Settings.Share with { SeparateFile = true });
-        Assert.Equal(SaveMode.ShareFromTrim, restarted.Settings.Mode);
+        Assert.Equal(SaveMode.TrimAndShare, restarted.Settings.Mode);
     }
 
     [Fact]
@@ -165,7 +232,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetOutputFolder(_folder.Path);
         draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
-        draft.SetShare(new ShareSettings(false, true));
+        draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        draft.SetShare(new ShareSettings(SeparateFile: false));
         draft.SetNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore));
         Assert.True(preferences.TrySaveAsDefault(draft));
         draft.SetNaming(draft.Settings.Naming with { TrimTemplate = "<UNKNOWN>" });
@@ -175,6 +243,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         preferences.SetHistoryEnabled(true);
         Assert.True(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         Assert.Equal(defaults.UserSettings, preferences.TryResetPreferences());
+        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
         Assert.Null(preferences.Settings.HistoryDirectory);
         Assert.False(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         var expected = new AdvancedSavePreferences(defaults, _file);
@@ -192,6 +261,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
             WindowSettings = app.WindowSettings,
         };
         Assert.Equal(expectedApp, restarted);
+        Assert.Equal(SaveMode.Trim, new AdvancedSavePreferences(restarted, _file).Settings.Mode);
         Assert.Equal(_folder.Path, restarted.FFmpegSettings?.ExistingFolder);
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         Assert.Equal("keep", saved.RootElement.GetProperty("Other").GetString());

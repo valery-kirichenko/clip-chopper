@@ -78,6 +78,34 @@ try {
         Assert-ConversionRejected $source $unused $case.Value
     }
     if ($folder.GetFileSystemInfos().Count -ne 3) { throw 'Unexpected files after conversion.' }
+    foreach ($separate in $true, $false) {
+        $profile = @{ ShareSettings = @{ SeparateFile = $separate; UseTrimmedFile = $separate; Extra = 17 } }
+        $json = ConvertTo-Json $profile
+        [IO.File]::WriteAllText($source, $json)
+        $output = Join-Path $folder.FullName "output-$separate.json"
+        & $scriptPath -Path $source -Destination $output
+        $converted = Get-Content -LiteralPath $output -Raw | ConvertFrom-Json
+        if ($converted.VideoSettings.Reencode -ne $true -or $converted.ShareSettings.SeparateFile -ne $separate) {
+            throw 'Lost the MP4 choice from the 2.2 Output page.'
+        }
+        if ($converted.ShareSettings.PSObject.Properties['UseTrimmedFile'] -or $converted.ShareSettings.Extra -ne 17) {
+            throw 'Expected only the obsolete source flag to disappear.'
+        }
+        if ([IO.File]::ReadAllText($source) -cne $json) { throw 'The source changed.' }
+    }
+
+    [IO.File]::WriteAllText($source, '{"ShareSettings":{"SeparateFile":true,"UseTrimmedFile":false},"VideoSettings":{"Reencode":false}}')
+    & $scriptPath -Path $source -Destination $unused
+    $converted = Get-Content -LiteralPath $unused -Raw | ConvertFrom-Json
+    if ($converted.VideoSettings.Reencode -ne $false -or $converted.ShareSettings.PSObject.Properties['UseTrimmedFile']) {
+        throw 'An explicit video choice must take precedence.'
+    }
+    [IO.File]::WriteAllText($source, '{"ShareSettings":{"SeparateFile":true}}')
+    $partial = Join-Path $folder.FullName 'partial.json'
+    & $scriptPath -Path $source -Destination $partial
+    if ((Get-Content -LiteralPath $partial -Raw | ConvertFrom-Json).VideoSettings) {
+        throw 'A single output flag must not enable compression.'
+    }
     Write-Output 'User settings migration tests passed.'
 } finally {
     $folder.Delete($true)

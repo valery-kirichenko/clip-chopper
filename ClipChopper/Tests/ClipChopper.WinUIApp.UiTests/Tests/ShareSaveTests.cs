@@ -109,8 +109,6 @@ public sealed class ShareSaveTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.Page.MarkRange(StartMs, EndMs);
         var advanced = app.OpenAdvancedSave();
-        advanced.SelectTab("Output");
-        advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
         advanced.SelectTab("Audio");
         const string mix = "Mix selected tracks into one";
         Assert.True(advanced.IsOptionSelected(mix));
@@ -156,7 +154,7 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Preview");
         Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
         advanced.ShowCommands();
-        Assert.Contains("[0:1][0:3]amix=inputs=2", advanced.WaitForText("Commands"));
+        Assert.Contains("[0:0][0:2]amix=inputs=2", advanced.WaitForText("Commands"));
 
         var trim = Save(app, settings, "selected.mkv");
         using var original = Probe(trim);
@@ -244,21 +242,21 @@ public sealed class ShareSaveTests
         Assert.Equal("aac", audio.GetProperty("codec_name").GetString());
     }
 
-    [UiTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ShareStartsAtTheMarkOrAtTheBeginningOfTheFinishedTrim(bool fromTrim)
+    [UiFact]
+    public void LegacyTwoFileProfileStartsTheMp4AtTheMarkEvenWhenTheTrimStartsEarlier()
     {
         using var settings = new TestSettingsFolder();
-        WriteCpuProfile(settings);
+        File.WriteAllText(settings.FilePath, """
+            {
+              "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "ultrafast" },
+              "ShareSettings": { "SeparateFile": true, "UseTrimmedFile": true }
+            }
+            """);
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
         advanced.SelectOption("MKV");
-        if (fromTrim)
-        {
-            advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
-        }
+        Assert.Contains("marked frame", advanced.ShareHint);
 
         // The MKV trim starts at the preceding keyframe, half a second before this mark.
         const int offset = 500;
@@ -267,11 +265,11 @@ public sealed class ShareSaveTests
         using var copy = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = copy.RootElement.GetProperty("streams").EnumerateArray();
         var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
-        AssertMarkedDuration(video, 4 * MainWindowPage.FrameToleranceMs, fromTrim ? StartMs : StartMs + offset);
+        AssertMarkedDuration(video, 4 * MainWindowPage.FrameToleranceMs, StartMs + offset);
     }
 
     [UiFact]
-    public void EncodingTheTrimKeepsTheSelectedTrackAfterStreamReordering()
+    public void ShareKeepsTheSelectedSourceTrackWhenTheTrimReordersStreams()
     {
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
@@ -312,7 +310,6 @@ public sealed class ShareSaveTests
             var advanced = app.OpenAdvancedSave();
             advanced.SelectTab("Output");
             advanced.SelectOption("WEBM");
-            advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
             advanced.ToggleSeparateFile();
             advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
@@ -351,8 +348,6 @@ public sealed class ShareSaveTests
         advanced.ToggleSeparateFile();
         Assert.True(advanced.HasControl("FileTypes"));
         Assert.Contains("same crop", advanced.ShareHint);
-        advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
-        Assert.Contains("from that trim", advanced.ShareHint);
         advanced.ToggleSeparateFile();
 
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
@@ -378,6 +373,11 @@ public sealed class ShareSaveTests
         }
         advanced.SelectOption("Keep as is (faster)");
         advanced.SelectTab("Output");
+        Assert.Contains("only the trim", advanced.ShareHint);
+        app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        Assert.Contains("only the cropped trim", advanced.ShareHint);
+        Assert.False(advanced.HasControl("SeparateFile"));
+        app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
         Assert.Contains("only the trim", advanced.ShareHint);
 
         var trim = Save(app, settings);

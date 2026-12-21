@@ -19,20 +19,4 @@ public sealed record ClipStreams(
             (extension == VideoExtension.Mp4 && track.IsBinary));
         return Video.Concat(Audio).Concat(Subtitles).Concat(data.Select(track => track.Index));
     }
-
-    internal AudioSelection AudioInTrim(AudioSelection selection)
-    {
-        if (selection.Mode == AudioMode.Copy || selection.StreamIndices is not { } selected)
-        {
-            return selection;
-        }
-
-        // ForTrim puts video first, then all audio tracks in player order.
-        var indices = new Dictionary<int, int>();
-        for (var position = 0; position < Audio.Count; position++)
-        {
-            indices.Add(Audio[position], Video.Count + position);
-        }
-        return selection with { StreamIndices = selected.Select(id => indices[id]).ToArray() };
-    }
 }

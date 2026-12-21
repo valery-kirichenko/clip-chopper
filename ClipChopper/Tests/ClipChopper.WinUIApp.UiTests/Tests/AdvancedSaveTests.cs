@@ -86,6 +86,9 @@ public sealed class AdvancedSaveTests
         advanced.SelectTab("Output");
         Assert.True(advanced.IsOptionSelected("Same as source"));
         Assert.True(advanced.ShowsOnlyHeading("Output file", audioHeading));
+        advanced.Capture("quick-save-output");
+        Assert.Contains("only the trim", advanced.ShareHint);
+        Assert.False(advanced.HasControl("SeparateFile"));
         Assert.True(advanced.HasSaveButton);
 
         app.Page.SeekTo(TestClipFixture.StartMs);

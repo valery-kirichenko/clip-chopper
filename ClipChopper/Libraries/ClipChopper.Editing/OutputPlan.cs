@@ -95,7 +95,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
             first = PlannedFile.Picked(selection, extension, firstToken);
         }
 
-        var second = mode is SaveMode.TrimAndShare or SaveMode.ShareFromTrim
+        var second = mode == SaveMode.TrimAndShare
             ? Automatic(naming.ShareTemplate, VideoExtension.Mp4, secondToken, first.FullPath)
             : null;
         return new OutputPlan(first, second, fallback);

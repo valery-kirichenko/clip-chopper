@@ -27,7 +27,7 @@ internal static class ExportPublication
         var settings = Defaults() with
         {
             Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", BitrateKbps = null },
-            Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: false),
+            Share = new ShareSettings(SeparateFile: true),
         };
         return SaveAsync(settings, picked, progress);
     }

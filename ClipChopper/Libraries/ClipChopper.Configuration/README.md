@@ -11,10 +11,10 @@
 | [UserSettings.Appearance](AppearanceSettings.cs) | `Theme` defaults to `System` and also accepts `Light` or `Dark`. `UseMicaAlt` changes the backdrop independently and defaults to false. |
 | [UserSettings.Saving](SavingSettings.cs) | `OutputExtension` and `OutputFolder` set the default type and folder. A null value uses the source type or folder. `SaveHistoryEnabled` turns on [save history](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#save-history). |
 | [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |
-| [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
+| [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. By default, `Reencode` is false and Save writes one trim. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |
 | [AudioSettings](AudioSettings.cs) | `Mode` controls the share copy. `Mix` combines the checked tracks into one AAC track. `Copy` keeps all tracks. `Selected` copies the tracks you choose separately. |
-| [ShareSettings](../ClipChopper.Domain/ShareSettings.cs) | With Re-encode, `SeparateFile` keeps the trim alongside the MP4. `UseTrimmedFile` takes the whole trim as the MP4 input. Without a trim, the MP4 always uses the original marks. |
+| [ShareSettings](../ClipChopper.Domain/ShareSettings.cs) | With Re-encode, `SeparateFile` keeps the trim alongside the MP4. The MP4 always uses the original marks. |
 
 Advanced Save starts with all tracks checked. Switching modes keeps the selection for the current recording.
 **Save as default** keeps the mode without track numbers. Quick Save uses all tracks for `Mix` and no tracks for `Selected`.

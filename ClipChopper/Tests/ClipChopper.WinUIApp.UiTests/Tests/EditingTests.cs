@@ -129,7 +129,7 @@ public sealed class EditingTests
         var settings = preferences.Settings with
         {
             Video = preferences.Settings.Video with { Reencode = true },
-            Share = new ShareSettings(SeparateFile: false, UseTrimmedFile: false),
+            Share = new ShareSettings(SeparateFile: false),
             Naming = preferences.Settings.Naming with { ShareTemplate = "<FILENAME>.share" },
             OutputExtension = VideoExtension.Mkv,
         };
@@ -162,7 +162,7 @@ public sealed class EditingTests
         var settings = preferences.Settings with
         {
             Video = preferences.Settings.Video with { Reencode = true },
-            Share = new ShareSettings(true, false),
+            Share = new ShareSettings(SeparateFile: true),
             Naming = preferences.Settings.Naming with { ShareTemplate = template },
         };
         using var encoders = new EncoderCheck(folder.Path, []);

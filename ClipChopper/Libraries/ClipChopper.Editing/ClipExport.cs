@@ -144,7 +144,6 @@ public sealed class ClipExport
             cancellationToken.ThrowIfCancellationRequested();
             crop = _crop ? crop : null;
             var plan = Plan(range, crop, pickedFile);
-            var source = _source.File.FullName;
 
             if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
@@ -155,14 +154,14 @@ public sealed class ClipExport
             using var output = new PendingOutput(plan.First);
             if (Mode == SaveMode.ShareOnly)
             {
-                await EncodeAsync(source, output, _settings.Audio, range);
+                await EncodeAsync(output);
                 var outputPath = Publish(output, share: true);
                 _log.Succeeded(stage, save);
                 return new ExportResult(trim, outputPath, historyWarning);
             }
 
             await ClipTrimmer.TrimAsync(
-                source,
+                _source.File.FullName,
                 output.TemporaryPath,
                 range.Start,
                 range.Stop,
@@ -188,15 +187,7 @@ public sealed class ClipExport
             }
 
             using var copy = new PendingOutput(plan.Second);
-            if (Mode == SaveMode.ShareFromTrim)
-            {
-                await EncodeAsync(trim, copy, streams.AudioInTrim(_settings.Audio), null);
-            }
-            else
-            {
-                await EncodeAsync(source, copy, _settings.Audio, range);
-            }
-
+            await EncodeAsync(copy);
             var copyPath = Publish(copy, share: true);
             _log.Succeeded(stage, save);
             return new ExportResult(trim, copyPath, historyWarning);
@@ -236,15 +227,15 @@ public sealed class ClipExport
             return path;
         }
 
-        Task EncodeAsync(string input, PendingOutput output, AudioSelection audio, EncodingRange? marks)
+        Task EncodeAsync(PendingOutput output)
         {
             return ShareEncoder.EncodeAsync(
-                input,
+                _source.File.FullName,
                 output.TemporaryPath,
                 _settings.Video,
-                audio,
+                _settings.Audio,
                 progress,
-                marks,
+                range,
                 crop,
                 cancellationToken
             );

@@ -35,7 +35,7 @@ public sealed class ExportCancellationTests
         {
             HistoryDirectory = user.Path,
             Video = new VideoSettings(true, "libx264") { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
-            Share = new ShareSettings(separateFile, UseTrimmedFile: false),
+            Share = new ShareSettings(separateFile),
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
         await RunSafety.WaitForEncodersAsync(encoders);
