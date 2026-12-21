@@ -41,7 +41,7 @@ public sealed class ClipOpenStateTests
         var pending = new TaskCompletionSource<AudioTrackMetadata[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         var context = new ClosedSynchronizationContext();
         var previous = SynchronizationContext.Current;
-        Task<ClipOpenState.AudioTrackNames> loading;
+        Task<AudioTrackNames> loading;
         try
         {
             SynchronizationContext.SetSynchronizationContext(context);

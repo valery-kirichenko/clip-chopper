@@ -327,7 +327,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             }
         });
 
-        void QueueTrackNames(Task<ClipOpenState.AudioTrackNames> loading)
+        void QueueTrackNames(Task<AudioTrackNames> loading)
         {
             if (loading.Exception is { } failure)
             {
@@ -343,7 +343,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void ApplyTrackNames(ClipOpenState.AudioTrackNames names)
+    private void ApplyTrackNames(AudioTrackNames names)
     {
         if (_closing || !names.TryApply())
         {
