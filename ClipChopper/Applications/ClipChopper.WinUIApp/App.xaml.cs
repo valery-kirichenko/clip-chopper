@@ -78,8 +78,13 @@ public partial class App : Application
 
         var ready = (FFmpegStartup.Ready)result;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = ready.Folder });
-        var window = new MainWindow(_launchOptions, ready.File, ready.Settings, ready.Folder);
+        var updates = new UpdateSession(ready.File, ready.Settings.UserSettings.Updates, _paths.SettingsDirectory);
+        var window = new MainWindow(_launchOptions, ready.File, ready.Settings, ready.Folder, updates);
         Show(window);
+        if (!_launchOptions.UiTest)
+        {
+            window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, updates.Start);
+        }
         setup?.Close();
         Operations.Succeeded(Operation.Startup);
 

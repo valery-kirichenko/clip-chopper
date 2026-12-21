@@ -22,6 +22,7 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
             Editor = input.Editor?.Bind(defaults.Editor) ?? defaults.Editor,
             Appearance = input.Appearance?.Bind(defaults.Appearance) ?? defaults.Appearance,
             Saving = input.Saving?.Bind() ?? defaults.Saving,
+            Updates = input.Updates?.Bind() ?? defaults.Updates,
         };
         var result = Validate(user);
         if (result.IsValid)
@@ -55,6 +56,7 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
             {
                 OutputFolder = Invalid(nameof(user.Saving), nameof(user.Saving.OutputFolder)) ? null : user.Saving.OutputFolder,
             },
+            Updates = user.Updates,
         };
     }
 }

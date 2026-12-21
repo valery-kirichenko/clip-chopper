@@ -8,6 +8,12 @@ namespace ClipChopper.Configuration;
 
 public sealed partial class SettingsFile
 {
+    public bool TrySaveUpdates(UpdateSettings updates) =>
+        TrySaveUser(nameof(UserSettings.Updates), new JsonObject
+        {
+            [nameof(UpdateSettings.CheckDaily)] = updates.CheckDaily,
+        });
+
     public bool TrySavePreviousPath(string path) =>
         SettingsPaths.IsAbsoluteFolder(path) && TrySaveFileChoice(nameof(FilesSettings.PreviousPath), path);
 
@@ -79,6 +85,7 @@ public sealed partial class SettingsFile
             nameof(EditorSettings.StartupVolume)
         );
         RemoveUserKeys(settings, nameof(UserSettings.Appearance), nameof(AppearanceSettings.Theme), nameof(AppearanceSettings.UseMicaAlt));
+        RemoveUserKeys(settings, nameof(UserSettings.Updates), nameof(UpdateSettings.CheckDaily));
         RemoveUserKeys(
             settings,
             nameof(UserSettings.Saving),

@@ -43,6 +43,33 @@ public sealed class SettingsWindowTests
     }
 
     [UiFact]
+    public void DailyUpdateChecksAreOptionalAndResetToManual()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var page = app.OpenSettings();
+        page.Select("AboutTab");
+        WaitFor(() => page.IsVisible("CheckUpdates"));
+        var daily = page.Find("DailyUpdates").Patterns.Toggle.Pattern;
+        Assert.Equal(ToggleState.Off, daily.ToggleState.Value);
+        Assert.True(page.Find("CheckUpdates").IsEnabled);
+        page.Capture("about-updates");
+        daily.Toggle();
+        WaitFor(() => file.LoadAsUser().UserSettings.Updates.CheckDaily);
+        page.Resize(360, 520);
+        Assert.True(page.Bounds.Contains(page.Find("DailyUpdates").BoundingRectangle));
+        page.Capture("about-updates-narrow");
+        page.Select("GeneralTab");
+        page.Invoke("ResetPreferences");
+        page.Invoke("ConfirmReset");
+        WaitFor(() => !file.LoadAsUser().UserSettings.Updates.CheckDaily);
+        page.Select("AboutTab");
+        Assert.Equal(ToggleState.Off, page.Find("DailyUpdates").Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.True(page.Find("CheckUpdates").IsEnabled);
+    }
+
+    [UiFact]
     public void ReusesSettingsOnTheEditorDisplayAndClosesItWithTheEditor()
     {
         using var folder = new TestSettingsFolder();

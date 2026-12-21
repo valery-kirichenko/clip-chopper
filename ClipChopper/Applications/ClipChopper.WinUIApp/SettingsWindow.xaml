@@ -138,6 +138,17 @@
                                 <TextBlock x:Name="ProductVersion" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Grid>
+                        <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
+                            <Button x:Name="CheckUpdates" Content="Check for updates" Click="CheckUpdates_Click"/>
+                            <CheckBox x:Name="DailyUpdates" Content="Check GitHub daily" Click="DailyUpdates_Click"
+                                      ToolTipService.ToolTip="Stable builds check while Clip Chopper is open."/>
+                            <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <StackPanel x:Name="ReleaseActions" Orientation="Horizontal" Visibility="Collapsed" Spacing="8">
+                                <HyperlinkButton x:Name="ViewRelease" Content="View release"/>
+                                <Button Content="Dismiss" Click="DismissUpdate_Click"/>
+                            </StackPanel>
+                        </StackPanel>
                         <StackPanel Style="{StaticResource SaveCard}">
                             <TextBlock Text="Authors" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
                             <TextBlock x:Name="Authors" Text="Valery Kirichenko and Vasily Vasilyev" TextWrapping="Wrap"/>

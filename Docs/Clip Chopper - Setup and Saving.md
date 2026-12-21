@@ -53,6 +53,16 @@ Open **More > Settings > Appearance**. **System** follows Windows. **Light** or 
 Use **Mica Alt** for a stronger desktop tint on supported systems. With transparency off, Windows can show a solid background.
 **Reset to defaults** in General restores System and turns Mica Alt off.
 
+### Check for updates
+
+Open **More > Settings > About** and select **Check for updates**. If a newer stable version is available, **View release** opens its GitHub page.
+You choose whether to download and install it.
+
+Turn on **Check GitHub daily** to let a stable build check while the app is open. The editor shows each new version in the title bar once.
+The check sends GitHub the app name and exposes your IP address. It sends no recording details.
+The app keeps the last check and release information in `updates.json` beside `settings.json`.
+Turn the option off or reset preferences to stop automatic checks. You can still check manually.
+
 ### Import settings from 1.5 or 2.0
 
 From version 2.1, Clip Chopper stores [your preferences](https://github.com/valery-kirichenko/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
