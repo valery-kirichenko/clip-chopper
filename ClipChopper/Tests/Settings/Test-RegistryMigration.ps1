@@ -27,29 +27,50 @@ try {
         throw 'Missing sort attribute'
     }
     $first = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
-    if ($first.UserSettings.PreviousPath -ne $values.PreviousPath -or $first.UserSettings.SortKind -ne 'Descending' -or
-        $first.UserSettings.PSObject.Properties['SortAttribute']) { throw 'First import' }
+    if ($first.UserSettings.Files.PreviousPath -ne $values.PreviousPath -or $first.UserSettings.Files.SortKind -ne 'Descending' -or
+        $first.UserSettings.Files.PSObject.Properties['SortAttribute'] -or
+        $first.UserSettings.PSObject.Properties['PreviousPath']) { throw 'First import' }
 
-    $existing = '{"usersettings":{"previouspath":"D:\\Clips","OutputExtension":".mov"},"FFmpegSettings":{"TestedVersion":"9.1"},"Other":[1,2]}'
+    $existing = @'
+{
+    "usersettings": {
+        "files": { "previouspath": "D:\\Clips", "Other": true },
+        "Editor": { "StartupVolume": 37 },
+        "Saving": { "OutputExtension": ".mov" }
+    },
+    "FFmpegSettings": { "TestedVersion": "9.1" },
+    "Other": [1, 2]
+}
+'@
     [IO.File]::WriteAllText($path, $existing)
     $values = [pscustomobject]@{ PreviousPath = 'C:\Videos'; SortKind = 'Ascending'; SortAttribute = 'Date' }
     & $scriptPath
     $content = [IO.File]::ReadAllText($path)
     $saved = $content | ConvertFrom-Json
-    if ($saved.UserSettings.PreviousPath -ne 'D:\Clips' -or $saved.UserSettings.OutputExtension -ne '.mov' -or
-        $saved.UserSettings.SortKind -ne 'Ascending' -or $saved.UserSettings.SortAttribute -ne 'Date' -or
+    if ($saved.UserSettings.Files.PreviousPath -ne 'D:\Clips' -or $saved.UserSettings.Saving.OutputExtension -ne '.mov' -or
+        $saved.UserSettings.Files.SortKind -ne 'Ascending' -or $saved.UserSettings.Files.SortAttribute -ne 'Date' -or
+        !$saved.UserSettings.Files.Other -or $saved.UserSettings.Editor.StartupVolume -ne 37 -or
         $saved.FFmpegSettings.TestedVersion -ne '9.1' -or ($saved.Other -join ',') -ne '1,2') { throw 'Existing values' }
 
     & $scriptPath
     if ([IO.File]::ReadAllText($path) -cne $content) { throw 'Repeated import changed the file' }
 
-    [IO.File]::WriteAllText($path, '{"UserSettings":null,"UserSettings:SortKind":"Descending"}')
+    [IO.File]::WriteAllText($path, '{"UserSettings":null,"UserSettings:Files:SortKind":"Descending"}')
     & $scriptPath
     $saved = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
-    if ($saved.UserSettings.SortKind -or $saved.'UserSettings:SortKind' -ne 'Descending' -or
-        $saved.UserSettings.SortAttribute -ne 'Date') { throw 'Flat key or empty section' }
+    if ($saved.UserSettings.Files.PSObject.Properties['SortKind'] -or $saved.'UserSettings:Files:SortKind' -ne 'Descending' -or
+        $saved.UserSettings.Files.SortAttribute -ne 'Date') { throw 'Flat key or empty section' }
 
-    foreach ($invalid in '{', '[]', '{"UserSettings":false}', '{"UserSettings":{"SortKind":"A","sortkind":"B"}}') {
+    $mixed = '{"UserSettings":{"Files":null,"Files:SortKind":"Descending"},"UserSettings:Files":{"SortAttribute":"Size"}}'
+    [IO.File]::WriteAllText($path, $mixed)
+    & $scriptPath
+    $saved = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    if ($saved.UserSettings.'Files:SortKind' -ne 'Descending' -or $saved.'UserSettings:Files'.SortAttribute -ne 'Size' -or
+        $saved.UserSettings.Files.PSObject.Properties['SortKind'] -or $saved.UserSettings.Files.PSObject.Properties['SortAttribute'] -or
+        $saved.UserSettings.Files.PreviousPath -ne $values.PreviousPath) { throw 'Mixed keys' }
+
+    foreach ($invalid in '{', '[]', '{"UserSettings":false}', '{"UserSettings":{"Files":false}}',
+        '{"UserSettings:Files":[]}', '{"UserSettings":{"Files":{"SortKind":"A","sortkind":"B"}}}') {
         [IO.File]::WriteAllText($path, $invalid)
         $failed = $false
         try { & $scriptPath } catch { $failed = $true }

@@ -21,7 +21,7 @@ public sealed class NamingSettingsTests : IDisposable
         var defaults = _file.LoadAsUser().NamingSettings;
         const string custom = "Match <FILENAME>";
         File.WriteAllText(_folder.FilePath, $$"""
-            { "NamingSettings": { "TrimTemplate": "{{custom}}" }, "UserSettings": { "OutputExtension": ".mov" } }
+            { "NamingSettings": { "TrimTemplate": "{{custom}}" }, "UserSettings": { "Saving": { "OutputExtension": ".mov" } } }
             """);
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         Assert.Equal(defaults with { TrimTemplate = custom }, preferences.Settings.Naming);
@@ -34,7 +34,7 @@ public sealed class NamingSettingsTests : IDisposable
 
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(edited, restarted.NamingSettings);
-        Assert.Equal(VideoExtension.Mov, restarted.UserSettings.OutputExtension);
+        Assert.Equal(VideoExtension.Mov, restarted.UserSettings.Saving.OutputExtension);
     }
 
     [Fact]

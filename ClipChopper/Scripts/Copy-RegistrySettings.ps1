@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 <#
 .SYNOPSIS
-Copies the last folder and sort order from the old Clip Chopper registry key.
+Copies the last folder and sort order from the old registry key to UserSettings.Files.
 .EXAMPLE
 Close Clip Chopper. From the repository root, run:
 pwsh -NoProfile -File .\ClipChopper\Scripts\Copy-RegistrySettings.ps1
@@ -35,14 +35,23 @@ $section = 'UserSettings'
 if ($null -eq $root[$section]) { $root[$section] = [System.Text.Json.Nodes.JsonObject]::new($options) }
 $user = $root[$section]
 if ($user -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected an object for $section in $path." }
+$filesSection = "${section}:Files"
+$flatFiles = $root[$filesSection]
+if ($null -ne $flatFiles -and $flatFiles -isnot [System.Text.Json.Nodes.JsonObject]) {
+    throw "Expected an object for $filesSection in $path."
+}
+if ($null -eq $user['Files']) { $user['Files'] = [System.Text.Json.Nodes.JsonObject]::new($options) }
+$files = $user['Files']
+if ($files -isnot [System.Text.Json.Nodes.JsonObject]) { throw "Expected an object for $section.Files in $path." }
 
 $copied = foreach ($name in 'PreviousPath', 'SortAttribute', 'SortKind') {
     if ($old.$name -isnot [string] -or [string]::IsNullOrWhiteSpace($old.$name)) {
         Write-Information "No text value for $name." -InformationAction Continue
-    } elseif ($user.ContainsKey($name) -or $root.ContainsKey("${section}:$name")) {
-        Write-Information "Kept $section.$name." -InformationAction Continue
+    } elseif ($files.ContainsKey($name) -or $user.ContainsKey("Files:$name") -or
+              $root.ContainsKey("${filesSection}:$name") -or ($null -ne $flatFiles -and $flatFiles.ContainsKey($name))) {
+        Write-Information "Kept $section.Files.$name." -InformationAction Continue
     } else {
-        $user[$name] = [System.Text.Json.Nodes.JsonValue]::Create([string]$old.$name)
+        $files[$name] = [System.Text.Json.Nodes.JsonValue]::Create([string]$old.$name)
         $name
     }
 }

@@ -53,7 +53,11 @@ public sealed class SaveIntegrationTests
         var oldHistory = SavedOutput.HistoryPath(other.Path);
         const string oldLine = "{\"ClipChopper\":1,\"Source\":\"old.mp4\",\"Output\":\"earlier.mp4\"}\n";
         File.WriteAllText(oldHistory, oldLine);
-        var options = new { UserSettings = new { SaveHistoryEnabled = enabled }, VideoSettings = new { Reencode = false } };
+        var options = new
+        {
+            UserSettings = new { Saving = new { SaveHistoryEnabled = enabled } },
+            VideoSettings = new { Reencode = false },
+        };
         File.WriteAllText(user.FilePath, JsonSerializer.Serialize(options));
         var file = new SettingsFile(user.Path);
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;

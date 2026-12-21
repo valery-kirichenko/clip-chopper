@@ -62,7 +62,7 @@ public sealed class QuickSaveTests
         using var clip = new TestClipFixture(twoAudioTracks: true);
         var options = new
         {
-            UserSettings = new { StartupVolume = 0 },
+            UserSettings = new { Editor = new { StartupVolume = 0 } },
             VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "ultrafast" },
         };
         File.WriteAllText(settings.FilePath, JsonSerializer.Serialize(options));
@@ -104,7 +104,11 @@ public sealed class QuickSaveTests
         var input = source.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Contains(input, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
         Assert.Contains(input, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
-        var options = new { UserSettings = new { OutputExtension = extension }, VideoSettings = new { Reencode = false } };
+        var options = new
+        {
+            UserSettings = new { Saving = new { OutputExtension = extension } },
+            VideoSettings = new { Reencode = false },
+        };
         File.WriteAllText(settings.FilePath, JsonSerializer.Serialize(options));
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.Page.MarkRange(StartMs, EndMs);
@@ -137,7 +141,7 @@ public sealed class QuickSaveTests
         using var settings = new TestSettingsFolder();
         using var folder = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: false);
-        File.WriteAllText(settings.FilePath, """{"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":false}}""");
+        File.WriteAllText(settings.FilePath, """{"UserSettings":{"Saving":{"SaveHistoryEnabled":true}},"VideoSettings":{"Reencode":false}}""");
         var name = Path.ChangeExtension($"Trimmed {clip.FileName}", ".mkv");
         using (var app = clip.OpenInAppWithSettings(settings.Path))
         {
@@ -161,7 +165,7 @@ public sealed class QuickSaveTests
         advanced.SelectTab("Output");
         advanced.UseSourceFolder();
         advanced.Close();
-        var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings;
+        var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving;
         Assert.Null(saved.OutputFolder);
         Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
@@ -180,7 +184,7 @@ public sealed class QuickSaveTests
         File.WriteAllText(settings.FilePath, """
             {
               "VideoSettings": { "Reencode": true, "Encoder": "libx264", "Preset": "ultrafast", "Height": 480 },
-              "UserSettings": { "OutputExtension": ".webm", "SaveHistoryEnabled": true },
+              "UserSettings": { "Saving": { "OutputExtension": ".webm", "SaveHistoryEnabled": true } },
               "NamingSettings": { "ShareTemplate": "<FILENAME>.share", "Suffix": "Underscore" },
               "ShareSettings": { "SeparateFile": false, "UseTrimmedFile": true }
             }
@@ -212,7 +216,7 @@ public sealed class QuickSaveTests
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
         File.WriteAllText(settings.FilePath, """
-            {"UserSettings":{"SaveHistoryEnabled":true},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
+            {"UserSettings":{"Saving":{"SaveHistoryEnabled":true}},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
             """);
         var existing = clip.CopyClipAs("game.mp4");
         var directory = Path.GetDirectoryName(clip.ClipPath)!;

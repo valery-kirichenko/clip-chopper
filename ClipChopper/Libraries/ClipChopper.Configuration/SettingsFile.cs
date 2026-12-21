@@ -16,7 +16,7 @@ internal sealed class NamingSettingsInput
     public string? Suffix { get; set; }
 }
 
-public sealed class SettingsFile
+public sealed partial class SettingsFile
 {
     public static string FileName => AppConstants.SettingsFileName;
     private readonly string? _directory;
@@ -161,44 +161,6 @@ public sealed class SettingsFile
             : null;
     }
 
-    public bool TrySavePreviousPath(string path) => TrySave(nameof(UserSettings.PreviousPath), path);
-
-    public bool TrySaveEditor(EditorSettings editor)
-    {
-        return EditorSettings.PaneWidths.Contains(editor.FilesPaneWidth) &&
-            Enum.IsDefined(editor.PreciseSeeking) &&
-            editor.StartupVolume is >= 0 and <= EditorSettings.MaximumVolume &&
-            TrySave(nameof(UserSettings), new JsonObject
-            {
-                [nameof(EditorSettings.FilesPaneWidth)] = editor.FilesPaneWidth,
-                [nameof(EditorSettings.PreciseSeeking)] = editor.PreciseSeeking.ToString(),
-                [nameof(EditorSettings.StartupVolume)] = editor.StartupVolume,
-            });
-    }
-
-    internal bool TrySaveHistoryEnabled(bool enabled)
-    {
-        return TrySave(nameof(UserSettings), new JsonObject { [nameof(UserSettings.SaveHistoryEnabled)] = enabled });
-    }
-
-    public bool TrySaveSortAttribute(SortAttributeEnum attribute) => TrySave(nameof(UserSettings.SortAttribute), attribute.ToString());
-
-    public bool TrySaveSortKind(SortKindEnum kind) => TrySave(nameof(UserSettings.SortKind), kind.ToString());
-
-    private bool TrySave(string key, string? value)
-    {
-        return TrySave(nameof(UserSettings), new JsonObject { [key] = value });
-    }
-
-    public bool TrySaveOutput(VideoExtension? extension, string? folder)
-    {
-        return TrySave(nameof(UserSettings), new JsonObject
-        {
-            [nameof(UserSettings.OutputExtension)] = extension?.Suffix,
-            [nameof(UserSettings.OutputFolder)] = folder,
-        });
-    }
-
     internal bool TrySaveNaming(NamingSettings naming)
     {
         return TrySave(nameof(NamingSettings), new JsonObject
@@ -231,7 +193,7 @@ public sealed class SettingsFile
 
     public bool TrySaveFFmpegFolder(string folder)
     {
-        return FFmpegSettingsValidator.IsAbsoluteFolder(folder) &&
+        return SettingsPaths.IsAbsoluteFolder(folder) &&
             TrySave(nameof(FFmpegSettings), new JsonObject { [nameof(FFmpegSettings.ExistingFolder)] = folder });
     }
 
@@ -249,26 +211,18 @@ public sealed class SettingsFile
                 RemoveSection(settings, section);
             }
 
-            var user = settings[nameof(UserSettings)] as JsonObject;
-            string[] keys =
-            [
-                nameof(UserSettings.OutputExtension), nameof(UserSettings.OutputFolder),
-                nameof(UserSettings.SortAttribute), nameof(UserSettings.SortKind),
-                nameof(UserSettings.SaveHistoryEnabled),
-                nameof(EditorSettings.FilesPaneWidth), nameof(EditorSettings.PreciseSeeking), nameof(EditorSettings.StartupVolume),
-            ];
-            foreach (var key in keys)
-            {
-                user?.Remove(key);
-                RemoveSection(settings, ConfigurationPath.Combine(nameof(UserSettings), key));
-            }
-
+            ResetUserChoices(settings);
             return true;
         });
     }
 
-    private static void RemoveSection(JsonObject settings, string section)
+    private static void RemoveSection(JsonObject? settings, string section)
     {
+        if (settings == null)
+        {
+            return;
+        }
+
         // The configuration binder also reads flat keys such as "VideoSettings:Encoder".
         settings.Remove(section);
         var prefix = section + ConfigurationPath.KeyDelimiter;
