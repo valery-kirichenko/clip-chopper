@@ -4,6 +4,7 @@
     Title="Settings"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ClipChopper.WinUIApp"
     xmlns:converters="using:CommunityToolkit.WinUI.Converters">
 
     <Window.SystemBackdrop>
@@ -33,6 +34,7 @@
                         <FontIcon Glyph="&#xE790;"/>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem x:Name="SavingTab" Content="Saving" Icon="Save"/>
                 <NavigationViewItem x:Name="AboutTab" Content="About">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;"/>
@@ -128,6 +130,8 @@
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
+
+                    <local:SavingPage x:Name="Saving" Visibility="{Binding IsSelected, ElementName=SavingTab, Converter={StaticResource PageVisibility}}"/>
 
                     <StackPanel Spacing="16" Visibility="{Binding IsSelected, ElementName=AboutTab, Converter={StaticResource PageVisibility}}">
                         <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>

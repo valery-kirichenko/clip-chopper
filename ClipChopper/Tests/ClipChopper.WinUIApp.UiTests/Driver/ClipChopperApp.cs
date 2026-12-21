@@ -146,7 +146,7 @@ public sealed class ClipChopperApp : IDisposable
         return OpenPicker(button, _windowHandle, picker.ToString(), picker == PickerButton.SaveClip ? Page.SaveButton : null);
     }
 
-    public AutomationElement OpenSaveAsCommand()
+    private AutomationElement OpenSaveAsCommand()
     {
         Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
         return FindMenuItem(_automation.ConditionFactory.ByAutomationId("SaveAsMenuItem"));
@@ -209,6 +209,17 @@ public sealed class ClipChopperApp : IDisposable
         Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
         var menuItem = FindMenuItem(_automation.ConditionFactory.ByAutomationId("AdvancedSaveMenuItem"));
         menuItem.Patterns.Invoke.Pattern.Invoke();
+        return WaitForAdvancedSave();
+    }
+
+    internal AdvancedSavePage OpenAdvancedSave(SettingsPage settings)
+    {
+        settings.Invoke("OpenAdvancedSave");
+        return WaitForAdvancedSave();
+    }
+
+    private AdvancedSavePage WaitForAdvancedSave()
+    {
         return new AdvancedSavePage(FindSecondaryWindow("Advanced Save"));
     }
 

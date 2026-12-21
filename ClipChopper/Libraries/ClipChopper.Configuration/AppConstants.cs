@@ -10,6 +10,7 @@ public static class AppConstants
         ?? throw new InvalidOperationException("The product name is missing from the assembly.");
     public static string SettingsFileName { get; } = ReadMetadata(nameof(SettingsFileName));
     public const string DisplayName = "Clip Chopper";
+    public const string HistoryFileName = "ClipChopper.saves.jsonl";
 
     public const string FFmpegDirectoryName = "FFmpeg";
     public static string FFmpegRepository { get; } = ReadMetadata(nameof(FFmpegRepository));

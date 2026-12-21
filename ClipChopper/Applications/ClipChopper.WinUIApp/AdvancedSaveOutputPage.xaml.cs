@@ -31,7 +31,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
             }
         }
 
-        SetNames(draft);
         ShowOutput(draft);
         SeparateFile.Click += (_, _) =>
         {
@@ -84,33 +83,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
         };
     }
 
-    private void SetNames(AdvancedSaveDraft draft)
-    {
-        var naming = draft.Settings.Naming;
-        TrimTemplate.Text = naming.TrimTemplate;
-        ShareTemplate.Text = naming.ShareTemplate;
-        DuplicateSuffix[] suffixes = [DuplicateSuffix.Parentheses, DuplicateSuffix.Underscore];
-        DuplicateSuffixBox.SelectedIndex = Array.IndexOf(suffixes, naming.Suffix);
-        TrimTemplate.TextChanged += (_, _) => UpdateNames();
-        ShareTemplate.TextChanged += (_, _) => UpdateNames();
-        DuplicateSuffixBox.SelectionChanged += (_, _) => UpdateNames();
-
-        void UpdateNames()
-        {
-            var index = DuplicateSuffixBox.SelectedIndex;
-            var suffix = index < 0 ? DuplicateSuffix.Unknown : suffixes[index];
-            draft.SetNaming(new NamingSettings(TrimTemplate.Text, ShareTemplate.Text, suffix));
-            ShowNamingError(draft);
-        }
-    }
-
-    private void ShowNamingError(AdvancedSaveDraft draft)
-    {
-        var error = draft.NamingError;
-        NamingError.Text = error ?? string.Empty;
-        NamingError.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
     internal void ShowShareMode(AdvancedSaveSettings settings)
     {
         var mode = settings.Mode;
@@ -133,8 +105,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
     {
         var settings = draft.Settings;
         ShowShareMode(settings);
-        ShowNamingError(draft);
-        OutputFolder.Text = settings.OutputFolder ?? "Same folder as the source video";
+        OutputFolder.Text = SavingSummary.Folder(settings);
         UseSourceFolder.IsEnabled = settings.OutputFolder != null;
     }
 }

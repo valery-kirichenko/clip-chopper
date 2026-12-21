@@ -16,6 +16,7 @@ public sealed partial class SettingsWindow : Window
 
     internal event Action<UserSettings>? PreferencesReset;
     internal event Action? SeekingChanged;
+    internal event Action? AdvancedSaveRequested;
 
     internal SettingsWindow(AdvancedSavePreferences preferences, EditorSession editor, WindowAppearance appearance, UpdateSession updates)
     {
@@ -38,6 +39,9 @@ public sealed partial class SettingsWindow : Window
         StartupVolume.Maximum = EditorSettings.MaximumVolume;
         SaveError.Text = $"Could not update {SettingsFile.FileName}. Your settings did not change.";
         ShowEditorSettings();
+        Saving.Initialize(preferences, () => AdvancedSaveRequested?.Invoke());
+        preferences.ProfileSaved += Saving.ShowProfile;
+        Closed += (_, _) => preferences.ProfileSaved -= Saving.ShowProfile;
         PaneWidth.SelectionChanged += (_, _) => SaveEditorSettings();
         PreciseSeeking.SelectionChanged += (_, _) => SaveEditorSettings();
         StartupVolume.ValueChanged += (_, _) => SaveEditorSettings();
@@ -55,6 +59,7 @@ public sealed partial class SettingsWindow : Window
         var generalIcon = GeneralTab.Icon;
         var playbackIcon = PlaybackTab.Icon;
         var appearanceIcon = AppearanceTab.Icon;
+        var savingIcon = SavingTab.Icon;
         var aboutIcon = AboutTab.Icon;
         Pages.SizeChanged += (_, args) =>
         {
@@ -62,6 +67,7 @@ public sealed partial class SettingsWindow : Window
             GeneralTab.Icon = wide ? generalIcon : null;
             PlaybackTab.Icon = wide ? playbackIcon : null;
             AppearanceTab.Icon = wide ? appearanceIcon : null;
+            SavingTab.Icon = wide ? savingIcon : null;
             AboutTab.Icon = wide ? aboutIcon : null;
             Pages.PaneDisplayMode = wide ? NavigationViewPaneDisplayMode.Left : NavigationViewPaneDisplayMode.Top;
             Pages.IsPaneOpen = wide;
@@ -195,6 +201,7 @@ public sealed partial class SettingsWindow : Window
         _updates.ApplySaved(defaults.Updates);
         ShowAppearance();
         ShowEditorSettings();
+        Saving.ShowDefaults();
         SaveError.Visibility = Visibility.Collapsed;
         PreferencesReset?.Invoke(defaults);
         ResetStatus.Text = "Settings restored.";

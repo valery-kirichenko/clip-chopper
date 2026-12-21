@@ -49,7 +49,7 @@ public sealed class SettingsValidationTests
         var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         Assert.Null(preferences.Settings.HistoryDirectory);
 
-        preferences.SetHistoryEnabled(true);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
         Assert.Equal(user.Path, preferences.Settings.HistoryDirectory);
         var saved = file.LoadAsUser();
         Assert.True(saved.UserSettings.Saving.SaveHistoryEnabled);
@@ -58,7 +58,7 @@ public sealed class SettingsValidationTests
 
         var restarted = new AdvancedSavePreferences(saved, file);
         Assert.Equal(user.Path, restarted.Settings.HistoryDirectory);
-        restarted.SetHistoryEnabled(false);
+        Assert.True(restarted.TrySetHistoryEnabled(false));
         Assert.Null(restarted.Settings.HistoryDirectory);
         Assert.False(file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));

@@ -138,8 +138,6 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
-    public void SetTemplate(string id, string text) => VideoControl(id).Patterns.Value.Pattern.SetValue(text);
-
     public void ShowCommands() => VideoControl("ShowCommands").Patterns.Toggle.Pattern.Toggle();
 
     public string WaitForText(string id)

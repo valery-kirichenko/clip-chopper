@@ -361,24 +361,32 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void SaveAsKeepsAnInvalidDraftOpenForCorrection()
+    public void InvalidNameInSettingsLeavesSaveAsAndTheOpenDraftAlone()
     {
         using var settings = new TestSettingsFolder();
         File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
         using var app = _clip.OpenInAppWithSettings(settings.Path);
-        var advanced = app.OpenAdvancedSave();
+        var page = app.OpenSettings();
+        page.Select("SavingTab");
+        var advanced = app.OpenAdvancedSave(page);
         advanced.SelectTab("Output");
         advanced.SelectOption("MKV");
-        advanced.SetTemplate("TrimTemplate", "<unknown>");
-        var error = advanced.WaitForText("NamingError");
-        app.OpenSaveAsCommand().Patterns.Invoke.Pattern.Invoke();
-        Assert.Equal(error, advanced.WaitForText("SaveStatus"));
-
-        advanced.SetTemplate("TrimTemplate", "Fixed");
+        var file = new SettingsFile(settings.Path);
+        var original = file.LoadAsUser();
+        page.ShowNames();
+        page.SetTemplate("TrimTemplate", "<unknown>");
+        Assert.Contains("Trim", page.Find("NamingError").Name);
+        Assert.False(page.Find("SaveNames").IsEnabled);
         var picker = app.OpenPicker(PickerButton.SaveClip);
         var fileType = picker.ReadFileType();
         picker.Cancel();
         Assert.Contains("*.mkv", fileType, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(original.NamingSettings, file.LoadAsUser().NamingSettings);
+        Assert.Equal(original.UserSettings.Saving, file.LoadAsUser().UserSettings.Saving);
+        page.Select("GeneralTab");
+        page.Select("SavingTab");
+        Assert.Equal(advanced.Handle, app.OpenAdvancedSave(page).Handle);
+        Assert.True(advanced.IsOptionSelected("MKV"));
     }
 
     [UiFact]

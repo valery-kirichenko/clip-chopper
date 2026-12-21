@@ -123,7 +123,7 @@ public sealed class SaveIntegrationTests
         File.WriteAllText(existing, previousCopy);
         using var user = new TestSettingsFolder();
         var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(user.Path));
-        preferences.SetHistoryEnabled(true);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
         var settings = preferences.Settings with
         {
             Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast" },
@@ -174,7 +174,7 @@ public sealed class SaveIntegrationTests
         using var folder = new TestSettingsFolder();
         using var user = new TestSettingsFolder();
         var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(user.Path));
-        preferences.SetHistoryEnabled(true);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
         var settings = preferences.Settings with
         {
             Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast", BitrateKbps = 2500 },
@@ -266,7 +266,7 @@ public sealed class SaveIntegrationTests
         using var folder = new TestSettingsFolder();
         using var user = new TestSettingsFolder();
         var preferences = new AdvancedSavePreferences(_settings, new SettingsFile(user.Path));
-        preferences.SetHistoryEnabled(true);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
         var settings = preferences.Settings with
         {
             OutputFolder = folder.Path,
