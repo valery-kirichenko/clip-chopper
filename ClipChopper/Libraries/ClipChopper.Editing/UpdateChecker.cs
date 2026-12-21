@@ -137,7 +137,8 @@ public sealed class UpdateChecker
 
     public void MarkShown(ReleaseInfo release)
     {
-        _state = SemVersion.Parse(release.Version, SemVersionStyles.Strict).IsPrerelease
+        // GitHub can flag a release as a preview even when its tag has no suffix.
+        _state = _state.Channel == ReleaseChannel.PreRelease
             ? _state with { NotifiedPreview = release.Version }
             : _state with { NotifiedStable = release.Version };
         WriteState();

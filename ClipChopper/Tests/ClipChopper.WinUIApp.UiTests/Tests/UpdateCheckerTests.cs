@@ -31,8 +31,10 @@ public sealed class UpdateCheckerTests
         Assert.Equal(ReleaseChannel.PreRelease, second.Load(elevated: false).UserSettings.Updates.Channel);
     }
 
-    [Fact]
-    public async Task SwitchingBackDoesNotRepeatAnAutomaticNoticeForEitherRelease()
+    [Theory]
+    [InlineData("2.4.0-rc.1")]
+    [InlineData("2.4.0")]
+    public async Task SwitchingBackDoesNotRepeatAnAutomaticNoticeForEitherRelease(string previewVersion)
     {
         using var folder = new TestSettingsFolder();
         using var stub = new GitHubReleaseStub();
@@ -44,7 +46,7 @@ public sealed class UpdateCheckerTests
             {
                 stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""[{"tag_name":"v2.4.0-rc.1","draft":false,"prerelease":true}]"""),
+                    Content = new StringContent($$"""[{"tag_name":"v{{previewVersion}}","draft":false,"prerelease":true}]"""),
                 });
             }
 
@@ -58,7 +60,7 @@ public sealed class UpdateCheckerTests
         }
 
         Assert.Equal(4, stub.RequestCount);
-        Assert.Equal(["2.3.0", "2.4.0-rc.1"], notices);
+        Assert.Equal(["2.3.0", previewVersion], notices);
     }
 
     [Theory]
