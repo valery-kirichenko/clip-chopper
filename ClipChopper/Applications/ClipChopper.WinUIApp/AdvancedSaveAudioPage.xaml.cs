@@ -59,11 +59,12 @@ public sealed partial class AdvancedSaveAudioPage : Page
         void ApplyMode(AudioMode mode)
         {
             TrackSelection.Visibility = mode == AudioMode.Copy ? Visibility.Collapsed : Visibility.Visible;
+            SelectionHint.Visibility = TrackSelection.Visibility;
             SelectionHint.Text = mode switch
             {
-                AudioMode.Copy => "Copy all tracks, including microphone audio. Switch back to restore your selection.",
                 AudioMode.Mix => "Clear all for silence. As a default, this mode mixes all tracks.",
-                _ => "Clear all for silence. As a default, this mode saves a silent copy.",
+                AudioMode.Selected => "Clear all for silence. As a default, this mode saves a silent copy.",
+                _ => string.Empty,
             };
             ReadSelection(mode);
         }
