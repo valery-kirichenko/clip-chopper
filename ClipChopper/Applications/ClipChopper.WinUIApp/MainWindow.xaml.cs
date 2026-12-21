@@ -754,6 +754,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         AdvancedSaveSettings CurrentSettings() => window?.Draft.Settings ?? _preferences.Settings;
 
         var settings = CurrentSettings();
+        if (window != null && settings.Naming.ValidationError() is { } error)
+        {
+            window.ShowStatus($"{error} Check Settings > Saving.");
+            return;
+        }
+
         var cropping = CropButton.IsChecked == true;
         var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
             ? _previewExport

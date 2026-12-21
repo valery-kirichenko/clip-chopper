@@ -70,9 +70,12 @@ public sealed class NamingSettingsTests : IDisposable
         File.WriteAllText(_folder.FilePath, $$"""{"NamingSettings":{{section}} }""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
+        draft.SetOutputExtension(VideoExtension.Mkv);
         Assert.NotNull(draft.Settings.Naming.ValidationError());
 
         Assert.True(preferences.TrySaveNaming(defaults));
+        Assert.Null(draft.Settings.Naming.ValidationError());
+        Assert.Equal(VideoExtension.Mkv, draft.Settings.OutputExtension);
         Assert.Equal(defaults, draft.Settings.Naming);
         Assert.Equal(defaults, _file.LoadAsUser().NamingSettings);
     }
