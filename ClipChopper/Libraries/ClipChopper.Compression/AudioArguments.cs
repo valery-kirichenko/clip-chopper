@@ -11,24 +11,24 @@ public static class AudioArguments
     {
         switch (selection.Mode)
         {
-            case AudioMode.Mix:
+            case AudioMode.Mix when selection.StreamIndices == null:
                 return MixToAac(audioStreams.Count);
             case AudioMode.Copy:
                 return audioStreams.Count == 0 ? "-an" : "-map 0:a -c:a copy";
             case AudioMode.Selected:
-            case AudioMode.MixSelected:
-                if (selection.StreamIndices.Count == 0)
+            case AudioMode.Mix:
+                if (selection.StreamIndices is not { Count: > 0 } indices)
                 {
                     return "-an";
                 }
 
-                if (selection.StreamIndices.Any(index => index < 0 || !audioStreams.Contains(index)))
+                if (indices.Any(index => index < 0 || !audioStreams.Contains(index)))
                 {
                     throw new InvalidOperationException("Choose audio tracks from the current file.");
                 }
 
-                var streams = selection.StreamIndices.Distinct().Order().Select(index => $"0:{index}").ToArray();
-                if (selection.Mode == AudioMode.MixSelected)
+                var streams = indices.Distinct().Order().Select(index => $"0:{index}").ToArray();
+                if (selection.Mode == AudioMode.Mix)
                 {
                     return MixToAac(streams);
                 }

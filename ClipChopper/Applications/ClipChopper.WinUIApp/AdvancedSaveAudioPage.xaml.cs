@@ -17,36 +17,51 @@ public sealed partial class AdvancedSaveAudioPage : Page
 
     internal void SetTracks(AdvancedSaveDraft draft, ObservableCollection<AudioTrack> tracks)
     {
-        var audio = draft.Settings.Audio;
         Tracks.ItemsSource = tracks;
-        UpdateSelectAll();
-        Tracks.SelectionChanged += (_, _) =>
-        {
-            var indices = Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
-            draft.SelectTracks(indices);
-            UpdateSelectAll();
-        };
-
+        var audio = draft.Settings.Audio;
         CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
         MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
         ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
-        MixSelectedTracks.IsChecked = audio.Mode == AudioMode.MixSelected;
-        UpdateMode();
+        var applyingMode = false;
+        ApplyMode(audio.Mode);
 
-        CopyTracks.Checked += (_, _) => Update(AudioMode.Copy);
-        MixTracks.Checked += (_, _) => Update(AudioMode.Mix);
-        ChooseTracks.Checked += (_, _) => Update(AudioMode.Selected);
-        MixSelectedTracks.Checked += (_, _) => Update(AudioMode.MixSelected);
-
-        void Update(AudioMode mode)
+        CopyTracks.Checked += (_, _) => ApplyMode(AudioMode.Copy);
+        MixTracks.Checked += (_, _) => ApplyMode(AudioMode.Mix);
+        ChooseTracks.Checked += (_, _) => ApplyMode(AudioMode.Selected);
+        Tracks.Items.VectorChanged += (_, _) => ApplyMode(draft.Settings.Audio.Mode);
+        Tracks.SelectionChanged += (_, _) =>
         {
-            draft.SetAudioMode(mode);
-            UpdateMode();
+            if (!applyingMode)
+            {
+                ReadSelection(draft.Settings.Audio.Mode);
+            }
+        };
+
+        void ReadSelection(AudioMode mode)
+        {
+            var indices = Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
+            draft.SetAudio(new AudioSelection(mode, indices));
+            UpdateSelectAll();
         }
 
-        void UpdateMode()
+        void ApplyMode(AudioMode mode)
         {
-            TrackSelection.Visibility = draft.Settings.Audio.UsesSelection ? Visibility.Visible : Visibility.Collapsed;
+            TrackSelection.Visibility = mode == AudioMode.Copy ? Visibility.Collapsed : Visibility.Visible;
+            SelectionHint.Text = mode == AudioMode.Mix
+                ? "Each new mix starts with all tracks. Clear all tracks to mute this copy."
+                : "Track choices apply once. If you save this mode as the default, Quick Save makes a silent share copy.";
+            applyingMode = true;
+            if (mode == AudioMode.Mix)
+            {
+                Tracks.SelectAll();
+            }
+            else
+            {
+                Tracks.SelectedItems.Clear();
+            }
+
+            applyingMode = false;
+            ReadSelection(mode);
         }
     }
 

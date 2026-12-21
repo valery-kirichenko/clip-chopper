@@ -26,7 +26,7 @@ public sealed class AudioArgumentsTests
     [Fact]
     public void MixUsesOnlyDistinctSelectedStreamIdsInSourceOrder()
     {
-        var selection = new AudioSelection(AudioMode.MixSelected, [5, 1, 5]);
+        var selection = new AudioSelection(AudioMode.Mix, [5, 1, 5]);
 
         var options = AudioArguments.Build(selection, [1, 2, 5]);
 
@@ -37,7 +37,7 @@ public sealed class AudioArgumentsTests
     public void MixWithOneOrNoSelectedTracksNeverAddsOtherAudio()
     {
         int[] streams = [1, 2, 5];
-        var selection = new AudioSelection(AudioMode.MixSelected, [5]);
+        var selection = new AudioSelection(AudioMode.Mix, [5]);
 
         Assert.Equal("-map 0:5 -c:a aac", AudioArguments.Build(selection, streams));
         Assert.Equal("-an", AudioArguments.Build(selection with { StreamIndices = [] }, streams));
@@ -45,7 +45,7 @@ public sealed class AudioArgumentsTests
 
     [Theory]
     [InlineData(AudioMode.Selected)]
-    [InlineData(AudioMode.MixSelected)]
+    [InlineData(AudioMode.Mix)]
     public void RejectsAStreamOutsideTheCurrentAudioList(AudioMode mode)
     {
         var selection = new AudioSelection(mode, [1, 3]);
@@ -60,7 +60,7 @@ public sealed class AudioArgumentsTests
         int[] streams = [1, 2];
 
         Assert.Contains("-map 0:a -c:a copy", AudioArguments.Build(selection with { Mode = AudioMode.Copy }, streams));
-        Assert.Contains("amix=inputs=2", AudioArguments.Build(selection with { Mode = AudioMode.Mix }, streams));
+        Assert.Contains("amix=inputs=2", AudioArguments.Build(AudioSelection.ForProfile(AudioMode.Mix), streams));
         Assert.Equal("-an", AudioArguments.Build(selection with { StreamIndices = [] }, streams));
     }
 

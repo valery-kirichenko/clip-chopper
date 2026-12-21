@@ -21,7 +21,7 @@ public sealed class AdvancedSavePreferences
             HistoryDirectory = app.UserSettings.Saving.SaveHistoryEnabled ? _file.SettingsDirectory : null,
             Video = app.VideoSettings,
             Presets = app.VideoPresets,
-            Audio = new AudioSelection(app.AudioSettings.Mode, []),
+            Audio = AudioSelection.ForProfile(app.AudioSettings.Mode),
             Share = app.ShareSettings,
             Naming = app.NamingSettings,
         };
@@ -43,7 +43,7 @@ public sealed class AdvancedSavePreferences
         Settings = settings with
         {
             Video = settings.Video with { },
-            Audio = new AudioSelection(settings.Audio.Mode, []),
+            Audio = AudioSelection.ForProfile(settings.Audio.Mode),
             HistoryDirectory = Settings.HistoryDirectory,
         };
         return true;

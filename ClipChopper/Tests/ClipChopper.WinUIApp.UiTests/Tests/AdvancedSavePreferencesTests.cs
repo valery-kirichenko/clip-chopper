@@ -83,8 +83,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetOutputFolder(_folder.Path);
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
-        draft.SetAudioMode(AudioMode.MixSelected);
-        draft.SelectTracks([1, 3]);
+        draft.SetAudio(new AudioSelection(AudioMode.Mix, [1, 3]));
         draft.SetNaming(original.Naming with { TrimTemplate = "Cut <FILENAME>" });
 
         Assert.Equal(original, preferences.Settings);
@@ -95,7 +94,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var expected = draft.Settings with
         {
             Video = draft.Settings.Video with { Height = 720 },
-            Audio = new AudioSelection(AudioMode.MixSelected, []),
+            Audio = new AudioSelection(AudioMode.Mix, null),
         };
         Assert.Equal(expected, preferences.Settings);
         draft.Settings.Video.Height = 1080;
@@ -121,7 +120,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetVideo(original.Video with { Reencode = !original.Video.Reencode });
         draft.SetOutputFolder(_folder.Path);
         draft.SetOutputExtension(VideoExtension.Mkv);
-        draft.SetAudioMode(AudioMode.Selected);
+        draft.SetAudio(new AudioSelection(AudioMode.Selected, []));
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
         using (File.OpenRead(_folder.FilePath))
         {
@@ -165,8 +164,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var draft = preferences.CreateDraft();
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetOutputFolder(_folder.Path);
-        draft.SetAudioMode(AudioMode.Selected);
-        draft.SelectTracks([2]);
+        draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
         draft.SetShare(new ShareSettings(false, true));
         draft.SetNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore));
         Assert.True(preferences.TrySaveAsDefault(draft));

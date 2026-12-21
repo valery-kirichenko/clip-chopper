@@ -8,13 +8,12 @@
         <TextBlock Text="Audio tracks" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
             <RadioButton x:Name="CopyTracks" GroupName="Audio" Content="Keep as is"/>
-            <RadioButton x:Name="MixTracks" GroupName="Audio" Content="Mix all tracks together"/>
+            <RadioButton x:Name="MixTracks" GroupName="Audio" Content="Mix selected tracks into one"/>
             <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..."/>
-            <RadioButton x:Name="MixSelectedTracks" GroupName="Audio" Content="Mix selected tracks into one"/>
             <StackPanel x:Name="TrackSelection" Visibility="Collapsed">
                 <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
                 <ListView x:Name="Tracks" DisplayMemberPath="Name" SelectionMode="Multiple"/>
-                <TextBlock Text="Track choices apply once. If you save this mode as the default, Quick Save makes a silent share copy."
+                <TextBlock x:Name="SelectionHint"
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
         </StackPanel>

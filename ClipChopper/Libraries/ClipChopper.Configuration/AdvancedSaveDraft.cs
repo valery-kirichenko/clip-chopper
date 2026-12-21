@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ClipChopper.Domain;
 
 namespace ClipChopper.Configuration;
@@ -22,10 +21,7 @@ public sealed class AdvancedSaveDraft
 
     public void SetVideo(VideoSettings video) => Update(Settings with { Video = video });
 
-    public void SetAudioMode(AudioMode mode) => Update(Settings with { Audio = Settings.Audio with { Mode = mode } });
-
-    public void SelectTracks(IReadOnlyList<int> streamIndices) =>
-        Update(Settings with { Audio = Settings.Audio with { StreamIndices = streamIndices } });
+    public void SetAudio(AudioSelection audio) => Update(Settings with { Audio = audio });
 
     public void SetShare(ShareSettings share) => Update(Settings with { Share = share });
 

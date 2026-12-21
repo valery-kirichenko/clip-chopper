@@ -223,7 +223,7 @@ public sealed class AdvancedSaveTests
     [InlineData(false, "Keep only selected tracks...")]
     [InlineData(true, "Mix selected tracks into one")]
     [InlineData(false, "Mix selected tracks into one")]
-    public void OpeningAnotherVideoRefreshesTheTracksAndClearsTheSelection(bool closeBeforeSwitch, string mode)
+    public void OpeningAnotherVideoAppliesTheTrackDefaultsForTheMode(bool closeBeforeSwitch, string mode)
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
         const string next = "single-track.mp4";
@@ -252,7 +252,7 @@ public sealed class AdvancedSaveTests
         }
 
         Assert.True(advanced.IsOptionSelected(mode));
-        Assert.Equal([false], advanced.SelectedTracks(1));
+        Assert.Equal([mode == "Mix selected tracks into one"], advanced.SelectedTracks(1));
     }
 
     [UiTheory]

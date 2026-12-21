@@ -579,7 +579,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
         }
-        _advancedSaveWindow?.Draft.SelectTracks([]);
     }
 
     /// <summary>

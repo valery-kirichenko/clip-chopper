@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ClipChopper.Domain;
 
@@ -7,10 +8,12 @@ public enum AudioMode
     Mix,
     Copy,
     Selected,
-    MixSelected,
 }
 
-public sealed record AudioSelection(AudioMode Mode, IReadOnlyList<int> StreamIndices)
+// A mix uses all tracks until the user picks a subset. An explicit empty list means silence.
+public sealed record AudioSelection(AudioMode Mode, IReadOnlyList<int>? StreamIndices)
 {
-    public bool UsesSelection => Mode is AudioMode.Selected or AudioMode.MixSelected;
+    public static AudioSelection ForProfile(AudioMode mode) => new(mode, mode == AudioMode.Selected ? [] : null);
+
+    public bool Includes(int index) => Mode == AudioMode.Copy || (StreamIndices?.Contains(index) ?? Mode == AudioMode.Mix);
 }

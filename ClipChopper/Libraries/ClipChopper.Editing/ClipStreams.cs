@@ -22,7 +22,7 @@ public sealed record ClipStreams(
 
     internal AudioSelection AudioInTrim(AudioSelection selection)
     {
-        if (!selection.UsesSelection)
+        if (selection.Mode == AudioMode.Copy || selection.StreamIndices is not { } selected)
         {
             return selection;
         }
@@ -33,6 +33,6 @@ public sealed record ClipStreams(
         {
             indices.Add(Audio[position], Video.Count + position);
         }
-        return selection with { StreamIndices = selection.StreamIndices.Select(id => indices[id]).ToArray() };
+        return selection with { StreamIndices = selected.Select(id => indices[id]).ToArray() };
     }
 }
