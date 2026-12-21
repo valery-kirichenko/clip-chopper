@@ -1,5 +1,4 @@
 using ClipChopper.Domain;
-using FluentValidation;
 
 namespace ClipChopper.Configuration;
 
@@ -7,7 +6,7 @@ public sealed record SavingSettings
 {
     public VideoExtension? OutputExtension { get; init; }
     public VideoExtension ShareExtension { get; init; } = VideoExtension.Mp4;
-    public string? OutputFolder { get; init; }
+    public SaveFolder? OutputFolder { get; init; } = SaveFolder.Source;
     public bool SaveHistoryEnabled { get; init; }
 }
 
@@ -22,15 +21,7 @@ internal sealed class SavingSettingsInput
     {
         OutputExtension = VideoExtension.FromSuffix(OutputExtension),
         ShareExtension = VideoExtension.FromSuffix(ShareExtension) ?? VideoExtension.Mp4,
-        OutputFolder = OutputFolder,
+        OutputFolder = SaveFolder.FromSetting(OutputFolder),
         SaveHistoryEnabled = bool.TryParse(SaveHistoryEnabled, out var enabled) && enabled,
     };
-}
-
-internal sealed class SavingSettingsValidator : AbstractValidator<SavingSettings>
-{
-    public SavingSettingsValidator()
-    {
-        RuleFor(saving => saving.OutputFolder).Must(path => path == null || SettingsPaths.IsAbsoluteFolder(path));
-    }
 }

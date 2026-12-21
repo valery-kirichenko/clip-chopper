@@ -10,7 +10,6 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
         RuleFor(user => user.Files).NotNull().SetValidator(new FilesSettingsValidator());
         RuleFor(user => user.Editor).NotNull().SetValidator(new EditorSettingsValidator());
         RuleFor(user => user.Appearance).NotNull().SetValidator(new AppearanceSettingsValidator());
-        RuleFor(user => user.Saving).NotNull().SetValidator(new SavingSettingsValidator());
     }
 
     public UserSettings ApplyDefaults(UserSettingsInput input)
@@ -52,10 +51,7 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
             {
                 Theme = Invalid(nameof(user.Appearance), nameof(user.Appearance.Theme)) ? defaults.Appearance.Theme : user.Appearance.Theme,
             },
-            Saving = user.Saving with
-            {
-                OutputFolder = Invalid(nameof(user.Saving), nameof(user.Saving.OutputFolder)) ? null : user.Saving.OutputFolder,
-            },
+            Saving = user.Saving,
             Updates = user.Updates,
         };
     }

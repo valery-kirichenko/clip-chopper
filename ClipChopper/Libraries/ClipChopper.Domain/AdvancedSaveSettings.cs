@@ -13,7 +13,7 @@ public sealed record AdvancedSaveSettings
     /// </summary>
     public VideoExtension? OutputExtension { get; init; }
     public VideoExtension ShareExtension { get; init; } = VideoExtension.Mp4;
-    public string? OutputFolder { get; init; }
+    public SaveFolder? OutputFolder { get; init; } = SaveFolder.Source;
     public string? HistoryDirectory { get; init; }
 
     public string? EncoderError => Video.Reencode ? new ContainerRules(ShareExtension).EncoderError(Video.Encoder) : null;

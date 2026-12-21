@@ -55,7 +55,10 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         var shareOnly = mode == SaveMode.ShareOnly;
         var trimType = settings.OutputExtension ?? source.Extension;
         var pickedPath = selection?.Path;
-        var folder = pickedPath != null ? Path.GetDirectoryName(pickedPath) : settings.OutputFolder ?? source.File.DirectoryName;
+        var folder = pickedPath != null
+            ? Path.GetDirectoryName(pickedPath)
+            : settings.OutputFolder?.Resolve(source.File.DirectoryName)
+                ?? throw new InvalidOperationException("The saved folder is invalid. Choose another folder in Advanced Save.");
         if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
         {
             throw new DirectoryNotFoundException("Choose an existing output folder in Advanced Save.");

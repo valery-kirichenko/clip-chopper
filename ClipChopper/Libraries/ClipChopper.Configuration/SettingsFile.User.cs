@@ -60,11 +60,11 @@ public sealed partial class SettingsFile
         return TrySaveUser(nameof(UserSettings.Files), new JsonObject { [key] = value });
     }
 
-    private static JsonObject OutputChoices(AdvancedSaveSettings profile) => new()
+    private static JsonObject OutputChoices(AdvancedSaveSettings profile, SaveFolder folder) => new()
     {
         [nameof(SavingSettings.OutputExtension)] = profile.OutputExtension?.Suffix,
         [nameof(SavingSettings.ShareExtension)] = profile.ShareExtension.Suffix,
-        [nameof(SavingSettings.OutputFolder)] = profile.OutputFolder,
+        [nameof(SavingSettings.OutputFolder)] = folder.Value,
     };
 
     private static void ResetUserChoices(JsonObject settings)

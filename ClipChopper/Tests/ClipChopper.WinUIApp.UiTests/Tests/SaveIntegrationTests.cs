@@ -206,7 +206,7 @@ public sealed class SaveIntegrationTests
         var profile = new VideoSettings(true, VideoEncoder.X264) { Preset = "ultrafast" };
         draft.SetVideo(profile.WithValues(height, rate, bitrate));
         draft.SetShare(new ShareSettings(SeparateFile: false));
-        draft.SetOutputFolder(folder.Path);
+        draft.SetOutputFolder(SaveFolder.FromPath(folder.Path));
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder.Name]);
         using var log = new OperationLog(settingsDirectory: null);
         var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10));
@@ -253,7 +253,7 @@ public sealed class SaveIntegrationTests
         {
             Video = _settings.VideoSettings.WithEncoder(VideoEncoder.X264, _settings.VideoPresets) with { Reencode = true, Preset = "ultrafast", BitrateKbps = 2500 },
             Share = new ShareSettings(SeparateFile: true),
-            OutputFolder = folder.Path,
+            OutputFolder = SaveFolder.FromPath(folder.Path),
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder.Name]);
         using var log = new OperationLog(settingsDirectory: null);
@@ -345,7 +345,7 @@ public sealed class SaveIntegrationTests
         Assert.True(preferences.TrySetHistoryEnabled(true));
         var settings = preferences.Settings with
         {
-            OutputFolder = folder.Path,
+            OutputFolder = SaveFolder.FromPath(folder.Path),
         };
         // A stream copy must work even when no encoder is available.
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, []);

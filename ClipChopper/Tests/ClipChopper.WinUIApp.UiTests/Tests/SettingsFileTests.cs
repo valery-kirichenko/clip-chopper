@@ -412,7 +412,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.False(_file.TrySavePreviousPath("relative"));
         Assert.False(_file.TrySaveSortAttribute((SortAttributeEnum)99));
         Assert.False(_file.TrySaveSortKind((SortKindEnum)99));
-        Assert.False(SaveOutput(VideoExtension.WebM, "relative"));
+        Assert.Throws<ArgumentException>(() => SaveFolder.FromPath("relative"));
         Assert.False(_file.TrySaveEditor(editor with { StartupVolume = -1 }));
         Assert.False(_file.TrySaveEditor(editor with { FilesPaneWidth = 0 }));
         Assert.False(_file.TrySaveEditor(editor with { PreciseSeeking = (SeekingMode)99 }));
@@ -423,7 +423,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Equal(editor, restarted.Editor);
         Assert.Equal(_folder.Path, restarted.Files.PreviousPath);
         Assert.Equal(VideoExtension.Mov, restarted.Saving.OutputExtension);
-        Assert.Equal(_folder.Path, restarted.Saving.OutputFolder);
+        Assert.Equal(SaveFolder.FromPath(_folder.Path), restarted.Saving.OutputFolder);
     }
 
     [Fact]
@@ -441,7 +441,7 @@ public sealed class SettingsFileTests : IDisposable
         var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = profile.CreateDraft();
         draft.SetOutputExtension(extension);
-        draft.SetOutputFolder(folder);
+        draft.SetOutputFolder(folder == null ? SaveFolder.Source : SaveFolder.FromPath(folder));
         return profile.TrySaveAsDefault(draft);
     }
 

@@ -15,7 +15,7 @@ internal static class ExportPublication
         var settings = Defaults();
         var trim = settings with
         {
-            OutputFolder = folder,
+            OutputFolder = SaveFolder.FromPath(folder),
             Video = settings.Video with { Reencode = false },
             Naming = settings.Naming with { TrimTemplate = "Trimmed part.1", Suffix = DuplicateSuffix.Parentheses },
         };
