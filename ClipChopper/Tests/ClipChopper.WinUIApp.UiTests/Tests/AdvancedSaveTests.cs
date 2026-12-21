@@ -114,9 +114,87 @@ public sealed class AdvancedSaveTests
         Assert.True(advanced.HasControl("Bitrate"));
         Assert.Contains("-b:v 8000k", advanced.VideoOptions);
         advanced.SelectVideoValue("Bitrate", "Source");
-        Assert.Contains("source video bitrate", advanced.VideoOptions);
+        Assert.Equal("Source", advanced.SelectedVideoValue("Bitrate"));
+        Assert.Matches(@"-b:v [1-9]\d*$", advanced.WaitForText("VideoOptions"));
         advanced.SelectOption("Keep as is (faster)");
         Assert.Equal("-c:v copy", advanced.VideoOptions);
+    }
+
+    [UiFact]
+    public void InvalidVideoTextSurvivesNavigationAndBlocksExportUntilCorrected()
+    {
+        const string invalid = "2147483648";
+        const string height = "900";
+        const string rate = "48";
+        const string bitrate = "1045";
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264"}}""");
+        using (var app = _clip.OpenInAppWithSettings(settings.Path))
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SetText("Resolution", "901");
+            advanced.SetText("FrameRate", "");
+            advanced.SetText("Bitrate", invalid);
+            Assert.Contains("even", advanced.WaitForText("ResolutionError"));
+            Assert.Contains("frame rate", advanced.WaitForText("FrameRateError"));
+            Assert.Contains("bitrate", advanced.WaitForText("BitrateError"));
+            advanced.SelectTab("Audio");
+            advanced.SelectTab("Video");
+            Assert.Equal(invalid, advanced.SelectedVideoValue("Bitrate"));
+            Assert.Empty(advanced.SelectedVideoValue("FrameRate"));
+            advanced.SelectOption("Keep as is (faster)");
+            Assert.False(advanced.HasControl("SaveDefault"));
+            advanced.SelectOption("Re-encode (slower)...");
+            Assert.Equal(invalid, advanced.SelectedVideoValue("Bitrate"));
+            advanced.SetText("Resolution", height);
+            advanced.SetText("FrameRate", rate);
+            Assert.False(advanced.CanPreview);
+            Assert.False(advanced.HasControl("SaveOnce"));
+            Assert.False(advanced.HasControl("SaveDefault"));
+            app.OpenSaveAsCommand().Patterns.Invoke.Pattern.Invoke();
+            Assert.Contains("bitrate", advanced.WaitForText("SaveStatus"));
+
+            advanced.SetText("Bitrate", bitrate);
+            Assert.True(advanced.CanPreview);
+            Assert.True(advanced.HasControl("SaveOnce"));
+            Assert.True(advanced.HasControl("SaveDefault"));
+            advanced.SelectTab("Preview");
+            advanced.WaitForText("ShareName");
+            advanced.ShowCommands();
+            var commands = advanced.WaitForText("Commands");
+            Assert.Contains($"fps={rate},scale=-2:{height}", commands);
+            Assert.Contains($"-b:v {bitrate}k", commands);
+            advanced.SaveAsDefault();
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(settings.Path);
+        var restored = restarted.OpenAdvancedSave();
+        Assert.Equal(height, restored.SelectedVideoValue("Resolution"));
+        Assert.Equal(rate, restored.SelectedVideoValue("FrameRate"));
+        Assert.Equal(bitrate, restored.SelectedVideoValue("Bitrate"));
+    }
+
+    [UiFact]
+    public void MissingSourceBitrateNeedsAnExplicitValue()
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"BitrateKbps":null}}""");
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        Retry.WhileFalse(
+            () => advanced.WaitForText("BitrateError").Contains("unknown"),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.False(advanced.CanPreview);
+        Assert.False(advanced.HasControl("SaveOnce"));
+        Assert.False(advanced.HasControl("SaveDefault"));
+        advanced.SelectVideoValue("Bitrate", "2500");
+        Assert.True(advanced.CanPreview);
+        Assert.Contains("-b:v 2500k", advanced.VideoOptions);
     }
 
     [UiFact]

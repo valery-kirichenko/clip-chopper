@@ -7,6 +7,11 @@
 
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="ShowWhenChecked"/>
+        <Style x:Key="VideoError" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+        </Style>
     </Page.Resources>
 
     <StackPanel Spacing="16">
@@ -18,9 +23,27 @@
                   Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
                 <ComboBox x:Name="Encoder" Grid.ColumnSpan="2" Header="Encoder" HorizontalAlignment="Stretch"/>
                 <ComboBox x:Name="Preset" Grid.Column="2" Header="Preset" HorizontalAlignment="Stretch"/>
-                <ComboBox x:Name="Resolution" Grid.Row="1" Header="Height (px)" HorizontalAlignment="Stretch"/>
-                <ComboBox x:Name="FrameRate" Grid.Row="1" Grid.Column="1" Header="Frame rate (fps)" HorizontalAlignment="Stretch"/>
-                <ComboBox x:Name="Bitrate" Grid.Row="1" Grid.Column="2" Header="Bitrate (kbit/s)" HorizontalAlignment="Stretch"/>
+                <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBox x:Name="Resolution" Header="Height (px)"/>
+                    <Button x:Name="ResolutionChoices" Grid.Column="1" VerticalAlignment="Bottom" AutomationProperties.Name="Choose height">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12"/>
+                    </Button>
+                    <TextBlock x:Name="ResolutionError" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
+                <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBox x:Name="FrameRate" Header="Frame rate (fps)"/>
+                    <Button x:Name="FrameRateChoices" Grid.Column="1" VerticalAlignment="Bottom" AutomationProperties.Name="Choose frame rate">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12"/>
+                    </Button>
+                    <TextBlock x:Name="FrameRateError" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
+                <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBox x:Name="Bitrate" Header="Bitrate (kbit/s)"/>
+                    <Button x:Name="BitrateChoices" Grid.Column="1" VerticalAlignment="Bottom" AutomationProperties.Name="Choose bitrate">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12"/>
+                    </Button>
+                    <TextBlock x:Name="BitrateError" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
                 <TextBlock x:Name="PresetHint" Grid.Row="2" Grid.ColumnSpan="3" TextWrapping="Wrap"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </Grid>

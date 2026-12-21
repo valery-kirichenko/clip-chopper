@@ -572,7 +572,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         ExportStatus.ResetSelection(source != null);
         _previewExport = null;
-        _advancedSaveWindow?.InvalidatePreview();
+        _advancedSaveWindow?.SetSource(source);
         _clip.Select(source);
         _selectionRectangle = null;
         SelectionRectangle.Width = 0;
@@ -733,6 +733,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
         }
 
+        if (_advancedSaveWindow.VideoError is { } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+
         _previewExport = new ClipExport(
             video,
             _advancedSaveWindow.Draft.Settings,
@@ -745,6 +750,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task SaveAsync(bool saveAs, AdvancedSaveWindow? window)
     {
+        if (window?.VideoError is { } videoError)
+        {
+            window.ShowStatus(videoError);
+            return;
+        }
+
         if (!CanUpdateSaveControls || !SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
         {
             window?.ShowStatus("Open a recording and wait for any active save to finish.");
@@ -1007,6 +1018,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         if (_advancedSaveWindow == null)
         {
             _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders, PreviewAsync);
+            _advancedSaveWindow.SetSource(_clip.Source);
             _advancedSaveWindow.SaveRequested += async window => await SaveAsync(saveAs: false, window);
             _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
             _advancedSaveWindow.Closed += (_, _) =>

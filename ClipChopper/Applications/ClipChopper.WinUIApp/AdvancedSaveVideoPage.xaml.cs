@@ -1,10 +1,12 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ClipChopper.WinUIApp;
@@ -30,13 +32,12 @@ public sealed partial class AdvancedSaveVideoPage : Page
             }
         }
         SetPresets(profile);
-        SetValues(Resolution, VideoSettings.Heights, profile.Height);
-        SetValues(FrameRate, VideoSettings.FrameRates, profile.FrameRate);
-        SetValues(Bitrate, VideoSettings.BitratesKbps, profile.BitrateKbps);
-        ShowProfile(draft);
+        SetValues(Resolution, ResolutionChoices, VideoSettings.Heights, profile.Height);
+        SetValues(FrameRate, FrameRateChoices, VideoSettings.FrameRates, profile.FrameRate);
+        SetValues(Bitrate, BitrateChoices, VideoSettings.BitratesKbps, profile.BitrateKbps);
 
-        Encode.Checked += (_, _) => Update(draft.Settings.Video with { Reencode = true });
-        CopyVideo.Checked += (_, _) => Update(draft.Settings.Video with { Reencode = false });
+        Encode.Checked += (_, _) => draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        CopyVideo.Checked += (_, _) => draft.SetVideo(draft.Settings.Video with { Reencode = false });
         Encoder.SelectionChanged += (_, _) =>
         {
             if (Encoder.SelectedIndex < 0)
@@ -45,24 +46,22 @@ public sealed partial class AdvancedSaveVideoPage : Page
             }
 
             draft.SetEncoder(VideoSettings.Encoders[Encoder.SelectedIndex]);
-            ShowProfile(draft);
             SetPresets(draft.Settings.Video);
         };
         Preset.SelectionChanged += (_, _) =>
         {
             if (Preset.SelectedItem is string preset)
             {
-                Update(draft.Settings.Video with { Preset = preset });
+                draft.SetVideo(draft.Settings.Video with { Preset = preset });
             }
         };
-        Resolution.SelectionChanged += (_, _) => Update(draft.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
-        FrameRate.SelectionChanged += (_, _) => Update(draft.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
-        Bitrate.SelectionChanged += (_, _) => Update(draft.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
+        Resolution.TextChanging += (_, _) => UpdateValues();
+        FrameRate.TextChanging += (_, _) => UpdateValues();
+        Bitrate.TextChanging += (_, _) => UpdateValues();
 
-        void Update(VideoSettings video)
+        void UpdateValues()
         {
-            draft.SetVideo(video);
-            ShowProfile(draft);
+            draft.SetVideo(draft.Settings.Video.WithValues(Resolution.Text, FrameRate.Text, Bitrate.Text));
         }
     }
 
@@ -114,30 +113,44 @@ public sealed partial class AdvancedSaveVideoPage : Page
         PresetHint.Text = $"Presets run from {Preset.Items[0]} (fastest) to {Preset.Items[^1]} (slowest).";
     }
 
-    private static void SetValues(ComboBox box, IReadOnlyList<int> values, int? selected)
+    private static void SetValues(TextBox box, Button choices, IReadOnlyList<int> values, int? selected)
     {
-        box.Items.Add("Source");
-        box.SelectedIndex = 0;
+        box.Text = selected?.ToString(CultureInfo.InvariantCulture) ?? VideoSettings.Source;
+        var menu = new MenuFlyout();
+        choices.Flyout = menu;
+        AddChoice(VideoSettings.Source);
         foreach (var value in values)
         {
-            box.Items.Add(value.ToString());
-            if (selected == value)
-            {
-                box.SelectedIndex = box.Items.Count - 1;
-            }
+            AddChoice(value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        void AddChoice(string text)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += (_, _) => box.Text = text;
+            menu.Items.Add(item);
         }
     }
 
-    private static int? Value(ComboBox box, IReadOnlyList<int> values)
-    {
-        return box.SelectedIndex > 0 ? values[box.SelectedIndex - 1] : null;
-    }
-
-    private void ShowProfile(AdvancedSaveDraft draft)
+    internal string? ShowProfile(AdvancedSaveDraft draft, long? sourceBitrate, string? sourceError)
     {
         var video = draft.Settings.Video;
-        VideoOptions.Text = video.NeedsSourceBitrate()
-            ? "FFmpeg needs the source video bitrate to build these options."
-            : VideoArguments.Build(video);
+        var height = video.HeightError();
+        var rate = video.FrameRateError();
+        var bitrate = video.BitrateError() ?? sourceError;
+        ShowError(ResolutionError, height);
+        ShowError(FrameRateError, rate);
+        ShowError(BitrateError, bitrate);
+        var error = height ?? rate ?? bitrate;
+        VideoOptions.Text = error == null
+            ? VideoArguments.Build(video, sourceBitrate)
+            : video.Reencode ? string.Empty : "Select Re-encode to correct the video settings.";
+        return error;
+
+        static void ShowError(TextBlock block, string? message)
+        {
+            block.Text = message ?? string.Empty;
+            block.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
+        }
     }
 }

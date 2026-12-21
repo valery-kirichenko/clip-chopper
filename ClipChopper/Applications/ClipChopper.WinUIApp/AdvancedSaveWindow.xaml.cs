@@ -9,7 +9,11 @@ namespace ClipChopper.WinUIApp;
 
 public sealed partial class AdvancedSaveWindow : Window
 {
+    private VideoFile? _source;
+    private Task<long?>? _bitrate;
+
     internal AdvancedSaveDraft Draft { get; }
+    internal string? VideoError { get; private set; }
     internal event Action<AdvancedSaveWindow>? SaveRequested;
 
     internal AdvancedSaveWindow(
@@ -47,6 +51,7 @@ public sealed partial class AdvancedSaveWindow : Window
         {
             SaveStatus.Visibility = Visibility.Collapsed;
             InvalidatePreview();
+            UpdateVideo();
         };
         SaveDefault.Click += (_, _) =>
         {
@@ -63,7 +68,61 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveOnce.Click += (_, _) => SaveRequested?.Invoke(this);
         Cancel.Click += (_, _) => Close();
-        Closed += (_, _) => PreviewPage.Invalidate();
+        Closed += (_, _) =>
+        {
+            _bitrate = null;
+            PreviewPage.Invalidate();
+        };
+    }
+
+    internal void SetSource(VideoFile? source)
+    {
+        _source = source;
+        _bitrate = null;
+        InvalidatePreview();
+        UpdateVideo();
+    }
+
+    private async void UpdateVideo()
+    {
+        if (!Draft.Settings.Video.NeedsSourceBitrate())
+        {
+            ShowVideo(null, null);
+            return;
+        }
+
+        if (_source == null)
+        {
+            ShowVideo(null, "Open a recording or enter a bitrate.");
+            return;
+        }
+
+        var check = _bitrate ??= _source.ReadVideoBitrateAsync();
+        if (!check.IsCompleted)
+        {
+            ShowVideo(null, "Checking the source video bitrate…");
+        }
+
+        long? bitrate;
+        try
+        {
+            bitrate = await check;
+        }
+        catch (Exception)
+        {
+            bitrate = null;
+        }
+
+        if (check == _bitrate && Draft.Settings.Video.NeedsSourceBitrate())
+        {
+            ShowVideo(bitrate, bitrate is > 0 ? null : "The source video bitrate is unknown. Enter a bitrate.");
+        }
+    }
+
+    private void ShowVideo(long? bitrate, string? error)
+    {
+        VideoError = VideoPage.ShowProfile(Draft, bitrate, error);
+        PreviewTab.IsEnabled = SaveOnce.IsEnabled = SaveDefault.IsEnabled = VideoError == null;
     }
 
     internal void ShowStatus(string message)

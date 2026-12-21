@@ -51,6 +51,29 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void ARejectedEditCannotReplaceTheSavedVideoValues()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
+        const string height = "900";
+        const string rate = "48";
+        var profile = draft.Settings.Video with { Reencode = true };
+        var video = profile.WithValues(height, rate, "1045");
+        draft.SetVideo(video);
+
+        Assert.NotEqual(video, preferences.Settings.Video);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+
+        draft.SetVideo(video.WithValues(height, rate, ""));
+        Assert.False(preferences.TrySaveAsDefault(draft));
+        Assert.Equal(video, preferences.Settings.Video);
+
+        var file = new SettingsFile(_folder.Path);
+        var restarted = new AdvancedSavePreferences(file.LoadAsUser(), file);
+        Assert.Equal(video, restarted.CreateDraft().Settings.Video);
+    }
+
+    [Fact]
     public void OutputFlagsAloneDoNotEnableCompression()
     {
         File.WriteAllText(_folder.FilePath, """{"ShareSettings":{"SeparateFile":true,"UseTrimmedFile":true}}""");

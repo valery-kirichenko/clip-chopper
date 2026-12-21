@@ -209,7 +209,7 @@ public sealed class ClipChopperApp : IDisposable
         Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
         var menuItem = FindMenuItem(_automation.ConditionFactory.ByAutomationId("AdvancedSaveMenuItem"));
         menuItem.Patterns.Invoke.Pattern.Invoke();
-        return new AdvancedSavePage(FindSecondaryWindow("Advanced Save"));
+        return new AdvancedSavePage(FindSecondaryWindow("Advanced Save"), name => FindMenuItem(_automation.ConditionFactory.ByName(name)));
     }
 
     internal SettingsPage OpenSettings()

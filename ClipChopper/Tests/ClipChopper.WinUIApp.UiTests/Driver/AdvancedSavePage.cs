@@ -8,8 +8,11 @@ namespace ClipChopper.WinUIApp.UiTests.Driver;
 
 public sealed class AdvancedSavePage
 {
-    public AdvancedSavePage(Window window)
+    private readonly Func<string, AutomationElement> _findChoice;
+
+    public AdvancedSavePage(Window window, Func<string, AutomationElement> findChoice)
     {
+        _findChoice = findChoice;
         Window = window;
         Handle = window.Properties.NativeWindowHandle.Value;
     }
@@ -138,7 +141,7 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
-    public void SetTemplate(string id, string text) => VideoControl(id).Patterns.Value.Pattern.SetValue(text);
+    public void SetTemplate(string id, string text) => SetText(id, text);
 
     public void ShowCommands() => VideoControl("ShowCommands").Patterns.Toggle.Pattern.Toggle();
 
@@ -154,9 +157,20 @@ public sealed class AdvancedSavePage
         ).Result!;
     }
 
+    public void SetText(string id, string text) => VideoControl(id).Patterns.Value.Pattern.SetValue(text);
+
+    public bool CanPreview => Find("Preview", ControlType.TabItem).IsEnabled;
+
     public void SelectVideoValue(string automationId, string value)
     {
         var box = VideoControl(automationId);
+        if (box.ControlType == ControlType.Edit)
+        {
+            VideoControl(automationId + "Choices").Patterns.Invoke.Pattern.Invoke();
+            _findChoice(value).Patterns.Invoke.Pattern.Invoke();
+            return;
+        }
+
         box.Patterns.ExpandCollapse.Pattern.Expand();
         var item = Retry.WhileNull(
             () => box.FindFirstDescendant(factory => factory.ByName(value).And(factory.ByControlType(ControlType.ListItem))),
@@ -169,7 +183,10 @@ public sealed class AdvancedSavePage
 
     public string SelectedVideoValue(string automationId)
     {
-        return VideoControl(automationId).Patterns.Selection.Pattern.Selection.Value.Single().Name;
+        var box = VideoControl(automationId);
+        return box.ControlType == ControlType.Edit
+            ? box.Patterns.Value.Pattern.Value.Value
+            : box.Patterns.Selection.Pattern.Selection.Value.Single().Name;
     }
 
     public void ToggleSeparateFile() => VideoControl("SeparateFile").Patterns.Toggle.Pattern.Toggle();
