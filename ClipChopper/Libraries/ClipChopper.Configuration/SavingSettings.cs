@@ -28,6 +28,6 @@ internal sealed class SavingSettingsValidator : AbstractValidator<SavingSettings
 {
     public SavingSettingsValidator()
     {
-        RuleFor(saving => saving.OutputFolder).Must(path => path == null || SettingsPaths.IsAbsoluteFolder(path));
+        RuleFor(saving => saving.OutputFolder).Must(path => new SaveFolder(path).IsValid);
     }
 }

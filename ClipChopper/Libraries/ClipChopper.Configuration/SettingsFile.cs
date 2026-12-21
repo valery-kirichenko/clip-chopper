@@ -163,8 +163,7 @@ public sealed partial class SettingsFile
 
     internal bool TrySaveProfile(AdvancedSaveSettings profile)
     {
-        if (!profile.Video.IsValid() || !Enum.IsDefined(profile.Audio.Mode) ||
-            profile.OutputFolder is { } folder && !SettingsPaths.IsAbsoluteFolder(folder))
+        if (!profile.Video.IsValid() || !Enum.IsDefined(profile.Audio.Mode) || !profile.Destination.IsValid)
         {
             return false;
         }

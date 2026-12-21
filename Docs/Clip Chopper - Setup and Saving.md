@@ -121,8 +121,11 @@ If the estimate expires, the editor reports the delay instead of counting down t
 Select **Cancel** beside the progress bar to stop the current export and keep the editor open.
 Wait for **Cancelling** to clear before you save again. If the trim is ready, the status bar names the file that the editor kept.
 
-- To change the destination, open **Advanced Save → Output → Choose folder**. Select **Save as default** to reuse the folder.
-- Select **Use source folder** to save beside each recording again.
+- In **Advanced Save → Output**, choose the source folder, Videos, Desktop or a recent folder. Use **Browse** for another folder.
+  Recent folders last until you close the editor or reset preferences.
+- Choose **Source folder / Clips** or **Videos / Clips** to use a subfolder. **Preview** shows the path. Only **Save** creates the subfolder.
+  If a recent folder is missing, choose another folder.
+- Select **Save as default** to reuse your choice with Quick Save. **Source folder** follows each recording.
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
   In earlier versions, **Save** opens this dialog.
 

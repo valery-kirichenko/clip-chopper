@@ -66,9 +66,9 @@ public sealed class AdvancedSavePage
         Retry.WhileFalse(() => IsMinimized, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
     }
 
-    internal AutomationElement ChooseFolderButton => Find("Choose folder…", ControlType.Button);
+    internal AutomationElement ChooseFolderButton => Find("Browse…", ControlType.Button);
 
-    public void UseSourceFolder() => Find("Use source folder", ControlType.Button).Patterns.Invoke.Pattern.Invoke();
+    public void SelectFolder(string label) => SelectVideoValue("FolderChoices", label);
 
     public void SelectTab(string name)
     {

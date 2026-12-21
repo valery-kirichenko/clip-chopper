@@ -13,7 +13,20 @@ internal sealed class PendingOutput : IDisposable
     public PendingOutput(PlannedFile file)
     {
         _file = file;
-        using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
+        try
+        {
+            if (file.FolderToCreate is { } folder)
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            var folder = Path.GetDirectoryName(file.FullPath);
+            throw new UnauthorizedAccessException($"Cannot write to {folder}. Choose another folder in Advanced Save.", error);
+        }
     }
 
     public string TemporaryPath => _file.TemporaryPath;

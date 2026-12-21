@@ -13,6 +13,7 @@ public sealed record AdvancedSaveSettings
     /// </summary>
     public VideoExtension? OutputExtension { get; init; }
     public string? OutputFolder { get; init; }
+    public SaveFolder Destination => new(OutputFolder);
     public string? HistoryDirectory { get; init; }
 
     public SaveMode Mode => !Video.Reencode

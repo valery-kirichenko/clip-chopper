@@ -13,6 +13,7 @@ internal sealed record PlannedFile(string FullPath, VideoExtension Extension, st
 {
     private NumberedName? Numbering { get; init; }
     private int FirstIndex { get; init; }
+    public string? FolderToCreate { get; init; }
 
     public string Candidate(int offset) => Numbering is { } numbering
         ? numbering.PathAt(FirstIndex + offset)
@@ -55,11 +56,18 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         var shareOnly = mode == SaveMode.ShareOnly;
         var trimType = settings.OutputExtension ?? source.Extension;
         var pickedPath = selection?.Path;
-        var folder = pickedPath != null ? Path.GetDirectoryName(pickedPath) : settings.OutputFolder ?? source.File.DirectoryName;
-        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+        var folder = pickedPath != null
+            ? Path.GetDirectoryName(pickedPath) ?? throw new DirectoryNotFoundException("Choose a file in an existing folder.")
+            : settings.Destination.Resolve(source.File.DirectoryName);
+        var createFolder = !Directory.Exists(folder);
+        if (createFolder && !CanCreateClips())
         {
-            throw new DirectoryNotFoundException("Choose an existing output folder in Advanced Save.");
+            throw new DirectoryNotFoundException($"The save folder is unavailable: {folder}. Choose another folder in Advanced Save.");
         }
+
+        bool CanCreateClips() =>
+            pickedPath == null && settings.Destination.CreatesClips && !File.Exists(folder) &&
+            Directory.Exists(Path.GetDirectoryName(folder));
 
         var fallback = false;
         PlannedFile Automatic(string template, VideoExtension type, string token, string? other = null)
@@ -93,6 +101,11 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
             var pickedName = new OutputName(Path.GetFileNameWithoutExtension(selection.Path), false);
             pickedName.FileName(extension, naming.Suffix);
             first = PlannedFile.Picked(selection, extension, firstToken);
+        }
+
+        if (createFolder)
+        {
+            first = first with { FolderToCreate = folder };
         }
 
         var second = mode == SaveMode.TrimAndShare

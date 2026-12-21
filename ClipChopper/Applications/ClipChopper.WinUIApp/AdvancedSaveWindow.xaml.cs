@@ -32,7 +32,7 @@ public sealed partial class AdvancedSaveWindow : Window
         AudioPage.SetTracks(Draft, audioTracks);
         VideoPage.SetProfile(Draft);
         VideoPage.ShowEncoders(encoders);
-        OutputPage.SetOutput(Draft, AppWindow.Id);
+        OutputPage.SetOutput(Draft, AppWindow.Id, preferences.RecentFolders);
         PreviewPage.SetPreview(preview);
         Pages.SelectionChanged += async (_, _) =>
         {
