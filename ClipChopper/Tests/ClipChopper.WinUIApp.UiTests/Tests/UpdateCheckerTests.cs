@@ -13,6 +13,54 @@ public sealed class UpdateCheckerTests
     private static readonly UpdateSettings Daily = new() { CheckDaily = true };
     private readonly Clock _clock = new();
 
+    [Fact]
+    public void ChangingChannelCannotRestoreConsentRevokedInAnotherEditor()
+    {
+        using var folder = new TestSettingsFolder();
+        var first = new SettingsFile(folder.Path);
+        var second = new SettingsFile(folder.Path);
+        Assert.True(first.TrySaveDailyCheck(true));
+        Assert.True(second.Load(elevated: false).UserSettings.Updates.CheckDaily);
+        Assert.True(first.TrySaveDailyCheck(false));
+        Assert.True(second.TrySaveReleaseChannel(ReleaseChannel.PreRelease));
+
+        var saved = first.Load(elevated: false).UserSettings.Updates;
+        Assert.Equal(ReleaseChannel.PreRelease, saved.Channel);
+        Assert.False(saved.CheckDaily);
+        Assert.True(first.TrySaveDailyCheck(true));
+        Assert.Equal(ReleaseChannel.PreRelease, second.Load(elevated: false).UserSettings.Updates.Channel);
+    }
+
+    [Fact]
+    public async Task SwitchingBackDoesNotRepeatAnAutomaticNoticeForEitherRelease()
+    {
+        using var folder = new TestSettingsFolder();
+        using var stub = new GitHubReleaseStub();
+        var preview = Daily with { Channel = ReleaseChannel.PreRelease };
+        var notices = new List<string>();
+        foreach (var settings in new[] { Daily, preview, Daily, preview })
+        {
+            if (settings == preview)
+            {
+                stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{"tag_name":"v2.4.0-rc.1","draft":false,"prerelease":true}]"""),
+                });
+            }
+
+            var checker = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+            var result = await checker.CheckIfDueAsync(settings, CancellationToken.None);
+            if (result?.Release is { } release)
+            {
+                notices.Add(release.Version);
+                checker.MarkShown(release);
+            }
+        }
+
+        Assert.Equal(4, stub.RequestCount);
+        Assert.Equal(["2.3.0", "2.4.0-rc.1"], notices);
+    }
+
     [Theory]
     [InlineData("2.3.0-rc.2", "v2.2.0", "2.3.0-rc.10")]
     [InlineData("2.3.0-rc.10", "v2.3.0", "2.3.0")]

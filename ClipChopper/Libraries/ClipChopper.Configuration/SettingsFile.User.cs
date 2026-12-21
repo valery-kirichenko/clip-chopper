@@ -8,11 +8,13 @@ namespace ClipChopper.Configuration;
 
 public sealed partial class SettingsFile
 {
-    public bool TrySaveUpdates(UpdateSettings updates) =>
-        Enum.IsDefined(updates.Channel) && TrySaveUser(nameof(UserSettings.Updates), new JsonObject
+    public bool TrySaveDailyCheck(bool enabled) =>
+        TrySaveUser(nameof(UserSettings.Updates), new JsonObject { [nameof(UpdateSettings.CheckDaily)] = enabled });
+
+    public bool TrySaveReleaseChannel(ReleaseChannel channel) =>
+        Enum.IsDefined(channel) && TrySaveUser(nameof(UserSettings.Updates), new JsonObject
         {
-            [nameof(UpdateSettings.CheckDaily)] = updates.CheckDaily,
-            [nameof(UpdateSettings.Channel)] = updates.Channel.ToString(),
+            [nameof(UpdateSettings.Channel)] = channel.ToString(),
         });
 
     public bool TrySavePreviousPath(string path) =>

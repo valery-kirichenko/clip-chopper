@@ -34,7 +34,8 @@ public sealed class UpdateChecker
         public DateTimeOffset LastAttempt { get; init; }
         public DateTimeOffset RetryAt { get; init; }
         public ReleaseInfo? Latest { get; init; }
-        public string? Notified { get; init; }
+        public string? NotifiedStable { get; init; }
+        public string? NotifiedPreview { get; init; }
         public ReleaseChannel Channel { get; init; }
     }
 
@@ -89,7 +90,8 @@ public sealed class UpdateChecker
         }
 
         var result = await FetchAsync(token).ConfigureAwait(false);
-        return result.Release is { } release && release.Version != _state.Notified ? result : null;
+        return result.Release is { } release &&
+            release.Version != _state.NotifiedStable && release.Version != _state.NotifiedPreview ? result : null;
     }
 
     private void StartAttempt(ReleaseChannel channel, DateTimeOffset now)
@@ -135,7 +137,9 @@ public sealed class UpdateChecker
 
     public void MarkShown(ReleaseInfo release)
     {
-        _state = _state with { Notified = release.Version };
+        _state = SemVersion.Parse(release.Version, SemVersionStyles.Strict).IsPrerelease
+            ? _state with { NotifiedPreview = release.Version }
+            : _state with { NotifiedStable = release.Version };
         WriteState();
     }
 

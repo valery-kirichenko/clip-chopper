@@ -51,7 +51,14 @@ public sealed partial class SettingsWindow : Window
         updates.Changed += ShowUpdates;
         Closed += (_, _) => updates.Changed -= ShowUpdates;
         ShowUpdates();
-        ChannelChoice.SelectionChanged += (_, _) => SaveUpdates();
+        ChannelChoice.SelectionChanged += (_, _) =>
+        {
+            if (!_refreshing && ChannelChoice.SelectedIndex >= 0)
+            {
+                var channel = ChannelChoice.SelectedIndex == 1 ? ReleaseChannel.PreRelease : ReleaseChannel.Stable;
+                ShowSaveResult(_updates.TrySetChannel(channel));
+            }
+        };
 
         var generalIcon = GeneralTab.Icon;
         var playbackIcon = PlaybackTab.Icon;
@@ -81,21 +88,11 @@ public sealed partial class SettingsWindow : Window
 
     private void DismissUpdate_Click(object sender, RoutedEventArgs e) => _updates.Dismiss();
 
-    private void DailyUpdates_Click(object sender, RoutedEventArgs e) => SaveUpdates();
+    private void DailyUpdates_Click(object sender, RoutedEventArgs e) =>
+        ShowSaveResult(_updates.TrySetDaily(DailyUpdates.IsChecked == true));
 
-    private void SaveUpdates()
+    private void ShowSaveResult(bool saved)
     {
-        if (_refreshing || ChannelChoice.SelectedIndex < 0)
-        {
-            return;
-        }
-
-        var settings = new UpdateSettings
-        {
-            Channel = ChannelChoice.SelectedIndex == 1 ? ReleaseChannel.PreRelease : ReleaseChannel.Stable,
-            CheckDaily = DailyUpdates.IsChecked == true,
-        };
-        var saved = _updates.TrySave(settings);
         SaveError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         ShowUpdates();
     }

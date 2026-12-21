@@ -149,7 +149,7 @@
                             </Grid>
                             <Button x:Name="CheckUpdates" Content="Check for updates" Click="CheckUpdates_Click"/>
                             <CheckBox x:Name="DailyUpdates" Content="Check GitHub daily" Click="DailyUpdates_Click"
-                                      ToolTipService.ToolTip="Check the selected channel while Clip Chopper is open."/>
+                                      ToolTipService.ToolTip="Preview builds check automatically only on Pre-release."/>
                             <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Visibility="Collapsed"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <StackPanel x:Name="ReleaseActions" Orientation="Horizontal" Visibility="Collapsed" Spacing="8">

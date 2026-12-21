@@ -66,15 +66,18 @@ internal sealed class UpdateSession : IDisposable
         _ = CheckAsync(true);
     }
 
-    public bool TrySave(UpdateSettings settings)
+    public bool TrySetDaily(bool enabled) => ApplyChange(_file.TrySaveDailyCheck(enabled));
+
+    public bool TrySetChannel(ReleaseChannel channel) => ApplyChange(_file.TrySaveReleaseChannel(channel));
+
+    private bool ApplyChange(bool saved)
     {
-        if (!_file.TrySaveUpdates(settings))
+        if (saved)
         {
-            return false;
+            ApplySaved(_file.Load(elevated: false).UserSettings.Updates);
         }
 
-        ApplySaved(settings);
-        return true;
+        return saved;
     }
 
     public void ApplySaved(UpdateSettings settings)
