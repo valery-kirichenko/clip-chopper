@@ -53,7 +53,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private ExportSession? _activeExport;
     private bool _closePending;
     private WindowSettings? _placement;
-    private bool _closing;
+    private volatile bool _closing;
     private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
     public Player Player { get; set; }
@@ -301,7 +301,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         App.Operations.Succeeded(Operation.FileOpen);
         var version = _clip.Version;
-        DispatcherQueue.TryEnqueue(async () =>
+        var queue = DispatcherQueue;
+        queue.TryEnqueue(() =>
         {
             if (_closing || version != _clip.Version || !Player.CanPlay || SelectedFile is not { } source ||
                 !source.FullName.Equals(e.Url, StringComparison.OrdinalIgnoreCase))
@@ -313,17 +314,41 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             if (Player.Audio.Streams.Count > 0)
             {
                 var indices = Player.Audio.Streams.Select(stream => stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None ? (int?)null : stream.StreamIndex).ToArray();
-                await _clip.LoadAudioTracksAsync(AudioMetadataReader.ReadAsync(source.FullName), indices);
-                if (!_closing && version == _clip.Version)
-                {
-                    UpdateAudioTrackWidth();
-                    if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
-                    {
-                        AudioTrackSelector.SelectedIndex = 0;
-                    }
-                }
+                // Start the analyzer off the UI thread so its own awaits cannot capture the dispatcher.
+                var read = Task.Run(() => AudioMetadataReader.ReadAsync(source.FullName));
+                var loading = _clip.LoadAudioTracksAsync(read, indices);
+                _ = loading.ContinueWith(QueueTrackNames, TaskScheduler.Default);
             }
         });
+
+        void QueueTrackNames(Task<ClipOpenState.AudioTrackNames> loading)
+        {
+            if (loading.Exception is { } failure)
+            {
+                App.Operations.Failed(Operation.AudioMetadata, failure.GetBaseException());
+                return;
+            }
+
+            if (!_closing && loading.IsCompletedSuccessfully)
+            {
+                var names = loading.Result;
+                queue.TryEnqueue(() => ApplyTrackNames(names));
+            }
+        }
+    }
+
+    private void ApplyTrackNames(ClipOpenState.AudioTrackNames names)
+    {
+        if (_closing || !names.TryApply())
+        {
+            return;
+        }
+
+        UpdateAudioTrackWidth();
+        if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
+        {
+            AudioTrackSelector.SelectedIndex = 0;
+        }
     }
 
     private void InitializeClip()
