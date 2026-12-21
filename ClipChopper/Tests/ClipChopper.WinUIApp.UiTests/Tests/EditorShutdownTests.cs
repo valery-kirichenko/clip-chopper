@@ -40,12 +40,14 @@ public sealed class EditorShutdownTests
         Assert.Contains(exitCode.ToString(), failure.Message);
     }
 
-    [Fact]
-    public void ShutdownReportsAndStopsAChildThatOutlivesItsParent()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(17)]
+    public void ShutdownReportsAndStopsAChildThatOutlivesItsParent(int exitCode)
     {
         // The parent waits for job assignment. Its child inherits the input pipe.
         var shell = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-        var command = $"/d /c set /p ready=&start \"\" /b \"{shell}\" /d /c set /p child=";
+        var command = $"/d /c set /p ready=&start \"\" /b \"{shell}\" /d /c set /p child=&exit /b {exitCode}";
         using var parent = new Process
         {
             StartInfo = new ProcessStartInfo(shell, command)
@@ -59,9 +61,16 @@ public sealed class EditorShutdownTests
         using var job = KillOnCloseJob.Assign(parent);
         parent.StandardInput.WriteLine("start");
         Assert.True(parent.WaitForExit(UiTiming.Timeout));
-        Assert.Equal(0, parent.ExitCode);
+        Assert.Equal(exitCode, parent.ExitCode);
 
-        Assert.Throws<TimeoutException>(() => job.WaitForShutdown(parent, null, TimeSpan.FromMilliseconds(300), UiTiming.PollInterval));
-        job.WaitForShutdown(parent, null, TimeSpan.Zero, UiTiming.PollInterval);
+        var error = Assert.Throws<TimeoutException>(() => job.WaitForShutdown(parent, null, TimeSpan.FromMilliseconds(300), UiTiming.PollInterval));
+        if (exitCode != 0)
+        {
+            Assert.Contains($"0x{exitCode:X8}", error.Message);
+        }
+        else
+        {
+            job.WaitForShutdown(parent, null, TimeSpan.Zero, UiTiming.PollInterval);
+        }
     }
 }

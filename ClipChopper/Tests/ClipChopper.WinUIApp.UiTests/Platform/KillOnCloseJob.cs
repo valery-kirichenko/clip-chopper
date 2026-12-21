@@ -73,10 +73,18 @@ internal sealed class KillOnCloseJob : IDisposable
             return;
         }
 
+        // The editor may already have failed while a child kept the job alive.
+        var exitCode = editor.HasExited ? editor.ExitCode : 0;
         Terminate();
-        throw new TimeoutException(WaitForExit(editor, timeout, pollInterval)
+        var message = WaitForExit(editor, timeout, pollInterval)
             ? "The editor or a child process needed a forced stop."
-            : "The editor job is still active after a forced stop.");
+            : "The editor job is still active after a forced stop.";
+        if (exitCode != 0)
+        {
+            var failure = EditorExit.Failure(editor.Id, exitCode, settingsDirectory, TestPaths.ArtifactsDir);
+            throw new TimeoutException($"{message} {failure.Message}", failure);
+        }
+        throw new TimeoutException(message);
     }
 
     private bool WaitForExit(Process editor, TimeSpan timeout, TimeSpan pollInterval)

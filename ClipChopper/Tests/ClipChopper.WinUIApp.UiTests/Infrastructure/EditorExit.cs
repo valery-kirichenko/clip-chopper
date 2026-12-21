@@ -4,11 +4,14 @@ internal static class EditorExit
 {
     public static void Check(int processId, int exitCode, string? settingsDirectory, string artifactsDirectory)
     {
-        if (exitCode == 0)
+        if (exitCode != 0)
         {
-            return;
+            throw Failure(processId, exitCode, settingsDirectory, artifactsDirectory);
         }
+    }
 
+    public static InvalidOperationException Failure(int processId, int exitCode, string? settingsDirectory, string artifactsDirectory)
+    {
         if (settingsDirectory != null)
         {
             var destination = Path.Combine(artifactsDirectory, $"editor-{processId}-{Guid.NewGuid():N}");
@@ -16,7 +19,7 @@ internal static class EditorExit
             CopyLog(settingsDirectory, destination, Path.Combine("logs", "operations.log"));
         }
 
-        throw new InvalidOperationException($"Editor PID {processId} exited with code {exitCode} (0x{exitCode:X8}).");
+        return new InvalidOperationException($"Editor PID {processId} exited with code {exitCode} (0x{exitCode:X8}).");
     }
 
     private static void CopyLog(string settingsDirectory, string destination, string relativePath)
