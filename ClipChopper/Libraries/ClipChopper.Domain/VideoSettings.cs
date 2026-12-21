@@ -36,15 +36,15 @@ public sealed record VideoSettings(bool Reencode, string Encoder)
     };
 
     public string? HeightError() => Height is int height && (height <= 0 || height % 2 != 0)
-        ? "Enter a positive even height, such as 900, or choose Source."
+        ? "Use a positive even height."
         : null;
 
     public string? FrameRateError() => FrameRate is <= 0
-        ? "Enter the frame rate as a positive whole number or choose Source."
+        ? "Enter the frame rate in whole fps."
         : null;
 
     public string? BitrateError() => BitrateKbps is <= 0
-        ? "Enter the bitrate as a positive whole number or choose Source."
+        ? "Enter a valid bitrate in kbit/s."
         : null;
 
     private static int? ParseValue(string text)

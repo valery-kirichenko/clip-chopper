@@ -8,11 +8,8 @@ namespace ClipChopper.WinUIApp.UiTests.Driver;
 
 public sealed class AdvancedSavePage
 {
-    private readonly Func<string, AutomationElement> _findChoice;
-
-    public AdvancedSavePage(Window window, Func<string, AutomationElement> findChoice)
+    public AdvancedSavePage(Window window)
     {
-        _findChoice = findChoice;
         Window = window;
         Handle = window.Properties.NativeWindowHandle.Value;
     }
@@ -141,7 +138,7 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
-    public void SetTemplate(string id, string text) => SetText(id, text);
+    public void SetTemplate(string id, string text) => VideoControl(id).Patterns.Value.Pattern.SetValue(text);
 
     public void ShowCommands() => VideoControl("ShowCommands").Patterns.Toggle.Pattern.Toggle();
 
@@ -150,24 +147,25 @@ public sealed class AdvancedSavePage
         return Retry.WhileNull(
             () =>
             {
-                var name = Window.FindFirstDescendant(factory => factory.ByAutomationId(id))?.Name;
+                var name = Window.FindFirstDescendant(factory => factory.ByAutomationId(id))?.Properties.Name.ValueOrDefault;
                 return string.IsNullOrWhiteSpace(name) ? null : name;
             },
             UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true
         ).Result!;
     }
 
-    public void SetText(string id, string text) => VideoControl(id).Patterns.Value.Pattern.SetValue(text);
-
     public bool CanPreview => Find("Preview", ControlType.TabItem).IsEnabled;
+
+    public bool HasSaveMessage => Window.FindFirstDescendant(f => f.ByAutomationId("SaveStatus")) is { IsOffscreen: false };
+
+    public void OpenSuggestions(string id) => VideoControl(id + "Choices").Patterns.Invoke.Pattern.Invoke();
 
     public void SelectVideoValue(string automationId, string value)
     {
         var box = VideoControl(automationId);
         if (box.ControlType == ControlType.Edit)
         {
-            VideoControl(automationId + "Choices").Patterns.Invoke.Pattern.Invoke();
-            _findChoice(value).Patterns.Invoke.Pattern.Invoke();
+            box.Patterns.Value.Pattern.SetValue(value);
             return;
         }
 

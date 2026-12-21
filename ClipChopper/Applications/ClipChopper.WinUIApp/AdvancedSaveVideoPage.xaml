@@ -23,26 +23,29 @@
                   Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
                 <ComboBox x:Name="Encoder" Grid.ColumnSpan="2" Header="Encoder" HorizontalAlignment="Stretch"/>
                 <ComboBox x:Name="Preset" Grid.Column="2" Header="Preset" HorizontalAlignment="Stretch"/>
-                <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                    <TextBox x:Name="Resolution" Header="Height (px)"/>
-                    <Button x:Name="ResolutionChoices" Grid.Column="1" VerticalAlignment="Bottom" AutomationProperties.Name="Choose height">
+                <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock x:Name="ResolutionLabel" Grid.ColumnSpan="2" Text="Height (px)" Margin="0,0,0,6"/>
+                    <TextBox x:Name="Resolution" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"/>
+                    <Button x:Name="ResolutionChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose height">
                         <FontIcon Glyph="&#xE70D;" FontSize="12"/>
                     </Button>
-                    <TextBlock x:Name="ResolutionError" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                    <TextBlock x:Name="ResolutionError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
                 </Grid>
-                <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                    <TextBox x:Name="FrameRate" Header="Frame rate (fps)"/>
-                    <Button x:Name="FrameRateChoices" Grid.Column="1" VerticalAlignment="Bottom" AutomationProperties.Name="Choose frame rate">
+                <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock x:Name="FrameRateLabel" Grid.ColumnSpan="2" Text="Frame rate (fps)" Margin="0,0,0,6"/>
+                    <TextBox x:Name="FrameRate" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=FrameRateLabel}"/>
+                    <Button x:Name="FrameRateChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose frame rate">
                         <FontIcon Glyph="&#xE70D;" FontSize="12"/>
                     </Button>
-                    <TextBlock x:Name="FrameRateError" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                    <TextBlock x:Name="FrameRateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
                 </Grid>
-                <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                    <TextBox x:Name="Bitrate" Header="Bitrate (kbit/s)"/>
-                    <Button x:Name="BitrateChoices" Grid.Column="1" VerticalAlignment="Bottom" AutomationProperties.Name="Choose bitrate">
+                <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock x:Name="BitrateLabel" Grid.ColumnSpan="2" Text="Bitrate (kbit/s)" Margin="0,0,0,6"/>
+                    <TextBox x:Name="Bitrate" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=BitrateLabel}"/>
+                    <Button x:Name="BitrateChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose bitrate">
                         <FontIcon Glyph="&#xE70D;" FontSize="12"/>
                     </Button>
-                    <TextBlock x:Name="BitrateError" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                    <TextBlock x:Name="BitrateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
                 </Grid>
                 <TextBlock x:Name="PresetHint" Grid.Row="2" Grid.ColumnSpan="3" TextWrapping="Wrap"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>

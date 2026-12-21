@@ -11,9 +11,9 @@ public sealed partial class AdvancedSaveWindow : Window
 {
     private VideoFile? _source;
     private Task<long?>? _bitrate;
+    private string? _videoError;
 
     internal AdvancedSaveDraft Draft { get; }
-    internal string? VideoError { get; private set; }
     internal event Action<AdvancedSaveWindow>? SaveRequested;
 
     internal AdvancedSaveWindow(
@@ -31,6 +31,7 @@ public sealed partial class AdvancedSaveWindow : Window
         SetTitleBar(WindowTitleBar);
         AudioPage.SetTracks(Draft, audioTracks);
         VideoPage.SetProfile(Draft);
+        Closed += (_, _) => _bitrate = null;
         VideoPage.ShowEncoders(encoders);
         OutputPage.SetOutput(Draft, AppWindow.Id);
         PreviewPage.SetPreview(preview);
@@ -68,11 +69,22 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveOnce.Click += (_, _) => SaveRequested?.Invoke(this);
         Cancel.Click += (_, _) => Close();
-        Closed += (_, _) =>
+        Closed += (_, _) => PreviewPage.Invalidate();
+    }
+
+    internal void ShowStatus(string message)
+    {
+        SaveStatus.Text = message;
+        SaveStatus.Visibility = Visibility.Visible;
+    }
+
+    internal string? CheckVideo()
+    {
+        if (_videoError != null)
         {
-            _bitrate = null;
-            PreviewPage.Invalidate();
-        };
+            Pages.SelectedItem = VideoTab;
+        }
+        return _videoError;
     }
 
     internal void SetSource(VideoFile? source)
@@ -83,10 +95,11 @@ public sealed partial class AdvancedSaveWindow : Window
         UpdateVideo();
     }
 
-    private async void UpdateVideo()
+    private void UpdateVideo()
     {
         if (!Draft.Settings.Video.NeedsSourceBitrate())
         {
+            _bitrate = null;
             ShowVideo(null, null);
             return;
         }
@@ -97,38 +110,42 @@ public sealed partial class AdvancedSaveWindow : Window
             return;
         }
 
-        var check = _bitrate ??= _source.ReadVideoBitrateAsync();
+        if (_bitrate == null)
+        {
+            _bitrate = _source.ReadVideoBitrateAsync();
+            var queue = DispatcherQueue;
+            _ = _bitrate.ContinueWith(completed =>
+            {
+                _ = completed.Exception;
+                queue.TryEnqueue(() =>
+                {
+                    if (completed == _bitrate)
+                    {
+                        SaveStatus.Visibility = Visibility.Collapsed;
+                        ShowBitrate(completed);
+                    }
+                });
+            }, TaskScheduler.Default);
+        }
+        ShowBitrate(_bitrate);
+    }
+
+    private void ShowBitrate(Task<long?> check)
+    {
         if (!check.IsCompleted)
         {
             ShowVideo(null, "Checking the source video bitrate…");
+            return;
         }
 
-        long? bitrate;
-        try
-        {
-            bitrate = await check;
-        }
-        catch (Exception)
-        {
-            bitrate = null;
-        }
-
-        if (check == _bitrate && Draft.Settings.Video.NeedsSourceBitrate())
-        {
-            ShowVideo(bitrate, bitrate is > 0 ? null : "The source video bitrate is unknown. Enter a bitrate.");
-        }
+        var bitrate = check.IsCompletedSuccessfully ? check.Result : null;
+        ShowVideo(bitrate, bitrate is > 0 ? null : "The source video bitrate is unknown. Enter a bitrate.");
     }
 
     private void ShowVideo(long? bitrate, string? error)
     {
-        VideoError = VideoPage.ShowProfile(Draft, bitrate, error);
-        PreviewTab.IsEnabled = SaveOnce.IsEnabled = SaveDefault.IsEnabled = VideoError == null;
-    }
-
-    internal void ShowStatus(string message)
-    {
-        SaveStatus.Text = message;
-        SaveStatus.Visibility = Visibility.Visible;
+        _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
+        PreviewTab.IsEnabled = SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null;
     }
 
     internal void InvalidatePreview()

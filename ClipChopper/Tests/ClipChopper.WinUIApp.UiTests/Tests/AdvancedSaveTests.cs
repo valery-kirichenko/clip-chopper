@@ -103,7 +103,7 @@ public sealed class AdvancedSaveTests
     public void SwitchingFromSourceBitrateToCopyNeedsNoMeasurement()
     {
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"BitrateKbps":8000}}""");
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"fast","Height":720,"FrameRate":30,"BitrateKbps":8000}}""");
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
 
@@ -113,9 +113,11 @@ public sealed class AdvancedSaveTests
         Assert.True(advanced.HasControl("FrameRate"));
         Assert.True(advanced.HasControl("Bitrate"));
         Assert.Contains("-b:v 8000k", advanced.VideoOptions);
-        advanced.SelectVideoValue("Bitrate", "Source");
+        advanced.OpenSuggestions("Bitrate");
+        app.ChooseSuggestion("Source");
         Assert.Equal("Source", advanced.SelectedVideoValue("Bitrate"));
         Assert.Matches(@"-b:v [1-9]\d*$", advanced.WaitForText("VideoOptions"));
+        advanced.Capture("video-source");
         advanced.SelectOption("Keep as is (faster)");
         Assert.Equal("-c:v copy", advanced.VideoOptions);
     }
@@ -132,12 +134,13 @@ public sealed class AdvancedSaveTests
         using (var app = _clip.OpenInAppWithSettings(settings.Path))
         {
             var advanced = app.OpenAdvancedSave();
-            advanced.SetText("Resolution", "901");
-            advanced.SetText("FrameRate", "");
-            advanced.SetText("Bitrate", invalid);
+            advanced.SelectVideoValue("Resolution", "901");
+            advanced.SelectVideoValue("FrameRate", "");
+            advanced.SelectVideoValue("Bitrate", invalid);
             Assert.Contains("even", advanced.WaitForText("ResolutionError"));
             Assert.Contains("frame rate", advanced.WaitForText("FrameRateError"));
             Assert.Contains("bitrate", advanced.WaitForText("BitrateError"));
+            advanced.Capture("video-invalid");
             advanced.SelectTab("Audio");
             advanced.SelectTab("Video");
             Assert.Equal(invalid, advanced.SelectedVideoValue("Bitrate"));
@@ -146,20 +149,26 @@ public sealed class AdvancedSaveTests
             Assert.False(advanced.HasControl("SaveDefault"));
             advanced.SelectOption("Re-encode (slower)...");
             Assert.Equal(invalid, advanced.SelectedVideoValue("Bitrate"));
-            advanced.SetText("Resolution", height);
-            advanced.SetText("FrameRate", rate);
+            advanced.SelectVideoValue("Resolution", height);
+            advanced.SelectVideoValue("FrameRate", rate);
             Assert.False(advanced.CanPreview);
             Assert.False(advanced.HasControl("SaveOnce"));
             Assert.False(advanced.HasControl("SaveDefault"));
-            app.OpenSaveAsCommand().Patterns.Invoke.Pattern.Invoke();
-            Assert.Contains("bitrate", advanced.WaitForText("SaveStatus"));
+            advanced.SelectTab("Audio");
+            app.InvokeSaveAs();
+            Assert.Contains("bitrate", advanced.WaitForText("BitrateError"));
+            Assert.False(advanced.HasSaveMessage);
+            advanced.Capture("video-save-as");
 
-            advanced.SetText("Bitrate", bitrate);
+            advanced.SelectVideoValue("Bitrate", bitrate);
+            app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
             Assert.True(advanced.CanPreview);
             Assert.True(advanced.HasControl("SaveOnce"));
             Assert.True(advanced.HasControl("SaveDefault"));
+            advanced.Capture("video-custom");
             advanced.SelectTab("Preview");
             advanced.WaitForText("ShareName");
+            advanced.Capture("video-preview");
             advanced.ShowCommands();
             var commands = advanced.WaitForText("Commands");
             Assert.Contains($"fps={rate},scale=-2:{height}", commands);
@@ -173,14 +182,17 @@ public sealed class AdvancedSaveTests
         Assert.Equal(height, restored.SelectedVideoValue("Resolution"));
         Assert.Equal(rate, restored.SelectedVideoValue("FrameRate"));
         Assert.Equal(bitrate, restored.SelectedVideoValue("Bitrate"));
+        restored.Capture("video-restored");
     }
 
     [UiFact]
     public void MissingSourceBitrateNeedsAnExplicitValue()
     {
         using var clip = new TestClipFixture(twoAudioTracks: false, extension: ".mkv");
+        const string measured = "measured.mp4";
+        File.Copy(_clip.ClipPath, Path.Combine(Path.GetDirectoryName(clip.ClipPath)!, measured));
         using var settings = new TestSettingsFolder();
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"BitrateKbps":null}}""");
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","BitrateKbps":null}}""");
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         Retry.WhileFalse(
@@ -192,7 +204,20 @@ public sealed class AdvancedSaveTests
         Assert.False(advanced.CanPreview);
         Assert.False(advanced.HasControl("SaveOnce"));
         Assert.False(advanced.HasControl("SaveDefault"));
-        advanced.SelectVideoValue("Bitrate", "2500");
+        advanced.Capture("video-missing");
+        app.Page.SelectFile(measured);
+        Assert.Matches(@"-b:v [1-9]\d*$", advanced.WaitForText("VideoOptions"));
+        Assert.True(advanced.CanPreview);
+        app.Page.SelectFile(clip.FileName);
+        Retry.WhileFalse(
+            () => advanced.WaitForText("BitrateError").Contains("unknown"),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.False(advanced.CanPreview);
+        advanced.OpenSuggestions("Bitrate");
+        app.ChooseSuggestion("2500");
         Assert.True(advanced.CanPreview);
         Assert.Contains("-b:v 2500k", advanced.VideoOptions);
     }
@@ -223,9 +248,13 @@ public sealed class AdvancedSaveTests
             Assert.Equal(cpuPreset, advanced.SelectedVideoValue("Preset"));
             Assert.Contains($"-preset {cpuPreset}", advanced.VideoOptions);
             advanced.SelectVideoValue("Preset", preset);
-            advanced.SelectVideoValue("Resolution", height);
-            advanced.SelectVideoValue("FrameRate", frameRate);
-            advanced.SelectVideoValue("Bitrate", bitrate);
+            advanced.OpenSuggestions("Resolution");
+            app.ChooseSuggestion(height);
+            advanced.OpenSuggestions("FrameRate");
+            app.ChooseSuggestion(frameRate);
+            advanced.OpenSuggestions("Bitrate");
+            app.ChooseSuggestion(bitrate);
+            advanced.Capture("video-suggestions");
             preview = advanced.VideoOptions;
             Assert.Contains("-c:v libx265", preview);
             Assert.Contains($"-preset {preset}", preview);

@@ -733,7 +733,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
         }
 
-        if (_advancedSaveWindow.VideoError is { } error)
+        if (_advancedSaveWindow.CheckVideo() is { } error)
         {
             throw new InvalidOperationException(error);
         }
@@ -750,9 +750,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task SaveAsync(bool saveAs, AdvancedSaveWindow? window)
     {
-        if (window?.VideoError is { } videoError)
+        if (window?.CheckVideo() != null)
         {
-            window.ShowStatus(videoError);
             return;
         }
 

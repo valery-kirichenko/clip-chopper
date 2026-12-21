@@ -166,6 +166,38 @@ public sealed class SaveIntegrationTests
     }
 
     [Fact]
+    public async Task ReadingTheBitrateDoesNotPostToTheEditorsContext()
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            var context = new ClosedSynchronizationContext();
+            var current = SynchronizationContext.Current;
+            Task<long?> read;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+                read = source.ReadVideoBitrateAsync();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(current);
+            }
+
+            Assert.True(await read > 0);
+            Assert.Equal(0, context.Posts);
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
+    [Fact]
     public async Task CustomVideoValuesReachPreviewAndTheSavedFile()
     {
         const string height = "900";
