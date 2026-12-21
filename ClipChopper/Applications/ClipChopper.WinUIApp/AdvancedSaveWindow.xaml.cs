@@ -9,7 +9,8 @@ namespace ClipChopper.WinUIApp;
 
 public sealed partial class AdvancedSaveWindow : Window
 {
-    private readonly AdvancedSavePreferences _preferences;
+    internal AdvancedSaveDraft Draft { get; }
+    internal event Action<AdvancedSaveWindow>? SaveRequested;
 
     internal AdvancedSaveWindow(
         AdvancedSavePreferences preferences,
@@ -18,21 +19,21 @@ public sealed partial class AdvancedSaveWindow : Window
         Func<Task<ExportPreview>> preview
     )
     {
-        _preferences = preferences;
+        Draft = preferences.CreateDraft();
         InitializeComponent();
         WindowTitleBar.Title = Title;
         WindowAppearance.MatchCaptionButtons(this, WindowTitleBar);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(WindowTitleBar);
-        AudioPage.SetTracks(preferences, audioTracks);
-        VideoPage.SetProfile(preferences);
+        AudioPage.SetTracks(Draft, audioTracks);
+        VideoPage.SetProfile(Draft);
         VideoPage.ShowEncoders(encoders);
-        OutputPage.SetOutput(preferences, AppWindow.Id);
+        OutputPage.SetOutput(Draft, AppWindow.Id);
         PreviewPage.SetPreview(preview);
         Pages.SelectionChanged += async (_, _) =>
         {
             PageScroll.ChangeView(null, 0, null, true);
-            OutputPage.ShowShareMode(preferences.Settings);
+            OutputPage.ShowShareMode(Draft.Settings);
             if (PreviewTab.IsSelected)
             {
                 await PreviewPage.RefreshAsync();
@@ -42,11 +43,33 @@ public sealed partial class AdvancedSaveWindow : Window
                 PreviewPage.Invalidate();
             }
         };
-        Closed += (_, _) =>
+        Draft.Changed += (_, _) =>
         {
-            PreviewPage.Invalidate();
-            preferences.SaveNaming();
+            SaveStatus.Visibility = Visibility.Collapsed;
+            InvalidatePreview();
         };
+        SaveDefault.Click += (_, _) =>
+        {
+            if (Draft.NamingError is { } error)
+            {
+                ShowStatus(error);
+                return;
+            }
+
+            var message = preferences.TrySaveAsDefault(Draft)
+                ? "Quick Save defaults saved."
+                : $"Could not update {SettingsFile.FileName}. Quick Save still uses the previous settings.";
+            ShowStatus(message);
+        };
+        SaveOnce.Click += (_, _) => SaveRequested?.Invoke(this);
+        Cancel.Click += (_, _) => Close();
+        Closed += (_, _) => PreviewPage.Invalidate();
+    }
+
+    internal void ShowStatus(string message)
+    {
+        SaveStatus.Text = message;
+        SaveStatus.Visibility = Visibility.Visible;
     }
 
     internal void InvalidatePreview()
@@ -61,6 +84,6 @@ public sealed partial class AdvancedSaveWindow : Window
     {
         InvalidatePreview();
         OutputPage.IsCropping = enabled;
-        OutputPage.ShowShareMode(_preferences.Settings);
+        OutputPage.ShowShareMode(Draft.Settings);
     }
 }

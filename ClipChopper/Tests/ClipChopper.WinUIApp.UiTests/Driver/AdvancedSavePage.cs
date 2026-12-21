@@ -24,6 +24,34 @@ public sealed class AdvancedSavePage
 
     public bool HasSaveButton => Window.FindFirstDescendant(factory => factory.ByName("Save").And(factory.ByControlType(ControlType.Button))) != null;
 
+    public void SaveAsDefault()
+    {
+        TrySaveAsDefault();
+        var status = WaitForText("SaveStatus");
+        if (status != "Quick Save defaults saved.")
+        {
+            throw new InvalidOperationException(status);
+        }
+    }
+
+    public void Save()
+    {
+        TrySave();
+        WaitForClose();
+    }
+
+    public void TrySave() => VideoControl("SaveOnce").Patterns.Invoke.Pattern.Invoke();
+
+    public void Cancel()
+    {
+        VideoControl("Cancel").Patterns.Invoke.Pattern.Invoke();
+        WaitForClose();
+    }
+
+    public void TrySaveAsDefault() => VideoControl("SaveDefault").Patterns.Invoke.Pattern.Invoke();
+
+    public void RefreshPreview() => VideoControl("RefreshPreview").Patterns.Invoke.Pattern.Invoke();
+
     public Rectangle MoveTo(Point location)
     {
         Window.Patterns.Transform.Pattern.Move(location.X, location.Y);
@@ -53,6 +81,8 @@ public sealed class AdvancedSavePage
         return !heading.IsOffscreen && Window.FindFirstDescendant(factory => factory.ByName(previous)) == null;
     }
 
+    public bool ShowsTracks => Window.FindFirstDescendant(factory => factory.ByAutomationId("Tracks")) is { IsOffscreen: false };
+
     public void ToggleAllTracks()
     {
         Find("Select all", ControlType.CheckBox).Patterns.Toggle.Pattern.Toggle();
@@ -75,6 +105,8 @@ public sealed class AdvancedSavePage
 
     public void Capture(string name)
     {
+        // Let the tab indicator and list items finish their transitions.
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
         using var bitmap = WindowCapture.Print(Handle, Bounds.Size);
         ClipChopperApp.Save(bitmap, name);
     }
@@ -178,6 +210,11 @@ public sealed class AdvancedSavePage
     public void Close()
     {
         ClipChopperApp.InvokeCloseButton(Window);
+        WaitForClose();
+    }
+
+    private void WaitForClose()
+    {
         var closed = Retry.WhileFalse(() => !OwnedDialogFinder.IsOpen(Handle), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: false);
         if (!closed.Result)
         {

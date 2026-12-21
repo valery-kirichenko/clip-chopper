@@ -70,7 +70,6 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Audio");
         advanced.SelectOption("Keep only selected tracks...");
         advanced.SelectTrack(index: 1, count: 2);
-        advanced.Close();
 
         var trim = Save(app, settings);
         using var original = Probe(trim);
@@ -113,18 +112,51 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Output");
         advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
         advanced.SelectTab("Audio");
-        advanced.SelectOption("Mix selected tracks into one");
+        const string mix = "Mix selected tracks into one";
+        Assert.True(advanced.IsOptionSelected(mix));
+        Assert.Equal([true, true, true], advanced.SelectedTracks(3));
+        advanced.SelectTab("Preview");
+        var fullMix = advanced.WaitForText("ShareOptions");
+        Assert.Contains("Selected tracks: 3", fullMix);
+        advanced.SelectTab("Audio");
+        advanced.ToggleAllTracks();
         Assert.Equal([false, false, false], advanced.SelectedTracks(3));
-        advanced.Capture("mix-selected-empty");
+        advanced.SelectTab("Preview");
+        Assert.Contains("No audio", advanced.WaitForText("ShareOptions"));
+        advanced.SelectTab("Audio");
+        advanced.ToggleAllTracks();
+        advanced.SelectTab("Preview");
+        Assert.Equal(fullMix, advanced.WaitForText("ShareOptions"));
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep as is");
+        advanced.SelectOption(mix);
+        Assert.Equal([true, true, true], advanced.SelectedTracks(3));
+        advanced.Capture("mix-selected-all");
         advanced.SelectTrack(index: 0, count: 3);
         advanced.AddTrack(index: 2, count: 3);
         Assert.Equal([true, false, true], advanced.SelectedTracks(3));
         advanced.Capture("mix-selected");
+        advanced.SelectOption("Keep only selected tracks...");
+        advanced.Capture("audio-separate");
+        var separate = advanced.SelectedTracks(3);
+        advanced.SelectTab("Preview");
+        var separatePreview = advanced.WaitForText("ShareOptions");
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep as is");
+        advanced.Capture("audio-original");
+        Assert.False(advanced.ShowsTracks);
+        advanced.SelectTab("Preview");
+        Assert.Contains("Copy all audio", advanced.WaitForText("ShareOptions"));
+        advanced.SelectTab("Audio");
+        advanced.SelectOption(mix);
+        advanced.Capture("audio-restored");
+        Assert.Equal([true, false, true], separate);
+        Assert.Contains("Selected audio tracks: 2", separatePreview);
+        Assert.Equal(separate, advanced.SelectedTracks(3));
         advanced.SelectTab("Preview");
         Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
         advanced.ShowCommands();
         Assert.Contains("[0:1][0:3]amix=inputs=2", advanced.WaitForText("Commands"));
-        advanced.Close();
 
         var trim = Save(app, settings, "selected.mkv");
         using var original = Probe(trim);
@@ -143,9 +175,9 @@ public sealed class ShareSaveTests
     }
 
     [UiTheory]
-    [InlineData("Keep only selected tracks...")]
-    [InlineData("Mix selected tracks into one")]
-    public void RestartKeepsSelectedModeWithoutSharingAnEarlierTrack(string selected)
+    [InlineData("Keep only selected tracks...", false)]
+    [InlineData("Mix selected tracks into one", true)]
+    public void RestartAppliesTheModeWithoutReusingTrackNumbers(string selected, bool mix)
     {
         using var settings = new TestSettingsFolder();
         WriteCpuProfile(settings);
@@ -154,7 +186,9 @@ public sealed class ShareSaveTests
             var advanced = app.OpenAdvancedSave();
             advanced.SelectTab("Audio");
             advanced.SelectOption(selected);
-            advanced.SelectTrack(index: 0, count: 1);
+            advanced.ToggleAllTracks();
+            Assert.Equal([false], advanced.SelectedTracks(1));
+            advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
         }
 
@@ -162,13 +196,13 @@ public sealed class ShareSaveTests
         var restored = restarted.OpenAdvancedSave();
         restored.SelectTab("Audio");
         Assert.True(restored.IsOptionSelected(selected));
-        Assert.Equal([false], restored.SelectedTracks(1));
+        Assert.Equal([true], restored.SelectedTracks(1));
         restored.Close();
 
         var trim = Save(restarted, settings);
         using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
         var streams = share.RootElement.GetProperty("streams").EnumerateArray();
-        Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "audio");
+        Assert.Equal(mix, streams.Any(stream => stream.GetProperty("codec_type").GetString() == "audio"));
     }
 
     [UiFact]
@@ -176,12 +210,19 @@ public sealed class ShareSaveTests
     {
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        WriteCpuProfile(settings);
+        File.WriteAllText(settings.FilePath, """
+            {"AudioSettings":{"Mode":"Copy"},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
+            """);
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
+        Assert.True(advanced.IsOptionSelected("Keep as is"));
+        Assert.False(advanced.ShowsTracks);
+        advanced.SelectOption("Keep only selected tracks...");
+        Assert.Equal([true, true], advanced.SelectedTracks(2));
+        advanced.SelectTrack(index: 1, count: 2);
         advanced.SelectOption("Keep as is");
-        advanced.Close();
+        Assert.False(advanced.ShowsTracks);
 
         var trim = Save(app, settings);
         using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
@@ -218,7 +259,6 @@ public sealed class ShareSaveTests
         {
             advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
         }
-        advanced.Close();
 
         // The MKV trim starts at the preceding keyframe, half a second before this mark.
         const int offset = 500;
@@ -255,7 +295,6 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Audio");
         advanced.SelectOption("Keep only selected tracks...");
         advanced.SelectTrack(index: 1, count: 2);
-        advanced.Close();
 
         var trim = Save(app, settings, "selected.mkv");
         AssertAudioTones(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")), includeFirstTrack: false);
@@ -275,6 +314,7 @@ public sealed class ShareSaveTests
             advanced.SelectOption("WEBM");
             advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
             advanced.ToggleSeparateFile();
+            advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
         }
 
@@ -339,7 +379,6 @@ public sealed class ShareSaveTests
         advanced.SelectOption("Keep as is (faster)");
         advanced.SelectTab("Output");
         Assert.Contains("only the trim", advanced.ShareHint);
-        advanced.Close();
 
         var trim = Save(app, settings);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));

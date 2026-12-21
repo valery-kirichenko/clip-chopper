@@ -5,7 +5,6 @@ using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ClipChopper.WinUIApp;
@@ -15,12 +14,11 @@ public sealed partial class AdvancedSaveVideoPage : Page
     public AdvancedSaveVideoPage()
     {
         InitializeComponent();
-        VideoError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This profile applies only until you exit.";
     }
 
-    internal void SetProfile(AdvancedSavePreferences preferences)
+    internal void SetProfile(AdvancedSaveDraft draft)
     {
-        var profile = preferences.Settings.Video;
+        var profile = draft.Settings.Video;
         Encode.IsChecked = profile.Reencode;
         CopyVideo.IsChecked = !profile.Reencode;
         foreach (var encoder in VideoSettings.Encoders)
@@ -35,10 +33,10 @@ public sealed partial class AdvancedSaveVideoPage : Page
         SetValues(Resolution, VideoSettings.Heights, profile.Height);
         SetValues(FrameRate, VideoSettings.FrameRates, profile.FrameRate);
         SetValues(Bitrate, VideoSettings.BitratesKbps, profile.BitrateKbps);
-        ShowProfile(preferences);
+        ShowProfile(draft);
 
-        Encode.Checked += (_, _) => Save(preferences.Settings.Video with { Reencode = true });
-        CopyVideo.Checked += (_, _) => Save(preferences.Settings.Video with { Reencode = false });
+        Encode.Checked += (_, _) => Update(draft.Settings.Video with { Reencode = true });
+        CopyVideo.Checked += (_, _) => Update(draft.Settings.Video with { Reencode = false });
         Encoder.SelectionChanged += (_, _) =>
         {
             if (Encoder.SelectedIndex < 0)
@@ -46,25 +44,25 @@ public sealed partial class AdvancedSaveVideoPage : Page
                 return;
             }
 
-            preferences.SetEncoder(VideoSettings.Encoders[Encoder.SelectedIndex]);
-            ShowProfile(preferences);
-            SetPresets(preferences.Settings.Video);
+            draft.SetEncoder(VideoSettings.Encoders[Encoder.SelectedIndex]);
+            ShowProfile(draft);
+            SetPresets(draft.Settings.Video);
         };
         Preset.SelectionChanged += (_, _) =>
         {
             if (Preset.SelectedItem is string preset)
             {
-                Save(preferences.Settings.Video with { Preset = preset });
+                Update(draft.Settings.Video with { Preset = preset });
             }
         };
-        Resolution.SelectionChanged += (_, _) => Save(preferences.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
-        FrameRate.SelectionChanged += (_, _) => Save(preferences.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
-        Bitrate.SelectionChanged += (_, _) => Save(preferences.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
+        Resolution.SelectionChanged += (_, _) => Update(draft.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
+        FrameRate.SelectionChanged += (_, _) => Update(draft.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
+        Bitrate.SelectionChanged += (_, _) => Update(draft.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
 
-        void Save(VideoSettings video)
+        void Update(VideoSettings video)
         {
-            preferences.SetVideo(video);
-            ShowProfile(preferences);
+            draft.SetVideo(video);
+            ShowProfile(draft);
         }
     }
 
@@ -135,10 +133,9 @@ public sealed partial class AdvancedSaveVideoPage : Page
         return box.SelectedIndex > 0 ? values[box.SelectedIndex - 1] : null;
     }
 
-    private void ShowProfile(AdvancedSavePreferences preferences)
+    private void ShowProfile(AdvancedSaveDraft draft)
     {
-        var video = preferences.Settings.Video;
-        VideoError.Visibility = preferences.HasUnsavedVideo ? Visibility.Visible : Visibility.Collapsed;
+        var video = draft.Settings.Video;
         VideoOptions.Text = video.NeedsSourceBitrate()
             ? "FFmpeg needs the source video bitrate to build these options."
             : VideoArguments.Build(video);

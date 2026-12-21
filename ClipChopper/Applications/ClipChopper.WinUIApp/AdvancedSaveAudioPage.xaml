@@ -8,18 +8,15 @@
         <TextBlock Text="Audio tracks" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
             <RadioButton x:Name="CopyTracks" GroupName="Audio" Content="Keep as is"/>
-            <RadioButton x:Name="MixTracks" GroupName="Audio" Content="Mix all tracks together"/>
+            <RadioButton x:Name="MixTracks" GroupName="Audio" Content="Mix selected tracks into one"/>
             <RadioButton x:Name="ChooseTracks" GroupName="Audio" Content="Keep only selected tracks..."/>
-            <RadioButton x:Name="MixSelectedTracks" GroupName="Audio" Content="Mix selected tracks into one"/>
             <StackPanel x:Name="TrackSelection" Visibility="Collapsed">
                 <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
                 <ListView x:Name="Tracks" DisplayMemberPath="Name" SelectionMode="Multiple"/>
-                <TextBlock Text="With no tracks selected, the share copy has no audio. Choose tracks again for each new file."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
+            <TextBlock x:Name="SelectionHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
-        <TextBlock x:Name="AudioError" TextWrapping="Wrap" Visibility="Collapsed"/>
-        <TextBlock Text="These choices apply only to the share copy. The trim keeps all audio tracks. The full mix includes microphone audio."
+        <TextBlock Text="Only the share copy changes. The trim keeps all tracks."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

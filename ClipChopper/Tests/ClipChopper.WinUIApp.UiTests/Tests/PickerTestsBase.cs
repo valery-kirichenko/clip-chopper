@@ -22,7 +22,6 @@ public abstract class PickerTestsBase
         {
             var advanced = app.OpenAdvancedSave();
             advanced.SelectOption("Keep as is (faster)");
-            advanced.Close();
         }
 
         // Act.

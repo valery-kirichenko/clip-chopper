@@ -80,8 +80,7 @@ internal static class ExportDetails
                 );
                 commands.Add(Command(share));
                 var tracks = media.AudioStreams.Where(track =>
-                    (!fromTrim || streams.Audio.Contains(track.Index)) &&
-                    (!settings.Audio.UsesSelection || settings.Audio.StreamIndices.Contains(track.Index)));
+                    (!fromTrim || streams.Audio.Contains(track.Index)) && settings.Audio.Includes(track.Index));
                 shareBytes = Estimate(length, bitrate.Value, tracks, settings.Audio.Mode, warnings);
             }
             else
@@ -118,7 +117,7 @@ internal static class ExportDetails
     {
         var audio = tracks.ToArray();
         var rate = (double)videoBitrate;
-        if (audio.Length > 0 && mode is AudioMode.Mix or AudioMode.MixSelected)
+        if (audio.Length > 0 && mode == AudioMode.Mix)
         {
             // FFmpeg's native AAC encoder uses one rate per channel element (aacenc.c).
             var channels = audio[0].Channels;

@@ -34,25 +34,32 @@ public sealed class ClipOpenState
     public async Task LoadAudioTracksAsync(Task<AudioTrackMetadata[]> read, IReadOnlyList<int?> streamIndices)
     {
         var version = Version;
+        if (AudioTracks.Count > 0)
+        {
+            AudioTracks.Clear();
+        }
+
+        // The mix needs stream IDs immediately. Reading display names can take longer.
+        for (var playerIndex = 0; playerIndex < streamIndices.Count; playerIndex++)
+        {
+            // Unsupported streams still occupy a slot in the player and metadata.
+            if (streamIndices[playerIndex] is int streamIndex)
+            {
+                var name = TrackName(null, AudioTracks.Count + 1);
+                AudioTracks.Add(new AudioTrack(playerIndex, streamIndex, name));
+            }
+        }
+
         var metadata = await read;
         if (version != Version)
         {
             return;
         }
 
-        if (AudioTracks.Count > 0)
+        for (var index = 0; index < AudioTracks.Count; index++)
         {
-            AudioTracks.Clear();
-        }
-
-        for (var playerIndex = 0; playerIndex < streamIndices.Count; playerIndex++)
-        {
-            // Unsupported streams still occupy a slot in the player and metadata.
-            if (streamIndices[playerIndex] is int streamIndex)
-            {
-                var name = TrackName(metadata.ElementAtOrDefault(playerIndex), AudioTracks.Count + 1);
-                AudioTracks.Add(new AudioTrack(playerIndex, streamIndex, name));
-            }
+            var track = AudioTracks[index];
+            track.Name = TrackName(metadata.ElementAtOrDefault(track.PlayerIndex), index + 1);
         }
     }
 

@@ -27,7 +27,10 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Equal(defaults, _file.LoadAsUser().ShareSettings);
 
         var changed = new ShareSettings(!defaults.SeparateFile, !defaults.UseTrimmedFile);
-        Assert.True(_file.TrySaveShare(changed));
+        var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = profile.CreateDraft();
+        draft.SetShare(changed);
+        Assert.True(profile.TrySaveAsDefault(draft));
         var saved = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(changed, saved.ShareSettings);
         Assert.Equal(VideoExtension.Mkv, saved.UserSettings.Saving.OutputExtension);
@@ -45,7 +48,10 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Equal(defaults.AudioSettings, loaded.AudioSettings);
         Assert.Equal(30, loaded.VideoSettings.FrameRate);
 
-        Assert.True(_file.TrySaveAudio(AudioMode.Selected));
+        var profile = new AdvancedSavePreferences(loaded, _file);
+        var draft = profile.CreateDraft();
+        draft.SetAudio(new AudioSelection(AudioMode.Selected, []));
+        Assert.True(profile.TrySaveAsDefault(draft));
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(AudioMode.Selected, restarted.AudioSettings.Mode);
         Assert.Equal(loaded.VideoSettings, restarted.VideoSettings);
@@ -85,7 +91,6 @@ public sealed class SettingsFileTests : IDisposable
     public void DamagedUserFileRestoresTheEmbeddedVideoProfile()
     {
         var defaults = _file.LoadAsUser().VideoSettings;
-        Assert.True(_file.TrySaveVideo(defaults with { Reencode = !defaults.Reencode }));
         File.WriteAllText(_folder.FilePath, "{");
 
         Assert.Equal(defaults, _file.LoadAsUser().VideoSettings);
@@ -128,7 +133,10 @@ public sealed class SettingsFileTests : IDisposable
             FrameRate = 30,
             BitrateKbps = null,
         };
-        Assert.True(_file.TrySaveVideo(video));
+        var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = profile.CreateDraft();
+        draft.SetVideo(video);
+        Assert.True(profile.TrySaveAsDefault(draft));
         Assert.Equal(video, new SettingsFile(_folder.Path).LoadAsUser().VideoSettings);
     }
 
@@ -148,7 +156,10 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Equal(VideoExtension.Mov, settings.UserSettings.Saving.OutputExtension);
 
         var video = defaults with { Height = 1080 };
-        Assert.True(_file.TrySaveVideo(video));
+        var profile = new AdvancedSavePreferences(settings, _file);
+        var draft = profile.CreateDraft();
+        draft.SetVideo(video);
+        Assert.True(profile.TrySaveAsDefault(draft));
         var repaired = _file.LoadAsUser();
         Assert.Equal(video, repaired.VideoSettings);
         Assert.Equal(settings.UserSettings, repaired.UserSettings);
@@ -194,14 +205,14 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.False(File.Exists(_folder.FilePath));
 
-        Assert.True(_file.TrySaveOutput(extension, null));
+        Assert.True(SaveOutput(extension, null));
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         var saving = saved.RootElement.GetProperty("UserSettings").GetProperty("Saving");
         Assert.Equal(".mp4", saving.GetProperty("OutputExtension").GetString());
         var restarted = new SettingsFile(_folder.Path);
         Assert.Equal(extension, restarted.LoadAsUser().UserSettings.Saving.OutputExtension);
 
-        Assert.True(restarted.TrySaveOutput(null, null));
+        Assert.True(SaveOutput(null, null));
         Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
     }
 
@@ -249,13 +260,12 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
-    public void WritesOnlyTheTwoNamedSectionsOnFirstChange()
+    public void FirstProfileWriteKeepsTheFFmpegDefaultsAndNestsTheFileType()
     {
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mkv, null));
+        Assert.True(SaveOutput(VideoExtension.Mkv, null));
 
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         var root = saved.RootElement;
-        Assert.Equal(2, root.EnumerateObject().Count());
         Assert.Equal(JsonValueKind.Object, root.GetProperty(nameof(FFmpegSettings)).ValueKind);
         var user = root.GetProperty("UserSettings");
         Assert.False(user.TryGetProperty("OutputExtension", out _));
@@ -273,7 +283,7 @@ public sealed class SettingsFileTests : IDisposable
             }
             """);
         Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
-        Assert.True(_file.TrySaveOutput(VideoExtension.WebM, null));
+        Assert.True(SaveOutput(VideoExtension.WebM, null));
 
         using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
         var ids = saved.RootElement.GetProperty("Other").GetProperty("Ids");
@@ -294,7 +304,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         File.WriteAllText(_folder.FilePath, json);
         Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
-        Assert.False(_file.TrySaveOutput(VideoExtension.Mkv, null));
+        Assert.False(SaveOutput(VideoExtension.Mkv, null));
         Assert.Equal(json, File.ReadAllText(_folder.FilePath));
     }
 
@@ -307,7 +317,7 @@ public sealed class SettingsFileTests : IDisposable
     {
         File.WriteAllText(_folder.FilePath, json);
         Assert.Null(_file.LoadAsUser().UserSettings.Saving.OutputExtension);
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
+        Assert.True(SaveOutput(VideoExtension.Mov, null));
         Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
     }
 
@@ -393,13 +403,13 @@ public sealed class SettingsFileTests : IDisposable
         var editor = new EditorSettings { StartupVolume = 0, PreciseSeeking = SeekingMode.Always };
         Assert.True(_file.TrySaveEditor(editor));
         Assert.True(_file.TrySavePreviousPath(_folder.Path));
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, _folder.Path));
+        Assert.True(SaveOutput(VideoExtension.Mov, _folder.Path));
         var before = File.ReadAllText(_folder.FilePath);
 
         Assert.False(_file.TrySavePreviousPath("relative"));
         Assert.False(_file.TrySaveSortAttribute((SortAttributeEnum)99));
         Assert.False(_file.TrySaveSortKind((SortKindEnum)99));
-        Assert.False(_file.TrySaveOutput(VideoExtension.WebM, "relative"));
+        Assert.False(SaveOutput(VideoExtension.WebM, "relative"));
         Assert.False(_file.TrySaveEditor(editor with { StartupVolume = -1 }));
         Assert.False(_file.TrySaveEditor(editor with { FilesPaneWidth = 0 }));
         Assert.False(_file.TrySaveEditor(editor with { PreciseSeeking = (SeekingMode)99 }));
@@ -416,11 +426,20 @@ public sealed class SettingsFileTests : IDisposable
     [Fact]
     public void AFailedReplacementLeavesNoTemporaryFile()
     {
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
+        Assert.True(SaveOutput(VideoExtension.Mov, null));
         using var locked = File.OpenRead(_folder.FilePath);
-        Assert.False(_file.TrySaveOutput(VideoExtension.WebM, null));
+        Assert.False(SaveOutput(VideoExtension.WebM, null));
         Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
         Assert.Single(Directory.GetFiles(_folder.Path));
+    }
+
+    private bool SaveOutput(VideoExtension? extension, string? folder)
+    {
+        var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = profile.CreateDraft();
+        draft.SetOutputExtension(extension);
+        draft.SetOutputFolder(folder);
+        return profile.TrySaveAsDefault(draft);
     }
 
     public void Dispose()

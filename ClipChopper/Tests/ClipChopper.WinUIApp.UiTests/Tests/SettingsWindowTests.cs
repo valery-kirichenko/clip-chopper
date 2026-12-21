@@ -305,7 +305,10 @@ public sealed class SettingsWindowTests
         var file = new SettingsFile(folder.Path);
         var defaults = file.LoadAsUser();
         var changed = defaults.VideoSettings with { Reencode = !defaults.VideoSettings.Reencode };
-        Assert.True(file.TrySaveVideo(changed));
+        var preferences = new AdvancedSavePreferences(defaults, file);
+        var draft = preferences.CreateDraft();
+        draft.SetVideo(changed);
+        Assert.True(preferences.TrySaveAsDefault(draft));
         var option = defaults.VideoSettings.Reencode ? "Re-encode (slower)..." : "Keep as is (faster)";
         using (var app = _clip.OpenInAppWithSettings(folder.Path))
         {

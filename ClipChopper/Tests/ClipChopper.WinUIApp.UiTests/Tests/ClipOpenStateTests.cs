@@ -34,6 +34,23 @@ public sealed class ClipOpenStateTests
     }
 
     [Fact]
+    public async Task MixCanSelectTheSupportedStreamsBeforeTheirNamesArrive()
+    {
+        var clip = new ClipOpenState();
+        clip.Select(VideoFile.FromFile(new FileInfo("game.mp4")));
+        var pending = new TaskCompletionSource<AudioTrackMetadata[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loading = clip.LoadAudioTracksAsync(pending.Task, [null, 3, 5]);
+
+        Assert.Equal([3, 5], clip.AudioTracks.Select(track => track.StreamIndex));
+        var chosen = clip.AudioTracks[1];
+        pending.SetResult([new(null, null, null), new("Game", null, null), new("Mic", null, null)]);
+        await loading;
+
+        Assert.Same(chosen, clip.AudioTracks[1]);
+        Assert.Equal("Mic", chosen.Name);
+    }
+
+    [Fact]
     public async Task IgnoresLateMetadataAfterReopeningTheSameFile()
     {
         var clip = new ClipOpenState();

@@ -44,8 +44,7 @@
             <TextBlock x:Name="FolderError" TextWrapping="Wrap" Visibility="Collapsed"
                        Text="Could not open the folder picker. Try again."/>
         </StackPanel>
-        <TextBlock x:Name="SaveError" Visibility="Collapsed" TextWrapping="Wrap"/>
-        <TextBlock x:Name="SaveHint"
+        <TextBlock Text="To choose a name or folder for this clip, use Save as in the editor while this window is open."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>
