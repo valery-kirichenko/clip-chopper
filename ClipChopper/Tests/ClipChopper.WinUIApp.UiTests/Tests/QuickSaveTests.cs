@@ -230,11 +230,15 @@ public sealed class QuickSaveTests
         var draft = app.OpenAdvancedSave();
         draft.SelectTab("Output");
         draft.Capture("invalid-output");
+        Assert.False(draft.HasControl("SaveDefault"));
+        Assert.False(draft.HasControl("SaveOnce"));
         draft.SelectTab("Preview");
         Assert.Contains("folder is invalid", draft.WaitForText("PreviewStatus"));
         draft.Capture("invalid-preview");
         draft.SelectTab("Output");
         draft.UseSourceFolder();
+        Assert.True(draft.HasControl("SaveDefault"));
+        Assert.True(draft.HasControl("SaveOnce"));
         draft.SaveAsDefault();
         draft.SelectTab("Preview");
         Assert.Equal($"Trimmed {clip.FileName}", draft.WaitForText("TrimName"));

@@ -158,7 +158,8 @@ public sealed partial class AdvancedSaveWindow : Window
     private void ShowVideo(long? bitrate, string? error)
     {
         _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
-        PreviewTab.IsEnabled = SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null;
+        PreviewTab.IsEnabled = _videoError == null;
+        SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null && Draft.Settings.OutputFolder != null;
     }
 
     internal void InvalidatePreview()
