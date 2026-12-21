@@ -47,9 +47,9 @@ The script writes a new file. Review it, rename the original to keep a backup an
 If any key contains a colon or two values conflict, the script stops. Move only the old user preferences into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
 Leave other sections in place.
 
-Version 2.3 keeps compatible video, audio and file name choices from 2.2.
-If you saved **Re-encode** with a separate MP4, you still get two files.
-The MP4 always uses the marks in the original recording, even if you previously chose **Finished trim**.
+If you changed only **Output** in 2.2, run the converter to keep your MP4 choice.
+The converter preserves an explicit video profile and removes the **Finished trim** source choice.
+Without an explicit **Re-encode** setting, the app saves one trim.
 
 ### Appearance
 

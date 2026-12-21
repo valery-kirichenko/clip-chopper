@@ -50,19 +50,12 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Equal(AudioMode.Copy, profile.Audio.Mode);
     }
 
-    [Theory]
-    [InlineData(false, false, SaveMode.ShareOnly)]
-    [InlineData(true, false, SaveMode.TrimAndShare)]
-    [InlineData(true, true, SaveMode.TrimAndShare)]
-    public void OutputOnlyEditsFrom22SurviveUntilReset(bool separate, bool fromTrim, SaveMode expected)
+    [Fact]
+    public void OutputFlagsAloneDoNotEnableCompression()
     {
-        var saved = new { ShareSettings = new { SeparateFile = separate, UseTrimmedFile = fromTrim } };
-        File.WriteAllText(_folder.FilePath, JsonSerializer.Serialize(saved));
+        File.WriteAllText(_folder.FilePath, """{"ShareSettings":{"SeparateFile":true,"UseTrimmedFile":true}}""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        Assert.Equal(expected, preferences.Settings.Mode);
-        Assert.NotNull(preferences.TryResetPreferences());
-        var restarted = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        Assert.Equal(SaveMode.Trim, restarted.Settings.Mode);
+        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
     }
 
     [Theory]
