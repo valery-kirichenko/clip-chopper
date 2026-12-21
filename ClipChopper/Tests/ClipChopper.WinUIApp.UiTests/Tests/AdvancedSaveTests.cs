@@ -203,19 +203,25 @@ public sealed class AdvancedSaveTests
 
         const string selected = "Keep only selected tracks...";
         advanced.SelectOption(selected);
-        Assert.Equal([false, false], advanced.SelectedTracks(2));
-        advanced.ToggleAllTracks();
         Assert.Equal([true, true], advanced.SelectedTracks(2));
         advanced.ToggleAllTracks();
+        advanced.SelectOption("Keep as is");
+        Assert.False(advanced.ShowsTracks);
+        advanced.SelectOption("Mix selected tracks into one");
+        Assert.Equal([false, false], advanced.SelectedTracks(2));
+        advanced.SelectOption(selected);
         Assert.Equal([false, false], advanced.SelectedTracks(2));
         advanced.SelectTrack(index: 1, count: 2);
+        advanced.SelectOption("Keep as is");
+        advanced.SelectOption(selected);
+        Assert.Equal([false, true], advanced.SelectedTracks(2));
         advanced.Close();
 
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Audio");
         Assert.False(reopened.IsOptionSelected(selected));
         reopened.SelectOption(selected);
-        Assert.Equal([false, false], reopened.SelectedTracks(2));
+        Assert.Equal([true, true], reopened.SelectedTracks(2));
     }
 
     [UiTheory]
@@ -234,8 +240,8 @@ public sealed class AdvancedSaveTests
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
         advanced.SelectOption(mode);
-        advanced.SelectTrack(index: 0, count: 2);
-        Assert.Equal([true, false], advanced.SelectedTracks(2));
+        advanced.SelectTrack(index: 1, count: 2);
+        Assert.Equal([false, true], advanced.SelectedTracks(2));
 
         if (closeBeforeSwitch)
         {
@@ -252,7 +258,7 @@ public sealed class AdvancedSaveTests
         }
 
         Assert.True(advanced.IsOptionSelected(mode));
-        Assert.Equal([mode == "Mix selected tracks into one"], advanced.SelectedTracks(1));
+        Assert.Equal([true], advanced.SelectedTracks(1));
     }
 
     [UiTheory]

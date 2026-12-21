@@ -15,8 +15,9 @@
 | [AudioSettings](AudioSettings.cs) | `Mode` controls the share copy. `Mix` combines the checked tracks into one AAC track. `Copy` keeps all tracks. `Selected` copies the tracks you choose separately. |
 | [ShareSettings](../ClipChopper.Domain/ShareSettings.cs) | With Re-encode, `SeparateFile` keeps the trim alongside the MP4. `UseTrimmedFile` takes the whole trim as the MP4 input. Without a trim, the MP4 always uses the original marks. |
 
-**Save as default** keeps the audio mode. Quick Save and each new recording start with all tracks for `Mix` and no tracks for `Selected`.
-If you clear all tracks in Advanced Save, that share copy has no audio.
+Advanced Save starts with all tracks checked. Switching modes keeps the selection for the current recording.
+**Save as default** keeps the mode without track numbers. Quick Save uses all tracks for `Mix` and no tracks for `Selected`.
+With the track list visible, clear all tracks for a silent share copy.
 The trim keeps all tracks. HEVC share copies use the `hvc1` tag.
 
 The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for the share copy. The Output page sets the [files to save](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#share-copies-from-version-22).

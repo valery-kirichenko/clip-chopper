@@ -13,11 +13,10 @@
             <StackPanel x:Name="TrackSelection" Visibility="Collapsed">
                 <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
                 <ListView x:Name="Tracks" DisplayMemberPath="Name" SelectionMode="Multiple"/>
-                <TextBlock x:Name="SelectionHint"
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
+            <TextBlock x:Name="SelectionHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
-        <TextBlock Text="These choices apply only to the share copy. The trim keeps all audio tracks. The full mix includes microphone audio."
+        <TextBlock Text="Only the share copy changes. The trim keeps all tracks."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

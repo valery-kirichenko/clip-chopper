@@ -81,6 +81,8 @@ public sealed class AdvancedSavePage
         return !heading.IsOffscreen && Window.FindFirstDescendant(factory => factory.ByName(previous)) == null;
     }
 
+    public bool ShowsTracks => Window.FindFirstDescendant(factory => factory.ByAutomationId("Tracks")) is { IsOffscreen: false };
+
     public void ToggleAllTracks()
     {
         Find("Select all", ControlType.CheckBox).Patterns.Toggle.Pattern.Toggle();

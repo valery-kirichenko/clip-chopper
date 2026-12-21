@@ -136,6 +136,23 @@ public sealed class ShareSaveTests
         advanced.AddTrack(index: 2, count: 3);
         Assert.Equal([true, false, true], advanced.SelectedTracks(3));
         advanced.Capture("mix-selected");
+        advanced.SelectOption("Keep only selected tracks...");
+        advanced.Capture("audio-separate");
+        var separate = advanced.SelectedTracks(3);
+        advanced.SelectTab("Preview");
+        var separatePreview = advanced.WaitForText("ShareOptions");
+        advanced.SelectTab("Audio");
+        advanced.SelectOption("Keep as is");
+        advanced.Capture("audio-original");
+        Assert.False(advanced.ShowsTracks);
+        advanced.SelectTab("Preview");
+        Assert.Contains("Copy all audio", advanced.WaitForText("ShareOptions"));
+        advanced.SelectTab("Audio");
+        advanced.SelectOption(mix);
+        advanced.Capture("audio-restored");
+        Assert.Equal([true, false, true], separate);
+        Assert.Contains("Selected audio tracks: 2", separatePreview);
+        Assert.Equal(separate, advanced.SelectedTracks(3));
         advanced.SelectTab("Preview");
         Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
         advanced.ShowCommands();
@@ -170,7 +187,7 @@ public sealed class ShareSaveTests
             advanced.SelectTab("Audio");
             advanced.SelectOption(selected);
             advanced.ToggleAllTracks();
-            Assert.Equal([!mix], advanced.SelectedTracks(1));
+            Assert.Equal([false], advanced.SelectedTracks(1));
             advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
         }
@@ -179,7 +196,7 @@ public sealed class ShareSaveTests
         var restored = restarted.OpenAdvancedSave();
         restored.SelectTab("Audio");
         Assert.True(restored.IsOptionSelected(selected));
-        Assert.Equal([mix], restored.SelectedTracks(1));
+        Assert.Equal([true], restored.SelectedTracks(1));
         restored.Close();
 
         var trim = Save(restarted, settings);
@@ -193,11 +210,19 @@ public sealed class ShareSaveTests
     {
         using var settings = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        WriteCpuProfile(settings);
+        File.WriteAllText(settings.FilePath, """
+            {"AudioSettings":{"Mode":"Copy"},"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}
+            """);
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
+        Assert.True(advanced.IsOptionSelected("Keep as is"));
+        Assert.False(advanced.ShowsTracks);
+        advanced.SelectOption("Keep only selected tracks...");
+        Assert.Equal([true, true], advanced.SelectedTracks(2));
+        advanced.SelectTrack(index: 1, count: 2);
         advanced.SelectOption("Keep as is");
+        Assert.False(advanced.ShowsTracks);
 
         var trim = Save(app, settings);
         using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));

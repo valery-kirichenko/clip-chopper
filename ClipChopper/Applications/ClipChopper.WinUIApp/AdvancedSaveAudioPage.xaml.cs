@@ -22,20 +22,32 @@ public sealed partial class AdvancedSaveAudioPage : Page
         CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
         MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
         ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
-        var applyingMode = false;
+        var loadingTracks = false;
+        SelectInitialTracks();
         ApplyMode(audio.Mode);
 
         CopyTracks.Checked += (_, _) => ApplyMode(AudioMode.Copy);
         MixTracks.Checked += (_, _) => ApplyMode(AudioMode.Mix);
         ChooseTracks.Checked += (_, _) => ApplyMode(AudioMode.Selected);
-        Tracks.Items.VectorChanged += (_, _) => ApplyMode(draft.Settings.Audio.Mode);
+        Tracks.Items.VectorChanged += (_, _) =>
+        {
+            SelectInitialTracks();
+            ReadSelection(draft.Settings.Audio.Mode);
+        };
         Tracks.SelectionChanged += (_, _) =>
         {
-            if (!applyingMode)
+            if (!loadingTracks)
             {
                 ReadSelection(draft.Settings.Audio.Mode);
             }
         };
+
+        void SelectInitialTracks()
+        {
+            loadingTracks = true;
+            Tracks.SelectAll();
+            loadingTracks = false;
+        }
 
         void ReadSelection(AudioMode mode)
         {
@@ -47,20 +59,12 @@ public sealed partial class AdvancedSaveAudioPage : Page
         void ApplyMode(AudioMode mode)
         {
             TrackSelection.Visibility = mode == AudioMode.Copy ? Visibility.Collapsed : Visibility.Visible;
-            SelectionHint.Text = mode == AudioMode.Mix
-                ? "Each new mix starts with all tracks. Clear all tracks to mute this copy."
-                : "Track choices apply once. If you save this mode as the default, Quick Save makes a silent share copy.";
-            applyingMode = true;
-            if (mode == AudioMode.Mix)
+            SelectionHint.Text = mode switch
             {
-                Tracks.SelectAll();
-            }
-            else
-            {
-                Tracks.SelectedItems.Clear();
-            }
-
-            applyingMode = false;
+                AudioMode.Copy => "Copy all tracks, including microphone audio. Switch back to restore your selection.",
+                AudioMode.Mix => "Clear all for silence. As a default, this mode mixes all tracks.",
+                _ => "Clear all for silence. As a default, this mode saves a silent copy.",
+            };
             ReadSelection(mode);
         }
     }

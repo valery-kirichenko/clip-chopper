@@ -171,10 +171,10 @@ A cropped trim requires `h264_nvenc` and OpenCL. For a cropped MP4 without a tri
 BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn off Crop and select **Keep as is**.
 
 The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
-In **Audio**, **Mix selected tracks into one** starts with all tracks selected. Clear the tracks you want to exclude.
-Use **Select all** to restore the full mix. With no tracks selected, this copy has no audio.
-**Save as default** keeps the mode only. Each new mix includes all tracks again, including microphone audio.
-**Keep only selected tracks** starts with no tracks selected and keeps your choices separate.
+In **Audio**, each new recording or Advanced Save window starts with all tracks checked.
+**Mix selected tracks into one** combines the checked tracks. **Keep only selected tracks** keeps them separate.
+Clear all tracks for silence. **Keep as is** hides the list and copies all audio. Switch back to restore your selection.
+**Save as default** keeps the mode without track numbers. Quick Save mixes all tracks in mix mode and makes a silent share copy in selected tracks mode.
 Listen to the copy before sharing it.
 
 ## Save errors and crash reports
