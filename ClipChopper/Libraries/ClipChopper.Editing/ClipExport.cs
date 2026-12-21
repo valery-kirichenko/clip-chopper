@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Logging;

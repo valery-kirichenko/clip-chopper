@@ -109,7 +109,7 @@ public sealed class ContainerExportTests : IDisposable
         await RejectAsync(settings with { Video = vp9, Audio = new AudioSelection(AudioMode.Selected, [2]) }, "Opus");
         await RejectAsync(settings with { Video = vp9, Audio = new AudioSelection(AudioMode.Mix, [9]) }, "current file");
         var trim = settings with { Video = vp9 with { Reencode = false }, OutputExtension = VideoExtension.WebM };
-        await RejectAsync(trim, "VP9");
+        await RejectAsync(trim, "another trim file type");
 
         async Task RejectAsync(AdvancedSaveSettings profile, string suggestion)
         {
@@ -142,6 +142,26 @@ public sealed class ContainerExportTests : IDisposable
         Assert.Equal(path, Assert.Single(Directory.GetFiles(_output.Path)));
     }
 
+    [Theory]
+    [InlineData("pcm_s16be")]
+    [InlineData("pcm_s24be")]
+    public async Task MovTrimPreservesBigEndianAudio(string codec)
+    {
+        using var clip = new TestClipFixture(TestClipFixture.FFmpegPath, extension: ".mov", audioCodec: codec);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, []);
+        var settings = _settings with { Video = _settings.Video with { Reencode = false } };
+        var export = Export(clip.ClipPath, settings, check);
+        var streams = _streams with { Audio = [1] };
+
+        var preview = await export.PreviewAsync(_range, streams, null);
+        var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, streams, null, null));
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.TrimPath);
+        Assert.Equal(preview.TrimPath, result.TrimPath);
+        AssertStreams(result.TrimPath, "h264", [codec]);
+    }
+
     [Fact]
     public async Task TrimRejectsAContainerThatWouldLoseCameraData()
     {
@@ -159,6 +179,44 @@ public sealed class ContainerExportTests : IDisposable
         Assert.Contains("data track", result.Error);
         Assert.Contains("MOV", result.Error);
         Assert.Empty(Directory.GetFiles(_output.Path));
+    }
+
+    [Fact]
+    public async Task LosingTheSourceAfterTheTrimLogsTheEncoderExitAgainstTheSameSave()
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        using var log = new OperationLog(_output.Path);
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        var settings = _settings with { Share = new ShareSettings(SeparateFile: true) };
+        var export = new ClipExport(source, settings, false, check, log);
+        var progress = new RemoveTestSourceOnEncode(clip.ClipPath);
+
+        var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, progress));
+
+        Assert.True(File.Exists(result.TrimPath));
+        Assert.Null(result.SharePath);
+        var records = File.ReadAllLines(Path.Combine(_output.Path, "logs", "operations.log"));
+        var published = Assert.Single(records, line => line.Contains("Trim succeeded save="));
+        var save = published.Split("save=")[1];
+        Assert.True(Guid.TryParseExact(save, "N", out _));
+        var failure = Assert.Single(records, line => line.Contains($"ShareCopy failed save={save} "));
+        Assert.Contains("reason=FFmpegExit exception=FFMpegProcessException", failure);
+        var code = failure.Split("exitCode=").Last();
+        Assert.True(int.TryParse(code, out var exitCode) && exitCode != 0);
+        Assert.Contains($"exit code {exitCode}.", result.Error);
+    }
+
+    private sealed class RemoveTestSourceOnEncode(string path) : IProgress<ExportProgress>
+    {
+        public void Report(ExportProgress progress)
+        {
+            if (progress.Stage == ExportStage.Encoding)
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     [Fact]

@@ -31,7 +31,7 @@ public sealed class SaveFailureTests
         var log = ReadErrorAndClose(app, trimSaved: false);
         Assert.Equal(settings.FilePath, Assert.Single(Directory.GetFiles(settings.Path)));
         Assert.Contains("WebM", log);
-        Assert.Contains("VP9", log);
+        Assert.Contains("another trim file type", log);
         Assert.DoesNotContain("exit code", log);
         app.OpenPicker(PickerButton.SaveClip).Cancel();
         Assert.True(app.CloseMainWindow());

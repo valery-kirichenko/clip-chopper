@@ -309,7 +309,7 @@ public sealed class ShareSaveTests
         {
             var advanced = app.OpenAdvancedSave();
             advanced.SelectTab("Output");
-            advanced.SelectOption("WEBM");
+            advanced.SelectOption("WebM");
             advanced.ToggleSeparateFile();
             advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());

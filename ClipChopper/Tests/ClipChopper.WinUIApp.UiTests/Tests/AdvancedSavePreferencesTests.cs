@@ -17,6 +17,25 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void IncompatibleVideoCannotReplaceTheQuickSaveProfile()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
+        draft.SetVideo(new VideoSettings(true, "libx264") { Preset = "fast", BitrateKbps = 1000 });
+        draft.SetShareExtension(VideoExtension.WebM);
+
+        Assert.False(preferences.TrySaveAsDefault(draft));
+        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
+        Assert.False(File.Exists(_folder.FilePath));
+
+        draft.SetEncoder("libvpx-vp9");
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        var saved = new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings;
+        Assert.Equal(VideoExtension.WebM, saved.ShareExtension);
+        Assert.Equal("libvpx-vp9", saved.Video.Encoder);
+    }
+
+    [Fact]
     public void CleanProfileCopiesOneTrimInTheSourceFolderAndContainer()
     {
         var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings;

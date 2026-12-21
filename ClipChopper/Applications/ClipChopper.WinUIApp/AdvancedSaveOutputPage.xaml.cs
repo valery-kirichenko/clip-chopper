@@ -1,5 +1,4 @@
 using System;
-using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using Microsoft.UI;

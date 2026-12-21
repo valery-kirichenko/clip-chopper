@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using FFMpegCore;

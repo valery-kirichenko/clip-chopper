@@ -16,6 +16,8 @@ public sealed record AdvancedSaveSettings
     public string? OutputFolder { get; init; }
     public string? HistoryDirectory { get; init; }
 
+    public string? EncoderError => Video.Reencode ? new ContainerRules(ShareExtension).EncoderError(Video.Encoder) : null;
+
     public SaveMode Mode => !Video.Reencode
         ? SaveMode.Trim
         : Share.SeparateFile ? SaveMode.TrimAndShare : SaveMode.ShareOnly;

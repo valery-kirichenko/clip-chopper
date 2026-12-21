@@ -32,6 +32,7 @@ public sealed partial class AdvancedSaveWindow : Window
         PreviewPage.SetPreview(preview);
         Pages.SelectionChanged += async (_, _) =>
         {
+            SaveStatus.Visibility = Visibility.Collapsed;
             PageScroll.ChangeView(null, 0, null, true);
             OutputPage.ShowShareMode(Draft.Settings);
             if (PreviewTab.IsSelected)
@@ -50,7 +51,7 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveDefault.Click += (_, _) =>
         {
-            if (Draft.NamingError is { } error)
+            if ((Draft.NamingError ?? Draft.Settings.EncoderError) is { } error)
             {
                 ShowStatus(error);
                 return;
