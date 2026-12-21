@@ -105,6 +105,22 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public void InvalidAppearanceValuesLeaveTheOtherChoiceIntact()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        File.WriteAllText(folder.FilePath, """{"UserSettings":{"Appearance":{"Theme":99,"UseMicaAlt":true}}}""");
+        var appearance = file.LoadAsUser().UserSettings.Appearance;
+        Assert.Equal(AppTheme.System, appearance.Theme);
+        Assert.True(appearance.UseMicaAlt);
+
+        File.WriteAllText(folder.FilePath, """{"UserSettings":{"Appearance":{"Theme":"Light","UseMicaAlt":"invalid"}}}""");
+        appearance = file.LoadAsUser().UserSettings.Appearance;
+        Assert.Equal(AppTheme.Light, appearance.Theme);
+        Assert.False(appearance.UseMicaAlt);
+    }
+
+    [Fact]
     public void KeepsValidChoicesWhenOtherFieldsAreInvalid()
     {
         using var folder = new TestSettingsFolder();
@@ -113,6 +129,7 @@ public sealed class SettingsValidationTests
               "UserSettings": {
                 "Saving": { "OutputExtension": ".MKV", "OutputFolder": "clips", "SaveHistoryEnabled": true },
                 "Files": { "PreviousPath": "relative", "SortKind": "Descending", "SortAttribute": "unknown" },
+                "Appearance": { "Theme": "Dark", "UseMicaAlt": true },
                 "Editor": { "StartupVolume": "loud", "PreciseSeeking": "Always" }
               }
             }
@@ -127,6 +144,8 @@ public sealed class SettingsValidationTests
         Assert.Null(user.Files.PreviousPath);
         Assert.Equal(SortKindEnum.Descending, user.Files.Order);
         Assert.Equal(SortAttributeEnum.Name, user.Files.SortBy);
+        Assert.Equal(AppTheme.Dark, user.Appearance.Theme);
+        Assert.True(user.Appearance.UseMicaAlt);
         Assert.Equal(100, user.Editor.StartupVolume);
         Assert.Equal(SeekingMode.Always, user.Editor.PreciseSeeking);
     }

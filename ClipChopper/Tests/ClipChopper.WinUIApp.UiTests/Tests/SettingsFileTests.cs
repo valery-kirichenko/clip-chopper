@@ -365,6 +365,29 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void AppearanceSurvivesRestartAndResetKeepsUnknownFields()
+    {
+        File.WriteAllText(_folder.FilePath, """
+            {
+              "UserSettings:Appearance:Theme": "Light",
+              "UserSettings": { "Appearance": { "Extra": 17 } }
+            }
+            """);
+        var saved = new AppearanceSettings { Theme = AppTheme.Dark, UseMicaAlt = true };
+        Assert.True(_file.TrySaveAppearance(saved));
+        var restarted = new SettingsFile(_folder.Path).LoadAsUser();
+        Assert.Equal(saved, restarted.UserSettings.Appearance);
+
+        var preferences = new AdvancedSavePreferences(restarted, _file);
+        Assert.NotNull(preferences.TryResetPreferences());
+        var reset = new SettingsFile(_folder.Path).LoadAsUser().UserSettings.Appearance;
+        Assert.Equal(AppTheme.System, reset.Theme);
+        Assert.False(reset.UseMicaAlt);
+        using var settings = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
+        Assert.Equal(17, settings.RootElement.GetProperty("UserSettings").GetProperty("Appearance").GetProperty("Extra").GetInt32());
+    }
+
+    [Fact]
     public void InvalidUserChangesKeepTheSavedPreferencesIntact()
     {
         var editor = new EditorSettings { StartupVolume = 0, PreciseSeeking = SeekingMode.Always };
@@ -380,6 +403,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.False(_file.TrySaveEditor(editor with { StartupVolume = -1 }));
         Assert.False(_file.TrySaveEditor(editor with { FilesPaneWidth = 0 }));
         Assert.False(_file.TrySaveEditor(editor with { PreciseSeeking = (SeekingMode)99 }));
+        Assert.False(_file.TrySaveAppearance(new AppearanceSettings { Theme = (AppTheme)99 }));
 
         Assert.Equal(before, File.ReadAllText(_folder.FilePath));
         var restarted = new SettingsFile(_folder.Path).LoadAsUser().UserSettings;

@@ -22,9 +22,17 @@
         <NavigationView x:Name="Pages" Grid.Row="1" PaneDisplayMode="Left" OpenPaneLength="184"
                         IsPaneOpen="True" IsSettingsVisible="False" IsBackButtonVisible="Collapsed"
                         IsPaneToggleButtonVisible="False" IsTitleBarAutoPaddingEnabled="False">
+            <NavigationView.Resources>
+                <Thickness x:Key="TopNavigationViewItemContentOnlyContentPresenterMargin">4,0</Thickness>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="GeneralTab" Content="General" Icon="Setting" IsSelected="True"/>
                 <NavigationViewItem x:Name="PlaybackTab" Content="Playback" Icon="Play"/>
+                <NavigationViewItem x:Name="AppearanceTab" Content="Appearance">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE790;"/>
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="AboutTab" Content="About">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;"/>
@@ -94,6 +102,30 @@
                                         ToolTipService.ToolTip="This affects playback only. Exported audio stays the same."/>
                                 <TextBlock x:Name="VolumeLevel" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="16" Visibility="{Binding IsSelected, ElementName=AppearanceTab, Converter={StaticResource PageVisibility}}">
+                        <TextBlock Text="Appearance" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SaveCard}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock x:Name="ThemeLabel" Text="App theme" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    <ComboBox x:Name="ThemeChoice" Grid.Column="1" MinWidth="112"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}"/>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SaveCard}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                                        <TextBlock x:Name="MicaLabel" Text="Mica Alt" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                                        <TextBlock Text="Use a stronger desktop tint when Windows allows transparency." TextWrapping="Wrap"
+                                                   Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="UseMicaAlt" Grid.Column="1" MinWidth="112" VerticalAlignment="Center"
+                                                  AutomationProperties.LabeledBy="{Binding ElementName=MicaLabel}"/>
+                                </Grid>
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
 

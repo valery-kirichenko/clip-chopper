@@ -39,6 +39,7 @@ internal sealed partial class FFmpegSetupWindow : Window
         Requirement.Text = $"{Title} needs FFmpeg to play and save videos.";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Header);
+        WindowAppearance.MatchCaptionButtons(this, Header);
         Retry.Click += (_, _) => _retry(null);
         AppWindow.Closing += (_, args) =>
         {

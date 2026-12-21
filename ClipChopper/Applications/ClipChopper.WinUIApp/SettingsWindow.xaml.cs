@@ -11,17 +11,20 @@ public sealed partial class SettingsWindow : Window
 {
     private readonly AdvancedSavePreferences _preferences;
     private readonly EditorSession _editor;
+    private readonly WindowAppearance _appearance;
     private bool _refreshing;
 
     internal event Action<UserSettings>? PreferencesReset;
     internal event Action? SeekingChanged;
 
-    internal SettingsWindow(AdvancedSavePreferences preferences, EditorSession editor)
+    internal SettingsWindow(AdvancedSavePreferences preferences, EditorSession editor, WindowAppearance appearance)
     {
         _preferences = preferences;
         _editor = editor;
+        _appearance = appearance;
         InitializeComponent();
         WindowTitleBar.Title = Title;
+        WindowAppearance.MatchCaptionButtons(this, WindowTitleBar);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(WindowTitleBar);
 
@@ -36,6 +39,10 @@ public sealed partial class SettingsWindow : Window
         PaneWidth.SelectionChanged += (_, _) => SaveEditorSettings();
         PreciseSeeking.SelectionChanged += (_, _) => SaveEditorSettings();
         StartupVolume.ValueChanged += (_, _) => SaveEditorSettings();
+        ThemeChoice.ItemsSource = Enum.GetNames<AppTheme>();
+        ShowAppearance();
+        ThemeChoice.SelectionChanged += (_, _) => SaveAppearance();
+        UseMicaAlt.Toggled += (_, _) => SaveAppearance();
 
         Product.Text = AppConstants.DisplayName;
         var assembly = typeof(SettingsWindow).Assembly;
@@ -45,12 +52,14 @@ public sealed partial class SettingsWindow : Window
 
         var generalIcon = GeneralTab.Icon;
         var playbackIcon = PlaybackTab.Icon;
+        var appearanceIcon = AppearanceTab.Icon;
         var aboutIcon = AboutTab.Icon;
         Pages.SizeChanged += (_, args) =>
         {
             var wide = args.NewSize.Width > 550;
             GeneralTab.Icon = wide ? generalIcon : null;
             PlaybackTab.Icon = wide ? playbackIcon : null;
+            AppearanceTab.Icon = wide ? appearanceIcon : null;
             AboutTab.Icon = wide ? aboutIcon : null;
             Pages.PaneDisplayMode = wide ? NavigationViewPaneDisplayMode.Left : NavigationViewPaneDisplayMode.Top;
             Pages.IsPaneOpen = wide;
@@ -61,6 +70,26 @@ public sealed partial class SettingsWindow : Window
             ResetStatus.Text = string.Empty;
             PageScroll.ChangeView(null, 0, null, true);
         };
+    }
+
+    private void ShowAppearance()
+    {
+        _refreshing = true;
+        ThemeChoice.SelectedItem = _appearance.Settings.Theme.ToString();
+        UseMicaAlt.IsOn = _appearance.Settings.UseMicaAlt;
+        _refreshing = false;
+    }
+
+    private void SaveAppearance()
+    {
+        if (_refreshing || ThemeChoice.SelectedItem is not string theme)
+        {
+            return;
+        }
+
+        var choice = new AppearanceSettings { Theme = Enum.Parse<AppTheme>(theme), UseMicaAlt = UseMicaAlt.IsOn };
+        SaveError.Visibility = _appearance.TrySave(choice) ? Visibility.Collapsed : Visibility.Visible;
+        ShowAppearance();
     }
 
     private void ShowEditorSettings()
@@ -124,6 +153,8 @@ public sealed partial class SettingsWindow : Window
         }
 
         _editor.ApplyDefaults(defaults.Editor);
+        _appearance.ApplySaved(defaults.Appearance);
+        ShowAppearance();
         ShowEditorSettings();
         SaveError.Visibility = Visibility.Collapsed;
         PreferencesReset?.Invoke(defaults);

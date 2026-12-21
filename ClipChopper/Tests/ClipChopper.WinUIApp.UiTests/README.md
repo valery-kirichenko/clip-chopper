@@ -66,14 +66,14 @@ The process log covers editor launches and tools that the test host starts direc
 
 ## Test More with the keyboard
 
-The [hidden test](Tests/EditorWindowTests.cs) sends activation notifications and uses UI Automation.
+The [hidden test](Tests/SettingsWindowTests.cs) sends activation notifications and uses UI Automation.
 It cannot test physical input or the appearance of the backdrop. For a manual test in the editor, use these steps.
 
 1. Open More. Press Alt+Tab to switch to another app and return. Make sure that More closed.
-2. Reopen More. Move keyboard focus to Mica Alt and press Space once. Make sure that the box changes once.
-   Compare the backdrop with the editor active before and after the change.
-3. Repeat the switch with More open. Make sure that the Mica Alt setting stays the same.
-   Press Space once on Settings. Open Playback and change Precise seeking.
+2. Reopen More. Press Space on Settings. Select Appearance and toggle Mica Alt with Space.
+   Compare the backdrop with the editor active before and after the change. Repeat with Windows transparency off.
+3. Switch away and back again. Make sure that Mica Alt keeps its state.
+   With System selected, change the Windows theme. Inspect the editor, Settings, Advanced Save, their title bars and an open dialog.
 4. Repeat with one mouse click per command.
 5. Open a video and pause it. Repeat the keyboard steps. Space must change only the focused option.
    The video must stay paused.

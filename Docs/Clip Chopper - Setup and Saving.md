@@ -47,6 +47,12 @@ The script writes a new file. Review it, rename the original to keep a backup an
 If any key contains a colon or two values conflict, the script stops. Move only the old user preferences into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
 Leave other sections in place.
 
+### Appearance
+
+Open **More > Settings > Appearance**. **System** follows Windows. **Light** or **Dark** changes the app immediately.
+Use **Mica Alt** for a stronger desktop tint on supported systems. With transparency off, Windows can show a solid background.
+**Reset to defaults** in General restores System and turns Mica Alt off.
+
 ### Import settings from 1.5 or 2.0
 
 From version 2.1, Clip Chopper stores [your preferences](https://github.com/valery-kirichenko/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
