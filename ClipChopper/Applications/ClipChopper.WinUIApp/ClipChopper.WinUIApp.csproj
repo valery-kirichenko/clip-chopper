@@ -113,7 +113,6 @@
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
 		<PackageReference Include="CommunityToolkit.WinUI.Converters" />
-		<PackageReference Include="CommunityToolkit.WinUI.Helpers" />
 		<PackageReference Include="FFMpegCore" />
 		<PackageReference Include="FlyleafLib" />
 		<PackageReference Include="FlyleafLib.Controls.WinUI" />
