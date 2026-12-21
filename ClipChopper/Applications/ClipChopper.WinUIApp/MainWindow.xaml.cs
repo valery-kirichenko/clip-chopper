@@ -227,6 +227,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         Closed += (_, _) =>
         {
             _closing = true;
+            Player.OpenCompleted -= Player_OpenCompleted;
+            Player.PropertyChanged -= Player_PropertyChanged;
             _updates.Changed -= ShowUpdateNotice;
             _updates.Dispose();
             _activeExport?.Detach();
@@ -281,7 +283,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
     {
-        if (e.IsSubtitles)
+        if (_closing || e.IsSubtitles)
         {
             return;
         }
@@ -318,6 +320,10 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 var read = Task.Run(() => AudioMetadataReader.ReadAsync(source.FullName));
                 var loading = _clip.LoadAudioTracksAsync(read, indices);
                 _ = loading.ContinueWith(QueueTrackNames, TaskScheduler.Default);
+                if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
+                {
+                    AudioTrackSelector.SelectedIndex = 0;
+                }
             }
         });
 
@@ -345,10 +351,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         UpdateAudioTrackWidth();
-        if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
-        {
-            AudioTrackSelector.SelectedIndex = 0;
-        }
     }
 
     private void InitializeClip()
