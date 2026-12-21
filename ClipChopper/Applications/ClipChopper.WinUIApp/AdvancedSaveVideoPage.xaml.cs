@@ -23,7 +23,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
         CopyVideo.IsChecked = !profile.Reencode;
         foreach (var encoder in VideoSettings.Encoders)
         {
-            Encoder.Items.Add(EncoderLabel(encoder));
+            Encoder.Items.Add(SavingSummary.EncoderLabel(encoder));
             if (profile.Encoder == encoder)
             {
                 Encoder.SelectedIndex = Encoder.Items.Count - 1;
@@ -86,7 +86,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
                 return;
             }
 
-            var missing = VideoSettings.Encoders.Except(available).Select(EncoderLabel);
+            var missing = VideoSettings.Encoders.Except(available).Select(SavingSummary.EncoderLabel);
             EncoderStatus.Text = available.Count switch
             {
                 0 => "No encoders available",
@@ -96,16 +96,6 @@ public sealed partial class AdvancedSaveVideoPage : Page
             RecheckEncoders.IsEnabled = true;
         }
     }
-
-    private static string EncoderLabel(string encoder) => encoder switch
-    {
-        "libx264" => "H.264 (CPU)",
-        "libx265" => "H.265 / HEVC (CPU)",
-        "h264_nvenc" => "H.264 (NVIDIA)",
-        "hevc_nvenc" => "H.265 / HEVC (NVIDIA)",
-        "av1_nvenc" => "AV1 (NVIDIA)",
-        _ => encoder,
-    };
 
     private void SetPresets(VideoSettings profile)
     {

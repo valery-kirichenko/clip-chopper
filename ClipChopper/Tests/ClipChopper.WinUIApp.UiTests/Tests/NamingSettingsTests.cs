@@ -27,32 +27,30 @@ public sealed class NamingSettingsTests : IDisposable
         var draft = preferences.CreateDraft();
         Assert.Equal(defaults with { TrimTemplate = custom }, draft.Settings.Naming);
         var edited = new NamingSettings("Cut <FILENAME>", "Share_<START:yyyyMMdd>", DuplicateSuffix.Underscore);
-        draft.SetNaming(edited);
-
+        draft.SetOutputExtension(VideoExtension.Mkv);
+        Assert.True(preferences.TrySaveNaming(edited));
         Assert.Equal(edited, draft.Settings.Naming);
-        Assert.Equal(custom, _file.LoadAsUser().NamingSettings.TrimTemplate);
-        Assert.True(preferences.TrySaveAsDefault(draft));
 
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(edited, restarted.NamingSettings);
         Assert.Equal(VideoExtension.Mov, restarted.UserSettings.Saving.OutputExtension);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        Assert.Equal(edited, _file.LoadAsUser().NamingSettings);
+        Assert.Equal(VideoExtension.Mkv, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
     }
 
     [Fact]
-    public void InvalidEditStaysVisibleWithoutReplacingTheLastValidTemplate()
+    public void InvalidEditLeavesTheLastValidTemplateInUse()
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
         var good = draft.Settings.Naming with { ShareTemplate = "Share <FILENAME>" };
-        draft.SetNaming(good);
-        Assert.True(preferences.TrySaveAsDefault(draft));
+        Assert.True(preferences.TrySaveNaming(good));
 
         var bad = good with { ShareTemplate = "<UNKNOWN>" };
-        draft.SetNaming(bad);
-        Assert.False(preferences.TrySaveAsDefault(draft));
+        Assert.False(preferences.TrySaveNaming(bad));
         Assert.Equal(good, preferences.Settings.Naming);
-        Assert.Equal(bad, draft.Settings.Naming);
-        Assert.NotNull(draft.NamingError);
+        Assert.Equal(good, draft.Settings.Naming);
         Assert.Equal(good, _file.LoadAsUser().NamingSettings);
     }
 
@@ -72,16 +70,18 @@ public sealed class NamingSettingsTests : IDisposable
         File.WriteAllText(_folder.FilePath, $$"""{"NamingSettings":{{section}} }""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
-        Assert.NotNull(draft.NamingError);
+        draft.SetOutputExtension(VideoExtension.Mkv);
+        Assert.NotNull(draft.Settings.Naming.ValidationError());
 
-        draft.SetNaming(defaults);
-        Assert.True(preferences.TrySaveAsDefault(draft));
-        Assert.Null(draft.NamingError);
+        Assert.True(preferences.TrySaveNaming(defaults));
+        Assert.Null(draft.Settings.Naming.ValidationError());
+        Assert.Equal(VideoExtension.Mkv, draft.Settings.OutputExtension);
+        Assert.Equal(defaults, draft.Settings.Naming);
         Assert.Equal(defaults, _file.LoadAsUser().NamingSettings);
     }
 
     [Fact]
-    public void AFailedNamingWriteRemainsVisibleUntilTheRetrySucceeds()
+    public void AFailedNamingWriteKeepsTheOriginalNamesUntilTheRetrySucceeds()
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
@@ -89,15 +89,14 @@ public sealed class NamingSettingsTests : IDisposable
         var edited = draft.Settings.Naming with { TrimTemplate = "Archive <FILENAME>" };
         using (File.OpenRead(_folder.FilePath))
         {
-            draft.SetNaming(edited);
-            Assert.False(preferences.TrySaveAsDefault(draft));
-            Assert.Equal(edited, draft.Settings.Naming);
-            Assert.NotEqual(edited, preferences.Settings.Naming);
+            Assert.False(preferences.TrySaveNaming(edited));
+            Assert.Equal(preferences.Settings.Naming, draft.Settings.Naming);
+            Assert.NotEqual(edited, draft.Settings.Naming);
         }
 
-        draft.SetOutputExtension(VideoExtension.Mov);
-        Assert.True(preferences.TrySaveAsDefault(draft));
-        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
+        Assert.Equal(preferences.Settings.Naming, _file.LoadAsUser().NamingSettings);
+        Assert.True(preferences.TrySaveNaming(edited));
+        Assert.Equal(edited, draft.Settings.Naming);
         Assert.Equal(edited, _file.LoadAsUser().NamingSettings);
     }
 

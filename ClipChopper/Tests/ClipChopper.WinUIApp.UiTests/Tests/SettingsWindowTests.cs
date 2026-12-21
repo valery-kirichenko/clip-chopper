@@ -313,16 +313,124 @@ public sealed class SettingsWindowTests
     }
 
     [UiFact]
+    public void SavingShowsTheSavedProfileAndPreservesAnUnfinishedName()
+    {
+        using var folder = new TestSettingsFolder();
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var page = app.OpenSettings();
+        page.Select("SavingTab");
+        WaitFor(() => page.IsVisible("OpenAdvancedSave"));
+        var original = page.Find("QuickSaveProfile").Name;
+        Assert.Contains("source type", original);
+        Assert.Equal(ToggleState.Off, page.Find("SaveHistory").Patterns.Toggle.Pattern.ToggleState.Value);
+        page.Capture("settings-saving");
+        page.Resize(360, 520);
+        WaitFor(() => page.IsVisible("AboutTab") && page.IsVisible("SavingTab"));
+        Assert.True(page.Bounds.Contains(page.Find("OpenAdvancedSave").BoundingRectangle));
+        page.Capture("settings-saving-narrow");
+        page.ShowNames();
+        page.Capture("settings-names-narrow");
+        page.Resize(EditorDefaults.SettingsWidth, EditorDefaults.SettingsHeight);
+        page.ShowNames();
+        page.SetTemplate("TrimTemplate", "Cut <FILENAME>");
+        Assert.Equal("Cut clip.mp4", page.Find("TrimExample").Name);
+        page.Select("GeneralTab");
+        page.Select("SavingTab");
+        var advanced = app.OpenAdvancedSave(page);
+        const string encoder = "H.264 (CPU)";
+        const string bitrate = "2500";
+        advanced.SelectOption("Re-encode (slower)...");
+        advanced.SelectVideoValue("Encoder", encoder);
+        advanced.SelectVideoValue("Bitrate", bitrate);
+        advanced.SelectTab("Output");
+        advanced.SelectOption("MKV");
+        Assert.Equal(original, page.Find("QuickSaveProfile").Name);
+        advanced.SaveAsDefault();
+        advanced.Close();
+        WaitFor(() => page.Find("QuickSaveProfile").Name.Contains("MKV"));
+        var profile = page.Find("QuickSaveProfile").Name;
+        Assert.Contains(encoder, profile);
+        Assert.Contains($"{bitrate} kbps", profile);
+        Assert.Contains("mix all tracks", profile);
+        page.Capture("settings-saving-profile");
+        page.ShowNames();
+        Assert.Equal("Cut clip.mkv", page.Find("TrimExample").Name);
+        Assert.True(page.Find("SaveNames").IsEnabled);
+        page.Capture("settings-names");
+        page.SetTemplate("ShareTemplate", "<invalid>");
+        WaitFor(() => !page.Find("SaveNames").IsEnabled);
+        page.ShowNames();
+        Assert.Contains("Compressed", page.Find("NamingError").Name);
+        page.Capture("settings-names-invalid");
+    }
+
+    [UiFact]
+    public void SavingRollsBackHistoryAndLetsTheUserRetryNamesAfterAWriteFailure()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        Assert.True(file.TrySavePreviousPath(folder.Path));
+        var before = file.LoadAsUser();
+        const string template = "Cut <FILENAME>";
+        using (var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false))
+        {
+            var page = app.OpenSettings();
+            page.Select("SavingTab");
+            var toggle = page.Find("SaveHistory").Patterns.Toggle.Pattern;
+            using (File.OpenRead(folder.FilePath))
+            {
+                toggle.Toggle();
+                WaitFor(() => page.IsVisible("HistoryError"));
+                Assert.Equal(ToggleState.Off, toggle.ToggleState.Value);
+                page.Capture("settings-history-error");
+                page.ShowNames();
+                page.SetTemplate("TrimTemplate", template);
+                page.Invoke("SaveNames");
+                WaitFor(() => page.Find("NamingError").Name.Contains(SettingsFile.FileName));
+                page.ShowNames();
+                page.Capture("settings-names-error");
+            }
+
+            Assert.Equal(before.NamingSettings, file.LoadAsUser().NamingSettings);
+            Assert.False(file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
+            page.Invoke("SaveNames");
+            WaitFor(() => !page.Find("SaveNames").IsEnabled);
+            page.Select("GeneralTab");
+            page.Select("SavingTab");
+            page.Find("SaveHistory").Patterns.Toggle.Pattern.Toggle();
+            WaitFor(() => file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
+            Assert.False(page.IsVisible("HistoryError"));
+            page.Capture("settings-history-on");
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var restored = restarted.OpenSettings();
+        restored.Select("SavingTab");
+        Assert.Equal(ToggleState.On, restored.Find("SaveHistory").Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal(template, restored.Find("TrimTemplate").Patterns.Value.Pattern.Value.Value);
+        restored.Select("GeneralTab");
+        restored.Invoke("ResetPreferences");
+        restored.Invoke("ConfirmReset");
+        WaitFor(() => restored.Find("ResetStatus").Name == "Settings restored.");
+        restored.Select("SavingTab");
+        Assert.Equal(ToggleState.Off, restored.Find("SaveHistory").Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal(before.NamingSettings.TrimTemplate, restored.Find("TrimTemplate").Patterns.Value.Pattern.Value.Value);
+    }
+
+    [UiFact]
     public void ResetRestoresFileOrderWithoutRemovingVideosOrHistory()
     {
         using var folder = new TestSettingsFolder();
         var file = new SettingsFile(folder.Path);
         const string first = "a.mp4";
         const string second = "b.mp4";
-        var history = Path.Combine(folder.Path, "ClipChopper.saves.jsonl");
+        var history = SavedOutput.HistoryPath(folder.Path);
+        const string earlier = "{\"ClipChopper\":2,\"Output\":\"old.mp4\"}\ninvalid record\n";
         File.WriteAllBytes(Path.Combine(folder.Path, first), [1, 2]);
         File.WriteAllBytes(Path.Combine(folder.Path, second), [3]);
-        File.WriteAllText(history, "{}");
+        File.WriteAllText(history, earlier);
+        Assert.True(new AdvancedSavePreferences(file.LoadAsUser(), file).TrySetHistoryEnabled(true));
         Assert.True(file.TrySavePreviousPath(folder.Path));
         Assert.True(file.TrySaveSortAttribute(SortAttributeEnum.Size));
         using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
@@ -331,7 +439,8 @@ public sealed class SettingsWindowTests
         page.Invoke("ResetPreferences");
         page.Invoke("ConfirmReset");
         app.Page.WaitForFileOrder(first, second);
-        Assert.Equal("{}", File.ReadAllText(history));
+        Assert.False(file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
+        Assert.Equal(earlier, File.ReadAllText(history));
         Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(Path.Combine(folder.Path, first)));
         Assert.Equal(new byte[] { 3 }, File.ReadAllBytes(Path.Combine(folder.Path, second)));
     }

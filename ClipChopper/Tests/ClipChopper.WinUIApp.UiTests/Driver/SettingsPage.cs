@@ -15,6 +15,27 @@ internal sealed class SettingsPage(Window window)
 
     public void Select(string id) => Find(id).Patterns.SelectionItem.Pattern.Select();
 
+    public void SetTemplate(string id, string text) => Find(id).Patterns.Value.Pattern.SetValue(text);
+
+    public void ShowNames()
+    {
+        var button = Find("SaveNames");
+        Retry.WhileFalse(
+            () =>
+            {
+                var scroll = Find("PageScroll").Patterns.Scroll.Pattern;
+                if (scroll.VerticallyScrollable.Value)
+                {
+                    scroll.SetScrollPercent(-1, 100);
+                }
+                return !button.IsOffscreen && Bounds.Contains(button.BoundingRectangle);
+            },
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+    }
+
     public void Choose(string id, string value)
     {
         var box = Find(id);

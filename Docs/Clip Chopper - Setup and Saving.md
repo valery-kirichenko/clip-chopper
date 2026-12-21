@@ -90,7 +90,8 @@ On a clean installation or after **Reset to defaults**, **Save** and `Ctrl+S` wr
 Without Crop, the app copies the video and all audio tracks in the source container. It needs no video encoder.
 Crop changes the picture and requires an encoder. It does not add a file.
 
-The editor uses your saved profile for **Save** and `Ctrl+S`. Open **Advanced Save** to edit a copy.
+The editor uses your Quick Save profile for **Save** and `Ctrl+S`.
+Open **More > Settings > Saving** to see the profile. Select **Advanced Save** to edit a copy.
 
 - Use **Preview** to inspect this export. Select **Save** in Advanced Save to export once.
 - Select **Save as default** to keep the profile for future clips without starting an export.
@@ -134,7 +135,8 @@ An error or a save history warning keeps the editor open.
 
 ### File names and preview from version 2.2
 
-Open **Advanced Save → Output** to edit the file name templates. Leave off the extension. Save adds it for the selected file type.
+Open **More > Settings > Saving** to edit the file name templates. Leave off the extension. Save adds it for the selected file type.
+Review the examples and select **Save names**. The new names also apply to an open Advanced Save window.
 
 | Template | Example result |
 | --- | --- |
@@ -155,8 +157,9 @@ After a change to the marks, select **Refresh**. Save checks names again in case
 ### Save history
 
 From version 2.3, history is off by default, even after an upgrade. Clip Chopper leaves the history files from version 2.2 in their output folders.
-To turn history on, close the app and set `SaveHistoryEnabled` to `true` under `UserSettings.Saving` in `%LOCALAPPDATA%\ClipChopper\settings.json`.
-Restart the app. Save and Save as now append one JSON line per finished video to `ClipChopper.saves.jsonl` beside `settings.json`.
+To turn history on, open **More > Settings > Saving** and turn on **Save export history**.
+Save and Save as append one JSON line per finished video to `ClipChopper.saves.jsonl` beside `settings.json`.
+**Reset to defaults** turns history off and keeps your videos and existing history.
 Preview writes nothing. If you cancel compression or it fails, a finished trim keeps its entry.
 
 - `Output` is the full path of the finished file. `Kind` is `trim` or `share`.

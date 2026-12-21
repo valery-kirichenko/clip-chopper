@@ -751,15 +751,15 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (window?.Draft.NamingError is { } error)
-        {
-            window.ShowStatus(error);
-            return;
-        }
-
         AdvancedSaveSettings CurrentSettings() => window?.Draft.Settings ?? _preferences.Settings;
 
         var settings = CurrentSettings();
+        if (window != null && settings.Naming.ValidationError() is { } error)
+        {
+            window.ShowStatus($"{error} Check Settings > Saving.");
+            return;
+        }
+
         var cropping = CropButton.IsChecked == true;
         var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
             ? _previewExport
@@ -1002,7 +1002,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     }
 
 
-    private void AdvancedSave_Click(object sender, RoutedEventArgs e)
+    private void AdvancedSave_Click(object sender, RoutedEventArgs e) => OpenAdvancedSave();
+
+    private void OpenAdvancedSave()
     {
         if (_advancedSaveWindow == null)
         {
@@ -1041,6 +1043,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             _settingsWindow = new SettingsWindow(_preferences, _editor, _appearance, _updates);
             _settingsWindow.PreferencesReset += ApplyDefaults;
+            _settingsWindow.AdvancedSaveRequested += OpenAdvancedSave;
             _settingsWindow.SeekingChanged += UpdateSeeking;
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }

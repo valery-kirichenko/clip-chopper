@@ -151,7 +151,6 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetOutputFolder(_folder.Path);
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
         draft.SetAudio(new AudioSelection(AudioMode.Mix, [1, 3]));
-        draft.SetNaming(original.Naming with { TrimTemplate = "Cut <FILENAME>" });
 
         Assert.Equal(original, preferences.Settings);
         Assert.Equal(original, preferences.CreateDraft().Settings);
@@ -196,9 +195,32 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
 
         Assert.Equal(original, preferences.Settings);
         Assert.Equal(before, File.ReadAllText(_folder.FilePath));
+        Assert.Equal(original, new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings);
         Assert.True(preferences.TrySaveAsDefault(draft));
         Assert.Equal(draft.Settings, preferences.Settings);
         Assert.Equal(draft.Settings, new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings);
+    }
+
+    [Fact]
+    public void RepairingTheSettingsFileAllowsTheSameDraftToBeSaved()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
+        draft.SetOutputExtension(VideoExtension.Mov);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        var original = preferences.Settings;
+        var previous = File.ReadAllText(_folder.FilePath);
+        draft.SetOutputExtension(VideoExtension.Mkv);
+        File.WriteAllText(_folder.FilePath, "{");
+
+        Assert.False(preferences.TrySaveAsDefault(draft));
+        Assert.Equal("{", File.ReadAllText(_folder.FilePath));
+        File.WriteAllText(_folder.FilePath, previous);
+        Assert.Equal(original, preferences.Settings);
+        Assert.Equal(VideoExtension.Mov, _file.LoadAsUser().UserSettings.Saving.OutputExtension);
+
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        Assert.Equal(VideoExtension.Mkv, new SettingsFile(_folder.Path).LoadAsUser().UserSettings.Saving.OutputExtension);
     }
 
     [Fact]
@@ -234,13 +256,11 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
         draft.SetVideo(draft.Settings.Video with { Reencode = true });
         draft.SetShare(new ShareSettings(SeparateFile: false));
-        draft.SetNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore));
+        Assert.True(preferences.TrySaveNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore)));
         Assert.True(preferences.TrySaveAsDefault(draft));
-        draft.SetNaming(draft.Settings.Naming with { TrimTemplate = "<UNKNOWN>" });
-        Assert.NotNull(draft.NamingError);
         Assert.Equal(720, draft.Settings.Video.Height);
 
-        preferences.SetHistoryEnabled(true);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
         Assert.True(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         Assert.Equal(defaults.UserSettings, preferences.TryResetPreferences());
         Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
@@ -248,7 +268,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.False(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         var expected = new AdvancedSavePreferences(defaults, _file);
         Assert.Equal(expected.Settings, preferences.Settings);
-        Assert.Null(preferences.CreateDraft().NamingError);
+        Assert.Equal(defaults.NamingSettings, preferences.CreateDraft().Settings.Naming);
 
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         var expectedApp = defaults with
@@ -295,39 +315,45 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
-    public void ResetClearsThePendingHistoryChangeAfterAWriteFailure()
+    public void AFailedHistoryChangeKeepsThePreviousChoiceUntilRetry()
     {
         File.WriteAllText(_folder.FilePath, """{"UserSettings":{"Saving":{"OutputExtension":".mkv"}}}""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
         using (File.OpenRead(_folder.FilePath))
         {
-            preferences.SetHistoryEnabled(true);
-            Assert.True(preferences.HasUnsavedOutput);
+            Assert.False(preferences.TrySetHistoryEnabled(true));
+            Assert.Null(preferences.Settings.HistoryDirectory);
+            Assert.Null(draft.Settings.HistoryDirectory);
         }
 
-        Assert.NotNull(preferences.TryResetPreferences());
-        Assert.Null(preferences.Settings.HistoryDirectory);
-        Assert.False(preferences.HasUnsavedOutput);
+        Assert.False(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
+        Assert.Equal(_folder.Path, draft.Settings.HistoryDirectory);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        Assert.True(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
+        Assert.True(preferences.TrySetHistoryEnabled(false));
+        Assert.Null(draft.Settings.HistoryDirectory);
     }
 
     [Fact]
-    public void FailedResetPreservesTheCurrentProfileAndUnsavedChanges()
+    public void FailedResetPreservesTheCurrentProfileAndHistoryChoice()
     {
         File.WriteAllText(_folder.FilePath, """{"UserSettings":{"Saving":{"OutputExtension":".mkv"}}}""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.True(preferences.TrySetHistoryEnabled(true));
         var saved = File.ReadAllText(_folder.FilePath);
         using (File.OpenRead(_folder.FilePath))
         {
-            preferences.SetHistoryEnabled(true);
             var before = preferences.Settings;
             Assert.Null(preferences.TryResetPreferences());
             Assert.Equal(before, preferences.Settings);
-            Assert.True(preferences.HasUnsavedOutput);
+            Assert.Equal(_folder.Path, preferences.Settings.HistoryDirectory);
         }
 
         Assert.Equal(saved, File.ReadAllText(_folder.FilePath));
         Assert.NotNull(preferences.TryResetPreferences());
-        Assert.False(preferences.HasUnsavedOutput);
+        Assert.Null(preferences.Settings.HistoryDirectory);
     }
 
     public void Dispose() => _folder.Dispose();
