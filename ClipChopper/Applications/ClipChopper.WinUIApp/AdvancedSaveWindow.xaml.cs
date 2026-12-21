@@ -31,7 +31,6 @@ public sealed partial class AdvancedSaveWindow : Window
         SetTitleBar(WindowTitleBar);
         AudioPage.SetTracks(Draft, audioTracks);
         VideoPage.SetProfile(Draft);
-        Closed += (_, _) => _bitrate = null;
         VideoPage.ShowEncoders(encoders);
         OutputPage.SetOutput(Draft, AppWindow.Id);
         PreviewPage.SetPreview(preview);
@@ -48,11 +47,12 @@ public sealed partial class AdvancedSaveWindow : Window
                 PreviewPage.Invalidate();
             }
         };
-        Draft.Changed += (_, _) =>
+        Draft.Changed += DraftChanged;
+        Closed += (_, _) =>
         {
-            SaveStatus.Visibility = Visibility.Collapsed;
-            InvalidatePreview();
-            UpdateVideo();
+            Draft.Changed -= DraftChanged;
+            _source = null;
+            _bitrate = null;
         };
         SaveDefault.Click += (_, _) =>
         {
@@ -91,6 +91,13 @@ public sealed partial class AdvancedSaveWindow : Window
     {
         _source = source;
         _bitrate = null;
+        InvalidatePreview();
+        UpdateVideo();
+    }
+
+    private void DraftChanged(object? sender, EventArgs args)
+    {
+        SaveStatus.Visibility = Visibility.Collapsed;
         InvalidatePreview();
         UpdateVideo();
     }
