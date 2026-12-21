@@ -31,7 +31,7 @@ public sealed class ClipOpenState
         return Range;
     }
 
-    public async Task LoadAudioTracksAsync(Task<AudioTrackMetadata[]> read, IReadOnlyList<int?> streamIndices)
+    public async Task<AudioTrackNames> LoadAudioTracksAsync(Task<AudioTrackMetadata[]> read, IReadOnlyList<int?> streamIndices)
     {
         var version = Version;
         if (AudioTracks.Count > 0)
@@ -50,16 +50,38 @@ public sealed class ClipOpenState
             }
         }
 
-        var metadata = await read;
-        if (version != Version)
+        var metadata = await read.ConfigureAwait(false);
+        return new AudioTrackNames(this, version, metadata);
+    }
+
+    public sealed class AudioTrackNames
+    {
+        private readonly ClipOpenState _clip;
+        private readonly int _version;
+        private readonly AudioTrackMetadata[] _metadata;
+
+        internal AudioTrackNames(ClipOpenState clip, int version, AudioTrackMetadata[] metadata)
         {
-            return;
+            _clip = clip;
+            _version = version;
+            _metadata = metadata;
         }
 
-        for (var index = 0; index < AudioTracks.Count; index++)
+        // Call on the thread that owns the bound tracks.
+        public bool TryApply()
         {
-            var track = AudioTracks[index];
-            track.Name = TrackName(metadata.ElementAtOrDefault(track.PlayerIndex), index + 1);
+            if (_version != _clip.Version)
+            {
+                return false;
+            }
+
+            for (var index = 0; index < _clip.AudioTracks.Count; index++)
+            {
+                var track = _clip.AudioTracks[index];
+                track.Name = TrackName(_metadata.ElementAtOrDefault(track.PlayerIndex), index + 1);
+            }
+
+            return true;
         }
     }
 
