@@ -77,8 +77,6 @@ public sealed partial class SettingsWindow : Window
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await _updates.CheckNowAsync();
 
-    private void DismissUpdate_Click(object sender, RoutedEventArgs e) => _updates.Dismiss();
-
     private void DailyUpdates_Click(object sender, RoutedEventArgs e)
     {
         var saved = _updates.TrySetDaily(DailyUpdates.IsChecked == true);
@@ -106,7 +104,7 @@ public sealed partial class SettingsWindow : Window
         };
         UpdateStatusText.Visibility = UpdateStatusText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ViewRelease.NavigateUri = release?.Page;
-        ReleaseActions.Visibility = release != null && !_updates.Checking ? Visibility.Visible : Visibility.Collapsed;
+        ViewRelease.Visibility = release != null && !_updates.Checking ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowAppearance()
