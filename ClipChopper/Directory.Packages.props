@@ -6,10 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Acolyte.NET" Version="2.2.0" />
     <PackageVersion Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.3.261208" />
     <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.3.261208" />
-    <PackageVersion Include="CommunityToolkit.WinUI.Helpers" Version="8.3.261208" />
     <PackageVersion Include="FFMpegCore" Version="6.0.0" />
     <PackageVersion Include="FlaUI.Core" Version="5.0.0" />
     <PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />

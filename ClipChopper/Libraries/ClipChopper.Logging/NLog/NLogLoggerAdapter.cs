@@ -1,5 +1,4 @@
 ﻿using System;
-using Acolyte.Assertions;
 using NLog;
 
 namespace ClipChopper.Logging;
@@ -28,7 +27,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// </exception>
     internal NLogLoggerAdapter(string loggerName)
     {
-        loggerName.ThrowIfNullOrEmpty(nameof(loggerName));
+        ArgumentException.ThrowIfNullOrEmpty(loggerName);
 
         _logger = LogManager.GetLogger(loggerName);
     }
@@ -41,7 +40,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <param name="message">Additional message to print.</param>
     public void PrintHeader(string message)
     {
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(message);
 
         TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow);
         _logger.Info($"UTC offset is {offset}.");
@@ -55,7 +54,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <param name="message">Additional message to print.</param>
     public void PrintFooter(string message)
     {
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Info(message);
     }
@@ -63,7 +62,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <inheritdoc cref="Logger.Debug(string)" />
     public void Debug(string message)
     {
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Debug(message);
     }
@@ -71,7 +70,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <inheritdoc cref="Logger.Info(string)" />
     public void Info(string message)
     {
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Info(message);
     }
@@ -79,7 +78,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <inheritdoc cref="Logger.Warn(string)" />
     public void Warn(string message)
     {
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Warn(message);
     }
@@ -87,8 +86,8 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <inheritdoc cref="Logger.Warn(Exception, string)" />
     public void Warn(Exception ex, string message)
     {
-        ex.ThrowIfNull(nameof(ex));
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(ex);
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Warn(ex, message);
     }
@@ -96,7 +95,7 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <inheritdoc cref="Logger.Error(string)" />
     public void Error(string message)
     {
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Error(message);
     }
@@ -104,8 +103,8 @@ internal sealed class NLogLoggerAdapter : ILogger
     /// <inheritdoc cref="Logger.Error(Exception, string)" />
     public void Error(Exception ex, string message)
     {
-        ex.ThrowIfNull(nameof(ex));
-        message.ThrowIfNull(nameof(message));
+        ArgumentNullException.ThrowIfNull(ex);
+        ArgumentNullException.ThrowIfNull(message);
 
         _logger.Error(ex, message);
     }
