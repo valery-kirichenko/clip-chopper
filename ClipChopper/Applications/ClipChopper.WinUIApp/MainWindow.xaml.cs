@@ -231,7 +231,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             _advancedSaveWindow?.Close();
         };
 
-        AudioTracks.CollectionChanged += AudioTracks_CollectionChanged;
+        AudioTracks.CollectionChanged += (_, _) => UpdateAudioTrackWidth();
 
         settings.ColorValuesChanged += Listener_ThemeChanged;
         RootGrid.DataContext = this;
@@ -253,8 +253,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void AudioTracks_CollectionChanged(object? sender,
-        System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    private void UpdateAudioTrackWidth()
     {
         if (_closing)
         {
@@ -314,7 +313,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 await _clip.LoadAudioTracksAsync(AudioMetadataReader.ReadAsync(source.FullName), indices);
                 if (!_closing && version == _clip.Version)
                 {
-                    AudioTrackSelector.SelectedIndex = 0;
+                    UpdateAudioTrackWidth();
+                    if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
+                    {
+                        AudioTrackSelector.SelectedIndex = 0;
+                    }
                 }
             }
         });
