@@ -5,35 +5,41 @@ namespace ClipChopper.Configuration;
 
 public sealed class AdvancedSaveDraft
 {
-    internal AdvancedSaveDraft(AdvancedSaveSettings settings)
+    private readonly AdvancedSavePreferences _preferences;
+    private AdvancedSaveSettings _draft;
+
+    internal AdvancedSaveDraft(AdvancedSavePreferences preferences)
     {
-        Settings = settings with { Video = settings.Video with { } };
+        _preferences = preferences;
+        var settings = preferences.Settings;
+        _draft = settings with { Video = settings.Video with { } };
     }
 
-    public AdvancedSaveSettings Settings { get; private set; }
-    public string? NamingError => Settings.Naming.ValidationError();
+    public AdvancedSaveSettings Settings => _draft with
+    {
+        Naming = _preferences.Settings.Naming,
+        HistoryDirectory = _preferences.Settings.HistoryDirectory,
+    };
 
     public event EventHandler? Changed;
 
-    public void SetNaming(NamingSettings naming) => Update(Settings with { Naming = naming });
+    public void SetEncoder(string encoder) => SetVideo(_draft.Video.WithEncoder(encoder, _draft.Presets));
 
-    public void SetEncoder(string encoder) => SetVideo(Settings.Video.WithEncoder(encoder, Settings.Presets));
+    public void SetVideo(VideoSettings video) => Update(_draft with { Video = video });
 
-    public void SetVideo(VideoSettings video) => Update(Settings with { Video = video });
+    public void SetAudio(AudioSelection audio) => Update(_draft with { Audio = audio });
 
-    public void SetAudio(AudioSelection audio) => Update(Settings with { Audio = audio });
+    public void SetShare(ShareSettings share) => Update(_draft with { Share = share });
 
-    public void SetShare(ShareSettings share) => Update(Settings with { Share = share });
+    public void SetOutputExtension(VideoExtension? extension) => Update(_draft with { OutputExtension = extension });
 
-    public void SetOutputExtension(VideoExtension? extension) => Update(Settings with { OutputExtension = extension });
+    public void SetShareExtension(VideoExtension extension) => Update(_draft with { ShareExtension = extension });
 
-    public void SetShareExtension(VideoExtension extension) => Update(Settings with { ShareExtension = extension });
-
-    public void SetOutputFolder(string? folder) => Update(Settings with { OutputFolder = folder });
+    public void SetOutputFolder(string? folder) => Update(_draft with { OutputFolder = folder });
 
     private void Update(AdvancedSaveSettings settings)
     {
-        Settings = settings;
+        _draft = settings;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -9,29 +9,33 @@ public enum DuplicateSuffix
     Underscore,
 }
 
+public sealed record NameExamples(string Trim, string Share, string? Error);
+
 public sealed record NamingSettings(string TrimTemplate, string ShareTemplate, DuplicateSuffix Suffix)
 {
-    public string? ValidationError()
+    public string? ValidationError() => Examples(VideoExtension.Mp4, VideoExtension.Mp4).Error;
+
+    public NameExamples Examples(VideoExtension trimType, VideoExtension shareType)
     {
         if (Suffix is not (DuplicateSuffix.Parentheses or DuplicateSuffix.Underscore))
         {
-            return "Choose a duplicate suffix.";
+            return new NameExamples("", "", "Choose a duplicate suffix.");
         }
 
         // The editor can open without a clip. Save checks the actual names and extensions.
-        return Check(TrimTemplate, "Trim") ?? Check(ShareTemplate, "Compressed");
-
-        string? Check(string template, string output)
+        const string source = "clip.mp4";
+        var creationTime = new DateTime(2026, 12, 17, 21, 16, 18, DateTimeKind.Local);
+        var output = "Trim";
+        try
         {
-            try
-            {
-                OutputName.Render(template, "clip.mp4", DateTime.UnixEpoch.ToLocalTime()).FileName(VideoExtension.Mp4, Suffix);
-                return null;
-            }
-            catch (ArgumentException error)
-            {
-                return $"{output} name is invalid. {error.Message}";
-            }
+            var trim = OutputName.Render(TrimTemplate, source, creationTime).FileName(trimType, Suffix);
+            output = "Compressed";
+            var share = OutputName.Render(ShareTemplate, source, creationTime).FileName(shareType, Suffix);
+            return new NameExamples(trim, share, null);
+        }
+        catch (ArgumentException error)
+        {
+            return new NameExamples("", "", $"{output} name is invalid. {error.Message}");
         }
     }
 }

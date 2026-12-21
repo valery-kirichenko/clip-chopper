@@ -1,11 +1,12 @@
-using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ClipChopper.WinUIApp;
@@ -24,18 +25,16 @@ public sealed partial class AdvancedSaveVideoPage : Page
         CopyVideo.IsChecked = !profile.Reencode;
         foreach (var encoder in VideoSettings.Encoders)
         {
-            Encoder.Items.Add(EncoderLabel(encoder));
+            Encoder.Items.Add(SavingSummary.EncoderLabel(encoder));
             if (profile.Encoder == encoder)
             {
                 Encoder.SelectedIndex = Encoder.Items.Count - 1;
             }
         }
         SetPresets(profile);
-        SetValues(Resolution, VideoSettings.Heights, profile.Height);
-        SetValues(FrameRate, VideoSettings.FrameRates, profile.FrameRate);
-        SetValues(Bitrate, VideoSettings.BitratesKbps, profile.BitrateKbps);
-        draft.Changed += (_, _) => ShowProfile(draft);
-        ShowProfile(draft);
+        SetValues(Resolution, ResolutionChoices, VideoSettings.Heights, profile.Height);
+        SetValues(FrameRate, FrameRateChoices, VideoSettings.FrameRates, profile.FrameRate);
+        SetValues(Bitrate, BitrateChoices, VideoSettings.BitratesKbps, profile.BitrateKbps);
 
         Encode.Checked += (_, _) => draft.SetVideo(draft.Settings.Video with { Reencode = true });
         CopyVideo.Checked += (_, _) => draft.SetVideo(draft.Settings.Video with { Reencode = false });
@@ -56,9 +55,14 @@ public sealed partial class AdvancedSaveVideoPage : Page
                 draft.SetVideo(draft.Settings.Video with { Preset = preset });
             }
         };
-        Resolution.SelectionChanged += (_, _) => draft.SetVideo(draft.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
-        FrameRate.SelectionChanged += (_, _) => draft.SetVideo(draft.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
-        Bitrate.SelectionChanged += (_, _) => draft.SetVideo(draft.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
+        Resolution.TextChanging += (_, _) => UpdateValues();
+        FrameRate.TextChanging += (_, _) => UpdateValues();
+        Bitrate.TextChanging += (_, _) => UpdateValues();
+
+        void UpdateValues()
+        {
+            draft.SetVideo(draft.Settings.Video.WithValues(Resolution.Text, FrameRate.Text, Bitrate.Text));
+        }
     }
 
     internal async void ShowEncoders(EncoderCheck encoders)
@@ -81,7 +85,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
                 return;
             }
 
-            var missing = VideoSettings.Encoders.Except(available).Select(EncoderLabel);
+            var missing = VideoSettings.Encoders.Except(available).Select(SavingSummary.EncoderLabel);
             EncoderStatus.Text = available.Count switch
             {
                 0 => "No encoders available",
@@ -92,17 +96,6 @@ public sealed partial class AdvancedSaveVideoPage : Page
         }
     }
 
-    private static string EncoderLabel(string encoder) => encoder switch
-    {
-        "libx264" => "H.264 (CPU)",
-        "libx265" => "H.265 / HEVC (CPU)",
-        "libvpx-vp9" => "VP9 (CPU)",
-        "h264_nvenc" => "H.264 (NVIDIA)",
-        "hevc_nvenc" => "H.265 / HEVC (NVIDIA)",
-        "av1_nvenc" => "AV1 (NVIDIA)",
-        _ => encoder,
-    };
-
     private void SetPresets(VideoSettings profile)
     {
         Preset.ItemsSource = VideoSettings.PresetsFor(profile.Encoder);
@@ -110,37 +103,44 @@ public sealed partial class AdvancedSaveVideoPage : Page
         PresetHint.Text = $"Presets run from {Preset.Items[0]} (fastest) to {Preset.Items[^1]} (slowest).";
     }
 
-    private static void SetValues(ComboBox box, IReadOnlyList<int> values, int? selected)
+    private static void SetValues(TextBox box, Button choices, IReadOnlyList<int> values, int? selected)
     {
-        box.Items.Add("Source");
-        box.SelectedIndex = 0;
+        box.Text = selected?.ToString(CultureInfo.InvariantCulture) ?? VideoSettings.Source;
+        var menu = new MenuFlyout();
+        choices.Flyout = menu;
+        AddChoice(VideoSettings.Source);
         foreach (var value in values)
         {
-            box.Items.Add(value.ToString());
-            if (selected == value)
-            {
-                box.SelectedIndex = box.Items.Count - 1;
-            }
+            AddChoice(value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        void AddChoice(string text)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += (_, _) => box.Text = text;
+            menu.Items.Add(item);
         }
     }
 
-    private static int? Value(ComboBox box, IReadOnlyList<int> values)
-    {
-        return box.SelectedIndex > 0 ? values[box.SelectedIndex - 1] : null;
-    }
-
-    private void ShowProfile(AdvancedSaveDraft draft)
+    internal string? ShowProfile(AdvancedSaveDraft draft, long? sourceBitrate, string? sourceError)
     {
         var video = draft.Settings.Video;
-        try
+        var height = video.HeightError();
+        var rate = video.FrameRateError();
+        var bitrate = video.BitrateError() ?? sourceError;
+        ShowError(ResolutionError, height);
+        ShowError(FrameRateError, rate);
+        ShowError(BitrateError, bitrate);
+        var error = height ?? rate ?? bitrate;
+        VideoOptions.Text = error == null
+            ? draft.Settings.EncoderError ?? VideoArguments.Build(video, sourceBitrate, null, draft.Settings.ShareExtension)
+            : video.Reencode ? string.Empty : "Select Re-encode to correct the video settings.";
+        return error;
+
+        static void ShowError(TextBlock block, string? message)
         {
-            VideoOptions.Text = video.NeedsSourceBitrate()
-                ? "FFmpeg needs the source video bitrate to build these options."
-                : VideoArguments.Build(video, null, null, draft.Settings.ShareExtension);
-        }
-        catch (InvalidOperationException error)
-        {
-            VideoOptions.Text = error.Message;
+            block.Text = message ?? string.Empty;
+            block.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 }

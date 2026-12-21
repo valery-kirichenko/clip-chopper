@@ -1,3 +1,4 @@
+using System;
 using ClipChopper.Domain;
 
 namespace ClipChopper.Configuration;
@@ -29,9 +30,10 @@ public sealed class AdvancedSavePreferences
     }
 
     public AdvancedSaveSettings Settings { get; private set; }
-    public bool HasUnsavedOutput { get; private set; }
+    public event Action? ProfileSaved;
+    public event Action? SavingChanged;
 
-    public AdvancedSaveDraft CreateDraft() => new(Settings);
+    public AdvancedSaveDraft CreateDraft() => new(this);
 
     public bool TrySaveAsDefault(AdvancedSaveDraft draft)
     {
@@ -41,12 +43,16 @@ public sealed class AdvancedSavePreferences
             return false;
         }
 
-        Settings = settings with
+        Settings = Settings with
         {
             Video = settings.Video with { },
             Audio = AudioSelection.ForProfile(settings.Audio.Mode),
-            HistoryDirectory = Settings.HistoryDirectory,
+            Share = settings.Share,
+            OutputFolder = settings.OutputFolder,
+            OutputExtension = settings.OutputExtension,
+            ShareExtension = settings.ShareExtension,
         };
+        ProfileSaved?.Invoke();
         return true;
     }
 
@@ -59,13 +65,30 @@ public sealed class AdvancedSavePreferences
         }
 
         Settings = CreateSettings(defaults);
-        HasUnsavedOutput = false;
         return defaults.UserSettings;
     }
 
-    public void SetHistoryEnabled(bool enabled)
+    public bool TrySaveNaming(NamingSettings naming)
     {
+        if (!_file.TrySaveNaming(naming))
+        {
+            return false;
+        }
+
+        Settings = Settings with { Naming = naming };
+        SavingChanged?.Invoke();
+        return true;
+    }
+
+    public bool TrySetHistoryEnabled(bool enabled)
+    {
+        if (!_file.TrySaveHistoryEnabled(enabled))
+        {
+            return false;
+        }
+
         Settings = Settings with { HistoryDirectory = enabled ? _file.SettingsDirectory : null };
-        HasUnsavedOutput = !_file.TrySaveHistoryEnabled(enabled);
+        SavingChanged?.Invoke();
+        return true;
     }
 }

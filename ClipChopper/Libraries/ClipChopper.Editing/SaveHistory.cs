@@ -7,8 +7,6 @@ namespace ClipChopper.Editing;
 
 internal static class SaveHistory
 {
-    private const string FileName = "ClipChopper.saves.jsonl";
-
     private sealed record Entry(
         int ClipChopper,
         DateTime SavedAtUtc,
@@ -22,7 +20,7 @@ internal static class SaveHistory
     {
         try
         {
-            var path = Path.Combine(folder, FileName);
+            var path = Path.Combine(folder, AppConstants.HistoryFileName);
             var entry = new Entry(
                 ClipChopper: 2,
                 DateTime.UtcNow,
@@ -35,13 +33,13 @@ internal static class SaveHistory
             var line = JsonSerializer.SerializeToUtf8Bytes(entry);
             if (File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
             {
-                return $"The video is safe. {FileName} points to another file.";
+                return $"The video is safe. {AppConstants.HistoryFileName} points to another file.";
             }
 
             using var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
             if (file.Length != 0 && !CanAppend(file))
             {
-                return $"The video is safe. Check {FileName} for another format or an incomplete last line.";
+                return $"The video is safe. Check {AppConstants.HistoryFileName} for another format or an incomplete last line.";
             }
 
             file.Seek(0, SeekOrigin.End);
@@ -51,7 +49,7 @@ internal static class SaveHistory
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return $"The video is safe. Make sure that you can write to {FileName} beside {SettingsFile.FileName}.";
+            return $"The video is safe. Make sure that you can write to {AppConstants.HistoryFileName} beside {SettingsFile.FileName}.";
         }
     }
 

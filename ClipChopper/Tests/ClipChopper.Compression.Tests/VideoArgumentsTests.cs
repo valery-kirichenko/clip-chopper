@@ -58,6 +58,47 @@ public sealed class VideoArgumentsTests
     }
 
     [Fact]
+    public void KeepsCustomValuesInTheEncodingCommand()
+    {
+        var settings = Profile() with { Height = 900, FrameRate = 48, BitrateKbps = 6500 };
+
+        var arguments = VideoArguments.Build(settings);
+
+        Assert.Contains($"-vf fps={settings.FrameRate},scale=-2:{settings.Height} -b:v {settings.BitrateKbps}k", arguments);
+    }
+
+    [Fact]
+    public void TypedValuesKeepTheCalculatedRateAndAllowAnExplicitSource()
+    {
+        const string bitrate = "1045";
+        var settings = Profile().WithValues("Source", "Source", bitrate);
+        var arguments = VideoArguments.Build(settings);
+
+        Assert.DoesNotContain("-vf", arguments);
+        Assert.EndsWith($"-b:v {bitrate}k", arguments);
+        var source = settings.WithValues("Source", "Source", "Source");
+        Assert.Throws<ArgumentOutOfRangeException>(() => VideoArguments.Build(source));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("0")]
+    [InlineData("01")]
+    [InlineData("-2")]
+    [InlineData("1.5")]
+    [InlineData("2147483648")]
+    [InlineData("48 fps")]
+    public void RejectsInvalidTextEvenWhenTheSourceBitrateIsKnown(string text)
+    {
+        var settings = Profile();
+
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings.WithValues(text, "48", "1045")));
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings.WithValues("900", text, "1045")));
+        Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings.WithValues("900", "48", text), 8000000));
+    }
+
+    [Fact]
     public void SourceBitratePreservesBitsPerSecondWithoutRounding()
     {
         var settings = Profile() with { BitrateKbps = null, FrameRate = 60 };

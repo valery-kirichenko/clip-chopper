@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace ClipChopper.Domain;
 
 public sealed record VideoSettings(bool Reencode, string Encoder)
 {
+    public const string Source = "Source";
+
     internal static readonly IReadOnlyList<string> CpuPresets =
     [
         "ultrafast", "superfast", "veryfast", "faster", "fast",
@@ -24,6 +27,38 @@ public sealed record VideoSettings(bool Reencode, string Encoder)
     public int? Height { get; set; }
     public int? FrameRate { get; set; }
     public int? BitrateKbps { get; set; }
+
+    public VideoSettings WithValues(string height, string frameRate, string bitrateKbps) => this with
+    {
+        Height = ParseValue(height),
+        FrameRate = ParseValue(frameRate),
+        BitrateKbps = ParseValue(bitrateKbps),
+    };
+
+    public string? HeightError() => Height is int height && (height <= 0 || height % 2 != 0)
+        ? "Use a positive even height."
+        : null;
+
+    public string? FrameRateError() => FrameRate is <= 0
+        ? "Enter the frame rate in whole fps."
+        : null;
+
+    public string? BitrateError() => BitrateKbps is <= 0
+        ? "Enter a valid bitrate in kbit/s."
+        : null;
+
+    private static int? ParseValue(string text)
+    {
+        if (text == Source)
+        {
+            return null;
+        }
+
+        // Zero keeps incomplete and overflowing edits invalid. Only Source can produce null.
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && !text.StartsWith('0')
+            ? value
+            : 0;
+    }
 
     public VideoSettings WithEncoder(string encoder, VideoPresets presets)
     {
@@ -47,9 +82,9 @@ public sealed record VideoSettings(bool Reencode, string Encoder)
     {
         return Encoders.Contains(Encoder)
             && PresetsFor(Encoder).Contains(Preset)
-            && (Height == null || Heights.Contains(Height.Value))
-            && (FrameRate == null || FrameRates.Contains(FrameRate.Value))
-            && (BitrateKbps == null || BitratesKbps.Contains(BitrateKbps.Value));
+            && HeightError() == null
+            && FrameRateError() == null
+            && BitrateError() == null;
     }
 
     internal static bool IsNvenc(string encoder)

@@ -572,7 +572,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         ExportStatus.ResetSelection(source != null);
         _previewExport = null;
-        _advancedSaveWindow?.InvalidatePreview();
+        _advancedSaveWindow?.SetSource(source);
         _clip.Select(source);
         _selectionRectangle = null;
         SelectionRectangle.Width = 0;
@@ -733,6 +733,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
         }
 
+        if (_advancedSaveWindow.CheckVideo() is { } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+
         _previewExport = new ClipExport(
             video,
             _advancedSaveWindow.Draft.Settings,
@@ -745,21 +750,26 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task SaveAsync(bool saveAs, AdvancedSaveWindow? window)
     {
+        if (window?.CheckVideo() != null)
+        {
+            return;
+        }
+
         if (!CanUpdateSaveControls || !SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
         {
             window?.ShowStatus("Open a recording and wait for any active save to finish.");
             return;
         }
 
-        if (window?.Draft.NamingError is { } error)
-        {
-            window.ShowStatus(error);
-            return;
-        }
-
         AdvancedSaveSettings CurrentSettings() => window?.Draft.Settings ?? _preferences.Settings;
 
         var settings = CurrentSettings();
+        if (window != null && settings.Naming.ValidationError() is { } error)
+        {
+            window.ShowStatus($"{error} Check Settings > Saving.");
+            return;
+        }
+
         var cropping = CropButton.IsChecked == true;
         var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
             ? _previewExport
@@ -1002,11 +1012,14 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     }
 
 
-    private void AdvancedSave_Click(object sender, RoutedEventArgs e)
+    private void AdvancedSave_Click(object sender, RoutedEventArgs e) => OpenAdvancedSave();
+
+    private void OpenAdvancedSave()
     {
         if (_advancedSaveWindow == null)
         {
             _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders, PreviewAsync);
+            _advancedSaveWindow.SetSource(_clip.Source);
             _advancedSaveWindow.SaveRequested += async window => await SaveAsync(saveAs: false, window);
             _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
             _advancedSaveWindow.Closed += (_, _) =>
@@ -1041,6 +1054,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             _settingsWindow = new SettingsWindow(_preferences, _editor, _appearance, _updates);
             _settingsWindow.PreferencesReset += ApplyDefaults;
+            _settingsWindow.AdvancedSaveRequested += OpenAdvancedSave;
             _settingsWindow.SeekingChanged += UpdateSeeking;
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }

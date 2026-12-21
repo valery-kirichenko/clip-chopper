@@ -9,6 +9,10 @@ namespace ClipChopper.WinUIApp;
 
 public sealed partial class AdvancedSaveWindow : Window
 {
+    private VideoFile? _source;
+    private Task<long?>? _bitrate;
+    private string? _videoError;
+
     internal AdvancedSaveDraft Draft { get; }
     internal event Action<AdvancedSaveWindow>? SaveRequested;
 
@@ -44,14 +48,16 @@ public sealed partial class AdvancedSaveWindow : Window
                 PreviewPage.Invalidate();
             }
         };
-        Draft.Changed += (_, _) =>
+        Draft.Changed += DraftChanged;
+        Closed += (_, _) =>
         {
-            SaveStatus.Visibility = Visibility.Collapsed;
-            InvalidatePreview();
+            Draft.Changed -= DraftChanged;
+            _source = null;
+            _bitrate = null;
         };
         SaveDefault.Click += (_, _) =>
         {
-            if ((Draft.NamingError ?? Draft.Settings.EncoderError) is { } error)
+            if (Draft.Settings.EncoderError is { } error)
             {
                 ShowStatus(error);
                 return;
@@ -64,13 +70,95 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveOnce.Click += (_, _) => SaveRequested?.Invoke(this);
         Cancel.Click += (_, _) => Close();
-        Closed += (_, _) => PreviewPage.Invalidate();
+        preferences.SavingChanged += InvalidatePreview;
+        Closed += (_, _) =>
+        {
+            preferences.SavingChanged -= InvalidatePreview;
+            PreviewPage.Invalidate();
+        };
     }
 
     internal void ShowStatus(string message)
     {
         SaveStatus.Text = message;
         SaveStatus.Visibility = Visibility.Visible;
+    }
+
+    internal string? CheckVideo()
+    {
+        if (_videoError != null)
+        {
+            Pages.SelectedItem = VideoTab;
+        }
+        return _videoError;
+    }
+
+    internal void SetSource(VideoFile? source)
+    {
+        _source = source;
+        _bitrate = null;
+        InvalidatePreview();
+        UpdateVideo();
+    }
+
+    private void DraftChanged(object? sender, EventArgs args)
+    {
+        SaveStatus.Visibility = Visibility.Collapsed;
+        InvalidatePreview();
+        UpdateVideo();
+    }
+
+    private void UpdateVideo()
+    {
+        if (!Draft.Settings.Video.NeedsSourceBitrate())
+        {
+            _bitrate = null;
+            ShowVideo(null, null);
+            return;
+        }
+
+        if (_source == null)
+        {
+            ShowVideo(null, "Open a recording or enter a bitrate.");
+            return;
+        }
+
+        if (_bitrate == null)
+        {
+            _bitrate = _source.ReadVideoBitrateAsync();
+            var queue = DispatcherQueue;
+            _ = _bitrate.ContinueWith(completed =>
+            {
+                _ = completed.Exception;
+                queue.TryEnqueue(() =>
+                {
+                    if (completed == _bitrate)
+                    {
+                        SaveStatus.Visibility = Visibility.Collapsed;
+                        ShowBitrate(completed);
+                    }
+                });
+            }, TaskScheduler.Default);
+        }
+        ShowBitrate(_bitrate);
+    }
+
+    private void ShowBitrate(Task<long?> check)
+    {
+        if (!check.IsCompleted)
+        {
+            ShowVideo(null, "Checking the source video bitrate…");
+            return;
+        }
+
+        var bitrate = check.IsCompletedSuccessfully ? check.Result : null;
+        ShowVideo(bitrate, bitrate is > 0 ? null : "The source video bitrate is unknown. Enter a bitrate.");
+    }
+
+    private void ShowVideo(long? bitrate, string? error)
+    {
+        _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
+        PreviewTab.IsEnabled = SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null;
     }
 
     internal void InvalidatePreview()

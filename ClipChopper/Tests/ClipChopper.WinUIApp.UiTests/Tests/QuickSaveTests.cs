@@ -30,7 +30,7 @@ public sealed class QuickSaveTests
         {
             var file = new SettingsFile(settings.Path);
             var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
-            preferences.SetHistoryEnabled(false);
+            Assert.True(preferences.TrySetHistoryEnabled(false));
             File.WriteAllText(history, earlier);
         }
 
@@ -176,18 +176,44 @@ public sealed class QuickSaveTests
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
         advanced.SelectOption("MKV");
-        advanced.SetTemplate("TrimTemplate", "Once");
         advanced.SelectTab("Preview");
-        Assert.Equal("Once.mkv", advanced.WaitForText("TrimName"));
+        const string once = "Quick.mkv";
+        Assert.Equal(once, advanced.WaitForText("TrimName"));
         SaveAndWait(app, Path.Combine(directory, "Quick.mp4"));
         advanced.Save();
-        WaitForSave(app, Path.Combine(directory, "Once.mkv"));
+        WaitForSave(app, Path.Combine(directory, once));
 
         SaveAndWait(app, Path.Combine(directory, "Quick (1).mp4"));
         Assert.Single(Directory.GetFiles(directory, "*.mkv"));
         var saved = new SettingsFile(settings.Path).LoadAsUser();
         Assert.Equal("Quick", saved.NamingSettings.TrimTemplate);
         Assert.Null(saved.UserSettings.Saving.OutputExtension);
+    }
+
+    [UiFact]
+    public void SaveAsUsesThePickedNameAndFolderOnceAndQuickSaveNumbersTheNextCopy()
+    {
+        using var settings = new TestSettingsFolder();
+        using var destination = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        File.WriteAllText(settings.FilePath, """
+            {"NamingSettings":{"TrimTemplate":"Quick","Suffix":"Underscore"}}
+            """);
+        var file = new SettingsFile(settings.Path);
+        var profile = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
+        var source = Path.GetDirectoryName(clip.ClipPath)!;
+        var picked = Path.Combine(destination.Path, "Once.mkv");
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.SelectOption("MKV");
+        app.OpenPicker(PickerButton.SaveClip).SaveAs(picked);
+        WaitForSave(app, picked);
+        Assert.Equal(picked, Assert.Single(Directory.GetFiles(destination.Path)));
+
+        SaveAndWait(app, Path.Combine(source, "Quick.mp4"));
+        SaveAndWait(app, Path.Combine(source, "Quick_1.mp4"));
+        Assert.Equal(profile, new AdvancedSavePreferences(file.LoadAsUser(), file).Settings);
     }
 
     [UiFact]
@@ -206,6 +232,9 @@ public sealed class QuickSaveTests
             app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
             Retry.WhileFalse(() => output.HasControl("UseSourceFolder"), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
             output.SaveAsDefault();
+            var page = app.OpenSettings();
+            page.Select("SavingTab");
+            Assert.Equal(folder.Path, page.Find("QuickSaveFolder").Name);
             Assert.Empty(Directory.GetFiles(folder.Path));
             Assert.True(app.CloseMainWindow());
         }
@@ -280,15 +309,16 @@ public sealed class QuickSaveTests
         var directory = Path.GetDirectoryName(clip.ClipPath)!;
         using (var app = clip.OpenInAppWithSettings(settings.Path))
         {
-            var output = app.OpenAdvancedSave();
-            output.SelectTab("Output");
-            output.SelectVideoValue("DuplicateSuffixBox", "name_1");
-            output.SetTemplate("TrimTemplate", "<unknown>");
-            Assert.Contains("Trim", output.WaitForText("NamingError"));
-            output.SetTemplate("TrimTemplate", "game");
-            output.SetTemplate("ShareTemplate", "game");
-            output.SaveAsDefault();
-            output.Close();
+            var page = app.OpenSettings();
+            page.Select("SavingTab");
+            page.ShowNames();
+            page.Choose("DuplicateSuffixBox", "name_1");
+            const string template = "game";
+            page.SetTemplate("TrimTemplate", template);
+            page.SetTemplate("ShareTemplate", template);
+            page.Invoke("SaveNames");
+            Retry.WhileFalse(() => !page.Find("SaveNames").IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+            Assert.True(app.CloseMainWindow());
         }
 
         using var restarted = clip.OpenInAppWithSettings(settings.Path);

@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using FFMpegCore;
 
 namespace ClipChopper.Editing;
 
@@ -18,6 +20,16 @@ public sealed class VideoFile
     public FileInfo File { get; }
     public VideoExtension Extension { get; }
     public string Name => File.Name;
+
+    public Task<long?> ReadVideoBitrateAsync()
+    {
+        // The probe can finish after the editor has shut down its dispatcher.
+        return Task.Run(async () =>
+        {
+            var media = await FFProbe.AnalyseAsync(File.FullName).ConfigureAwait(false);
+            return media.PrimaryVideoStream?.BitRate;
+        });
+    }
 
     public static IEnumerable<VideoFile> InFolder(DirectoryInfo folder, SortAttributeEnum sort, SortKindEnum order)
     {

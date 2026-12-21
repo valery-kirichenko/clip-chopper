@@ -163,7 +163,7 @@ public sealed partial class SettingsFile
 
     internal bool TrySaveProfile(AdvancedSaveSettings profile)
     {
-        if (!profile.Video.IsValid() || !Enum.IsDefined(profile.Audio.Mode) || profile.Naming.ValidationError() != null ||
+        if (!profile.Video.IsValid() || !Enum.IsDefined(profile.Audio.Mode) ||
             profile.OutputFolder is { } folder && !SettingsPaths.IsAbsoluteFolder(folder))
         {
             return false;
@@ -172,18 +172,22 @@ public sealed partial class SettingsFile
         return TryUpdate(settings =>
         {
             var output = OutputChoices(profile);
-            var naming = new JsonObject
-            {
-                [nameof(NamingSettings.TrimTemplate)] = profile.Naming.TrimTemplate,
-                [nameof(NamingSettings.ShareTemplate)] = profile.Naming.ShareTemplate,
-                [nameof(NamingSettings.Suffix)] = profile.Naming.Suffix.ToString(),
-            };
             return UpdateUser(settings, nameof(UserSettings.Saving), output)
                 && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(profile.Video)!.AsObject())
                 && UpdateSection(settings, nameof(AudioSettings), AudioChoices(profile.Audio.Mode))
-                && UpdateSection(settings, nameof(ShareSettings), JsonSerializer.SerializeToNode(profile.Share)!.AsObject())
-                && UpdateSection(settings, nameof(NamingSettings), naming);
+                && UpdateSection(settings, nameof(ShareSettings), JsonSerializer.SerializeToNode(profile.Share)!.AsObject());
         });
+    }
+
+    internal bool TrySaveNaming(NamingSettings naming)
+    {
+        var changes = new JsonObject
+        {
+            [nameof(NamingSettings.TrimTemplate)] = naming.TrimTemplate,
+            [nameof(NamingSettings.ShareTemplate)] = naming.ShareTemplate,
+            [nameof(NamingSettings.Suffix)] = naming.Suffix.ToString(),
+        };
+        return naming.ValidationError() == null && TrySave(nameof(NamingSettings), changes);
     }
 
     private static JsonObject AudioChoices(AudioMode mode) => new() { [nameof(AudioSettings.Mode)] = mode.ToString() };
