@@ -33,7 +33,6 @@ using Windows.System;
 using System.Threading.Tasks;
 using System.Threading;
 using CommunityToolkit.WinUI.Controls;
-using Point = Windows.Foundation.Point;
 using Size = Windows.Foundation.Size;
 
 // To learn more about WinUI, the WinUI project structure,
@@ -66,7 +65,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     SymbolIcon iconPlay = new SymbolIcon(Symbol.Play);
     SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
     private readonly ClipOpenState _clip = new();
-    private SelectionRectangle? _selectionRectangle;
+    private CropSelection? _selectionRectangle;
     public ObservableCollection<AudioTrack> AudioTracks => _clip.AudioTracks;
     private FileInfo? SelectedFile => _clip.Source?.File;
     private DirectoryInfo? _selectedFolder;
@@ -182,7 +181,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         config.Playback.AutoPlay = false;
         config.Video.AllowProfileMismatch = true;
         Player = new Player(config);
-        Player.Audio.Volume = _launchOptions.UiTest ? 0 : user.Editor.StartupVolume;
+        Player.Audio.Volume = _launchOptions.UiTest ? 0 : _editor.Settings.StartupVolume;
         Player.PropertyChanged += Player_PropertyChanged;
         Player.OpenCompleted += Player_OpenCompleted;
 
@@ -236,14 +235,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         settings.ColorValuesChanged += Listener_ThemeChanged;
         RootGrid.DataContext = this;
-
-        //GridSplitter.Element = new TextBlock
-        //{
-        //    FontFamily = new FontFamily("Segoe MDL2 Assets"),
-        //    HorizontalAlignment = HorizontalAlignment.Center,
-        //    VerticalAlignment = VerticalAlignment.Center,
-        //    Text = "\xE784",
-        //};
 
         KeyboardAccelerator ka1 = new KeyboardAccelerator();
         ka1.Key = (VirtualKey)EditorDefaults.PreviousFrameKey;
@@ -338,9 +329,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
         UpdateFragmentRange();
-        _selectionRectangle =
-            new SelectionRectangle(new Point(0, 0), new Point(Player.Video.Width, Player.Video.Height));
-        _selectionRectangle.PropertyChanged += SelectionRectangle_PropertyChanged;
+        _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
         RenderSelectionRectangle();
 
         UpdateSeeking();
@@ -884,8 +873,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private CropRegion? ReadCrop() => CropButton.IsChecked == true && _selectionRectangle is { } area
-        ? new CropRegion(area.Width, area.Height, area.TopLeft.X, area.TopLeft.Y,
-            Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
+        ? new CropRegion(area.Width, area.Height, area.X, area.Y, Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
         : null;
 
     private ClipStreams ReadStreams() => new(
@@ -918,12 +906,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e)
+    private void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshFolder();
     }
 
-    private async void RefreshFolder()
+    private void RefreshFolder()
     {
         if (SelectedFolder == null)
         {
@@ -1059,11 +1047,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void VolumeSlider_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        // There's probably a better way to differentiate between mouse scroll wheel (for which we want to do increments of 5 for each wheel step)
-        // and touch pad input (we want smooth increase of volume slider), but for now it is what it is
-        // TBH, I don't even know if this event will fire for touch pad two finger scrolling
-        int newVolume = Player.Audio.Volume + e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta / EditorDefaults.WheelDeltaPerVolumeStep;
-        Player.Audio.Volume = Math.Max(Math.Min(newVolume, Player.Config.Audio.VolumeMax), 0);
+        var delta = e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
+        Player.Audio.Volume = EditorSession.ScrollVolume(Player.Audio.Volume, delta, Player.Config.Audio.VolumeMax);
     }
 
     private void MicaKind_IsCheckedChanged(object sender, RoutedEventArgs e)
@@ -1129,86 +1114,20 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        var position = e.GetCurrentPoint(sender as UIElement);
-        double videoPositionX;
-        double videoPositionY;
-        double renderPositionX;
-        double renderPositionY;
-
-        var hostRatio = FlyleafHost.ActualSize.X / FlyleafHost.ActualSize.Y;
-        var videoRatio = Player.Video.AspectRatio.Value;
-        if (hostRatio > videoRatio) // Pillar-boxed
-        {
-            renderPositionY = Math.Max(0, position.Position.Y);
-            renderPositionX = Math.Max(0,
-                position.Position.X - (FlyleafHost.ActualSize.X - videoRatio * FlyleafHost.ActualSize.Y) / 2);
-
-            videoPositionX = Math.Min(Player.Video.Width,
-                renderPositionX * Player.Video.Height / FlyleafHost.ActualSize.Y);
-            videoPositionY = Math.Min(Player.Video.Height,
-                renderPositionY * Player.Video.Height / FlyleafHost.ActualSize.Y);
-        }
-        else // Letter-boxed
-        {
-            renderPositionX = Math.Max(0, position.Position.X);
-            renderPositionY = Math.Max(0,
-                position.Position.Y - (FlyleafHost.ActualSize.Y - FlyleafHost.ActualSize.X / videoRatio) / 2);
-
-            videoPositionX = Math.Min(Player.Video.Width,
-                renderPositionX * Player.Video.Width / FlyleafHost.ActualSize.X);
-            videoPositionY = Math.Min(Player.Video.Height,
-                renderPositionY * Player.Video.Width / FlyleafHost.ActualSize.X);
-        }
-
-        _selectionRectangle = new SelectionRectangle(new Point(videoPositionX, videoPositionY),
-            new Point(videoPositionX, videoPositionY));
-        RenderSelectionRectangle();
+        var position = e.GetCurrentPoint(sender as UIElement).Position;
+        var start = PlacePicture().ToVideo(position.X, position.Y);
+        SetCropSelection(new CropSelection(start, start));
     }
 
     private void Canvas_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!e.Pointer.IsInContact || CropButton.IsChecked != true)
+        if (!e.Pointer.IsInContact || CropButton.IsChecked != true || _selectionRectangle is not { } selection)
         {
             return;
         }
 
-        var position = e.GetCurrentPoint(sender as UIElement);
-        double videoPositionX;
-        double videoPositionY;
-        double renderPositionX;
-        double renderPositionY;
-
-        var hostRatio = FlyleafHost.ActualSize.X / FlyleafHost.ActualSize.Y;
-        var videoRatio = Player.Video.AspectRatio.Value;
-        if (hostRatio > videoRatio) // Pillar-boxed
-        {
-            renderPositionY = Math.Max(0, position.Position.Y);
-            renderPositionX = Math.Max(0,
-                position.Position.X - (FlyleafHost.ActualSize.X - videoRatio * FlyleafHost.ActualSize.Y) / 2);
-
-            videoPositionX = Math.Min(Player.Video.Width,
-                renderPositionX * Player.Video.Height / FlyleafHost.ActualSize.Y);
-            videoPositionY = Math.Min(Player.Video.Height,
-                renderPositionY * Player.Video.Height / FlyleafHost.ActualSize.Y);
-        }
-        else // Letter-boxed
-        {
-            renderPositionX = Math.Max(0, position.Position.X);
-            renderPositionY = Math.Max(0,
-                position.Position.Y - (FlyleafHost.ActualSize.Y - FlyleafHost.ActualSize.X / videoRatio) / 2);
-
-            videoPositionX = Math.Min(Player.Video.Width,
-                renderPositionX * Player.Video.Width / FlyleafHost.ActualSize.X);
-            videoPositionY = Math.Min(Player.Video.Height,
-                renderPositionY * Player.Video.Width / FlyleafHost.ActualSize.X);
-        }
-
-        if (_selectionRectangle != null)
-        {
-            _selectionRectangle.EndPoint = new Point(videoPositionX, videoPositionY);
-        }
-
-        RenderSelectionRectangle();
+        var position = e.GetCurrentPoint(sender as UIElement).Position;
+        SetCropSelection(selection with { End = PlacePicture().ToVideo(position.X, position.Y) });
     }
 
     private void FlyleafHost_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -1221,46 +1140,34 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         SelectionRectangle.Visibility = CropButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SelectionRectangle_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void SetCropSelection(CropSelection selection)
     {
+        _selectionRectangle = selection;
         _advancedSaveWindow?.InvalidatePreview();
         RenderSelectionRectangle();
     }
 
     private void RenderSelectionRectangle()
     {
-        if (_selectionRectangle == null)
+        if (_selectionRectangle is not { } selection)
         {
             return;
         }
 
-        var hostRatio = FlyleafHost.ActualSize.X / FlyleafHost.ActualSize.Y;
-        var videoRatio = Player.Video.AspectRatio.Value;
-        double renderPositionX;
-        double renderPositionY;
-        if (hostRatio > videoRatio) // Pillar-boxed
-        {
-            renderPositionX = _selectionRectangle.TopLeft.X * FlyleafHost.ActualSize.Y / Player.Video.Height +
-                              (FlyleafHost.ActualSize.X - videoRatio * FlyleafHost.ActualSize.Y) / 2;
-            renderPositionY = _selectionRectangle.TopLeft.Y * FlyleafHost.ActualSize.Y / Player.Video.Height;
-
-            Canvas.SetTop(SelectionRectangle, renderPositionY);
-            Canvas.SetLeft(SelectionRectangle, renderPositionX);
-            SelectionRectangle.Width = _selectionRectangle.Width * FlyleafHost.ActualSize.Y / Player.Video.Height;
-            SelectionRectangle.Height = _selectionRectangle.Height * FlyleafHost.ActualSize.Y / Player.Video.Height;
-        }
-        else
-        {
-            renderPositionX = _selectionRectangle.TopLeft.X * FlyleafHost.ActualSize.X / Player.Video.Width;
-            renderPositionY = _selectionRectangle.TopLeft.Y * FlyleafHost.ActualSize.X / Player.Video.Width +
-                              (FlyleafHost.ActualSize.Y - FlyleafHost.ActualSize.X / videoRatio) / 2;
-
-            Canvas.SetTop(SelectionRectangle, renderPositionY);
-            Canvas.SetLeft(SelectionRectangle, renderPositionX);
-            SelectionRectangle.Width = _selectionRectangle.Width * FlyleafHost.ActualSize.X / Player.Video.Width;
-            SelectionRectangle.Height = _selectionRectangle.Height * FlyleafHost.ActualSize.X / Player.Video.Width;
-        }
+        var area = PlacePicture().ToArea(selection);
+        Canvas.SetTop(SelectionRectangle, area.Y);
+        Canvas.SetLeft(SelectionRectangle, area.X);
+        SelectionRectangle.Width = area.Width;
+        SelectionRectangle.Height = area.Height;
     }
+
+    private PicturePlacement PlacePicture() => new(
+        FlyleafHost.ActualSize.X,
+        FlyleafHost.ActualSize.Y,
+        Player.Video.Width,
+        Player.Video.Height,
+        Player.Video.AspectRatio.Value
+    );
 
     private void DefaultTitleBar_PaneToggleRequested(TitleBar sender, object args)
     {
