@@ -36,9 +36,11 @@ public sealed class AdvancedSavePage
 
     public void Save()
     {
-        VideoControl("SaveOnce").Patterns.Invoke.Pattern.Invoke();
+        TrySave();
         WaitForClose();
     }
+
+    public void TrySave() => VideoControl("SaveOnce").Patterns.Invoke.Pattern.Invoke();
 
     public void Cancel()
     {
@@ -101,6 +103,8 @@ public sealed class AdvancedSavePage
 
     public void Capture(string name)
     {
+        // Let the tab indicator and list items finish their transitions.
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
         using var bitmap = WindowCapture.Print(Handle, Bounds.Size);
         ClipChopperApp.Save(bitmap, name);
     }

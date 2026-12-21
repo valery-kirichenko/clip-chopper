@@ -134,8 +134,7 @@ public sealed class ClipChopperApp : IDisposable
         AutomationElement button;
         if (picker == PickerButton.SaveClip)
         {
-            Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
-            button = FindMenuItem(_automation.ConditionFactory.ByAutomationId("SaveAsMenuItem"));
+            button = OpenSaveAsCommand();
         }
         else
         {
@@ -143,6 +142,12 @@ public sealed class ClipChopperApp : IDisposable
         }
 
         return OpenPicker(button, _windowHandle, picker.ToString(), picker == PickerButton.SaveClip ? Page.SaveButton : null);
+    }
+
+    public AutomationElement OpenSaveAsCommand()
+    {
+        Page.SaveMenuButton.Patterns.Invoke.Pattern.Invoke();
+        return FindMenuItem(_automation.ConditionFactory.ByAutomationId("SaveAsMenuItem"));
     }
 
     public PickerDialog OpenOutputFolderPicker(AdvancedSavePage page)

@@ -295,6 +295,10 @@ public sealed class AdvancedSaveTests
             app.OpenPicker(PickerButton.SaveClip).Cancel();
             Retry.WhileFalse(() => app.Page.SaveButton.IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
             app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+            var cropped = app.OpenAdvancedSave();
+            cropped.TrySave();
+            Assert.Contains("Turn off Crop", cropped.WaitForText("SaveStatus"));
+            cropped.Cancel();
         }
 
         app.Page.SaveButton.Patterns.Invoke.Pattern.Invoke();
@@ -345,6 +349,27 @@ public sealed class AdvancedSaveTests
         var restored = restarted.OpenAdvancedSave();
         restored.SelectTab("Output");
         Assert.True(restored.IsOptionSelected(fileType));
+    }
+
+    [UiFact]
+    public void SaveAsKeepsAnInvalidDraftOpenForCorrection()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.SelectOption("MKV");
+        advanced.SetTemplate("TrimTemplate", "<unknown>");
+        var error = advanced.WaitForText("NamingError");
+        app.OpenSaveAsCommand().Patterns.Invoke.Pattern.Invoke();
+        Assert.Equal(error, advanced.WaitForText("SaveStatus"));
+
+        advanced.SetTemplate("TrimTemplate", "Fixed");
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        var fileType = picker.ReadFileType();
+        picker.Cancel();
+        Assert.Contains("*.mkv", fileType, StringComparison.OrdinalIgnoreCase);
     }
 
     [UiFact]

@@ -14,7 +14,7 @@
             <StackPanel x:Name="TrackSelection" Visibility="Collapsed">
                 <CheckBox x:Name="SelectAllTracks" Content="Select all" Click="SelectAllTracks_Click"/>
                 <ListView x:Name="Tracks" DisplayMemberPath="Name" SelectionMode="Multiple"/>
-                <TextBlock Text="With no tracks selected, the share copy has no audio. Choose tracks again for each new file."
+                <TextBlock Text="Track choices apply once. If you save this mode as the default, Quick Save makes a silent share copy."
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
         </StackPanel>

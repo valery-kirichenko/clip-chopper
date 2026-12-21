@@ -188,21 +188,6 @@ public sealed partial class SettingsFile
 
     private static JsonObject AudioChoices(AudioMode mode) => new() { [nameof(AudioSettings.Mode)] = mode.ToString() };
 
-    public bool TrySaveShare(ShareSettings share)
-    {
-        return JsonSerializer.SerializeToNode(share) is JsonObject changes && TrySave(nameof(ShareSettings), changes);
-    }
-
-    public bool TrySaveAudio(AudioMode mode)
-    {
-        return Enum.IsDefined(mode) && TrySave(nameof(AudioSettings), AudioChoices(mode));
-    }
-
-    public bool TrySaveVideo(VideoSettings video)
-    {
-        return video.IsValid() && JsonSerializer.SerializeToNode(video) is JsonObject changes && TrySave(nameof(VideoSettings), changes);
-    }
-
     public bool TrySaveWindow(WindowSettings window)
     {
         return JsonSerializer.SerializeToNode(window) is JsonObject changes && TrySave(nameof(WindowSettings), changes);

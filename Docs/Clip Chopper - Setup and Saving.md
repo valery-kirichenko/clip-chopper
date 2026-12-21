@@ -61,7 +61,16 @@ The script copies only missing values into `UserSettings.Files`. It leaves exist
 ## Saving
 
 [Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of one clip.
-From version 2.1, **Advanced Save → Output** sets the default file type.
+
+### Choose what to keep in version 2.3
+
+The editor uses your saved profile for **Save** and `Ctrl+S`. Open **Advanced Save** to edit a copy.
+
+- Use **Preview** to inspect this export. Select **Save** in Advanced Save to export once.
+- Select **Save as default** to keep the profile for future clips without starting an export.
+  Clip marks, crop coordinates and individual track numbers stay out of the profile.
+- Select **Cancel** or close the window to discard changes since the last **Save as default**.
+- With Advanced Save open, **Save as** in the editor uses that window's choices. The picked name and path apply to one export.
 
 ### Set clip times from version 2.2
 
@@ -74,7 +83,7 @@ Select **Apply** to set both marks. An invalid range leaves both marks unchanged
 
 ### Save with one action from version 2.2
 
-Select **Save** or press `Ctrl+S` to write the clip beside the source video without a dialog.
+Select **Save** or press `Ctrl+S` to write the clip to the saved folder without a dialog. By default, the clip goes beside the source.
 For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the next trim is `Trimmed game (1).mp4`.
 
 The status bar below the controls shows the selected range. During a save it shows the current step.
@@ -85,7 +94,7 @@ If the estimate expires, the editor reports the delay instead of counting down t
 Select **Cancel** beside the progress bar to stop the current export and keep the editor open.
 Wait for **Cancelling** to clear before you save again. If the trim is ready, the status bar names the file that the editor kept.
 
-- To change the destination, open **Advanced Save → Output → Choose folder**. The app remembers the folder.
+- To change the destination, open **Advanced Save → Output → Choose folder**. Select **Save as default** to reuse the folder.
 - Select **Use source folder** to save beside each recording again.
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
   In earlier versions, **Save** opens this dialog.
@@ -149,7 +158,7 @@ On **Advanced Save → Output**, choose the source for the separate MP4.
 By default, the MP4 starts at the marked frame of the original recording.
 Choose **Finished trim** to encode the whole trim, which can start at an earlier keyframe.
 With the checkbox off, Re-encode uses the original marks. **Save as** then accepts an MP4 name only.
-The app remembers the output settings. With a name collision, Save adds a number instead of replacing a file.
+With a name collision, Save adds a number instead of replacing a file.
 
 Crop applies to each file in the table. The MP4 uses the selected area before scaling.
 For BT.2020 video, the app uses OpenCL to convert the colors after the crop and before scaling.
@@ -163,7 +172,7 @@ BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn of
 
 The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
 To combine only some tracks, open **Audio**, select **Mix selected tracks into one** and choose the tracks.
-For each new recording, choose the tracks again. With no tracks selected, the share copy has no audio.
+Choose tracks again for each new recording and each new Advanced Save window. With no tracks selected, the share copy has no audio.
 Listen to the copy before sharing it.
 
 ## Save errors and crash reports

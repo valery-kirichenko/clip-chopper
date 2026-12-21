@@ -49,34 +49,20 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveDefault.Click += (_, _) =>
         {
-            if (ValidateNames())
+            if (Draft.NamingError is { } error)
             {
-                var message = preferences.TrySaveAsDefault(Draft)
-                    ? "Quick Save defaults saved."
-                    : $"Could not update {SettingsFile.FileName}. Quick Save still uses the previous settings.";
-                ShowStatus(message);
+                ShowStatus(error);
+                return;
             }
+
+            var message = preferences.TrySaveAsDefault(Draft)
+                ? "Quick Save defaults saved."
+                : $"Could not update {SettingsFile.FileName}. Quick Save still uses the previous settings.";
+            ShowStatus(message);
         };
-        SaveOnce.Click += (_, _) =>
-        {
-            if (ValidateNames())
-            {
-                SaveRequested?.Invoke(this);
-            }
-        };
+        SaveOnce.Click += (_, _) => SaveRequested?.Invoke(this);
         Cancel.Click += (_, _) => Close();
         Closed += (_, _) => PreviewPage.Invalidate();
-    }
-
-    private bool ValidateNames()
-    {
-        if (Draft.NamingError is not { } error)
-        {
-            return true;
-        }
-
-        ShowStatus(error);
-        return false;
     }
 
     internal void ShowStatus(string message)

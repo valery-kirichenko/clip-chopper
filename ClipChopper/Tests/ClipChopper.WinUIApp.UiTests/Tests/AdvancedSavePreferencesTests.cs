@@ -113,7 +113,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void FailedReplacementKeepsTheWholeProfileAndAllowsRetry()
     {
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
+        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"Saving":{"OutputExtension":".mov"}}}""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var original = preferences.Settings;
         var before = File.ReadAllText(_folder.FilePath);
@@ -215,10 +215,12 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
             }
             """);
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        Assert.False(_file.TrySaveOutput(VideoExtension.Mov, null));
+        var draft = preferences.CreateDraft();
+        draft.SetOutputExtension(VideoExtension.Mov);
+        Assert.False(preferences.TrySaveAsDefault(draft));
 
         Assert.NotNull(preferences.TryResetPreferences());
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
+        Assert.True(preferences.TrySaveAsDefault(draft));
         var restarted = new SettingsFile(_folder.Path).LoadAsUser().UserSettings;
         Assert.Equal(VideoExtension.Mov, restarted.Saving.OutputExtension);
         Assert.Equal(@"D:\Videos", restarted.Files.PreviousPath);
@@ -227,7 +229,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void ResetClearsThePendingHistoryChangeAfterAWriteFailure()
     {
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mkv, null));
+        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"Saving":{"OutputExtension":".mkv"}}}""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         using (File.OpenRead(_folder.FilePath))
         {
@@ -243,7 +245,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void FailedResetPreservesTheCurrentProfileAndUnsavedChanges()
     {
-        Assert.True(_file.TrySaveOutput(VideoExtension.Mkv, null));
+        File.WriteAllText(_folder.FilePath, """{"UserSettings":{"Saving":{"OutputExtension":".mkv"}}}""");
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var saved = File.ReadAllText(_folder.FilePath);
         using (File.OpenRead(_folder.FilePath))

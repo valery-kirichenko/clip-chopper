@@ -38,16 +38,6 @@ public sealed partial class SettingsFile
         return TrySaveUser(nameof(UserSettings.Files), new JsonObject { [key] = value });
     }
 
-    public bool TrySaveOutput(VideoExtension? extension, string? folder)
-    {
-        if (folder != null && !SettingsPaths.IsAbsoluteFolder(folder))
-        {
-            return false;
-        }
-
-        return TrySaveUser(nameof(UserSettings.Saving), OutputChoices(extension, folder));
-    }
-
     private static JsonObject OutputChoices(VideoExtension? extension, string? folder) => new()
     {
         [nameof(SavingSettings.OutputExtension)] = extension?.Suffix,

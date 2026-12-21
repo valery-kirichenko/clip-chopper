@@ -679,14 +679,19 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private Task ShowEncoderErrorAsync(string encoder, bool trimmed, ClipExport export)
+    private string EncoderErrorMessage(string encoder, bool trimmed, ClipExport export)
     {
         var missingCropEncoder = !trimmed && export.RequiresCropEncoder && encoder == EditorDefaults.CropEncoder;
+        return _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (missingCropEncoder
+            ? "Turn off Crop or re-check encoders in Advanced Save."
+            : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders.");
+    }
+
+    private Task ShowEncoderErrorAsync(string encoder, bool trimmed, ClipExport export)
+    {
         var message = new TextBlock
         {
-            Text = _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (missingCropEncoder
-                ? "Turn off Crop or re-check encoders in Advanced Save."
-                : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders."),
+            Text = EncoderErrorMessage(encoder, trimmed, export),
             TextWrapping = TextWrapping.Wrap,
         };
         AutomationProperties.SetAutomationId(message, "EncoderError");
@@ -745,6 +750,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
+        if (window?.Draft.NamingError is { } error)
+        {
+            window.ShowStatus(error);
+            return;
+        }
+
         AdvancedSaveSettings CurrentSettings() => window?.Draft.Settings ?? _preferences.Settings;
 
         var settings = CurrentSettings();
@@ -793,7 +804,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 }
                 else
                 {
-                    window.ShowStatus(_encoders.Failure ?? $"The encoder {missing} is unavailable. Check the Video tab.");
+                    window.ShowStatus(EncoderErrorMessage(missing, trimmed: false, export));
                 }
                 return false;
             }
