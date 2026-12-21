@@ -707,15 +707,15 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private string EncoderErrorMessage(string encoder, bool trimmed, ClipExport export)
+    private string EncoderErrorMessage(VideoEncoder encoder, bool trimmed, ClipExport export)
     {
         var missingCropEncoder = !trimmed && export.RequiresCropEncoder && encoder == EditorDefaults.CropEncoder;
-        return _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (missingCropEncoder
+        return _encoders.Failure ?? $"The encoder {encoder.Name} is unavailable. " + (missingCropEncoder
             ? "Turn off Crop or re-check encoders in Advanced Save."
             : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders.");
     }
 
-    private Task ShowEncoderErrorAsync(string encoder, bool trimmed, ClipExport export)
+    private Task ShowEncoderErrorAsync(VideoEncoder encoder, bool trimmed, ClipExport export)
     {
         var message = new TextBlock
         {
@@ -794,6 +794,13 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         if (window != null && settings.Naming.ValidationError() is { } error)
         {
             window.ShowStatus($"{error} Check Settings > Saving.");
+            return;
+        }
+
+        var pickingCompressedType = saveAs && settings.Mode == SaveMode.ShareOnly;
+        if (window != null && !pickingCompressedType && settings.EncoderError is { } encoderError)
+        {
+            window.ShowStatus(encoderError);
             return;
         }
 

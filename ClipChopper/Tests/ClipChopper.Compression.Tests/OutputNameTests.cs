@@ -89,10 +89,10 @@ public sealed class OutputNameTests
     {
         var settings = new NamingSettings("Trim <FILENAME>", "Share_<START:HHmm>", DuplicateSuffix.Parentheses);
         Assert.Null(settings.ValidationError());
-        var examples = settings.Examples(VideoExtension.Mkv);
+        var examples = settings.Examples(VideoExtension.Mkv, VideoExtension.WebM);
         Assert.Null(examples.Error);
         Assert.Equal("Trim clip.mkv", examples.Trim);
-        Assert.Equal("Share_2116.mp4", examples.Share);
+        Assert.Equal("Share_2116.webm", examples.Share);
         Assert.NotNull((settings with { TrimTemplate = "<UNKNOWN>" }).ValidationError());
         Assert.NotNull((settings with { ShareTemplate = "<START:HH:mm>" }).ValidationError());
         Assert.NotNull((settings with { Suffix = DuplicateSuffix.Unknown }).ValidationError());

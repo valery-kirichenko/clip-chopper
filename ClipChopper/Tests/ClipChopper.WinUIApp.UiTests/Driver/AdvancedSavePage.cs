@@ -22,6 +22,8 @@ public sealed class AdvancedSavePage
 
     public bool IsMinimized => WindowStyleReader.IsMinimized(Handle);
 
+    public bool ShowsSaveStatus => Window.FindFirstDescendant(f => f.ByAutomationId("SaveStatus")) is { IsOffscreen: false };
+
     public bool HasSaveButton => Window.FindFirstDescendant(factory => factory.ByName("Save").And(factory.ByControlType(ControlType.Button))) != null;
 
     public void SaveAsDefault()

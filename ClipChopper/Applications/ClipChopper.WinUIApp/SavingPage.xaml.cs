@@ -80,7 +80,8 @@ public sealed partial class SavingPage : Page
     private void ShowExamples()
     {
         var names = ReadNames();
-        var examples = names.Examples(_preferences.Settings.OutputExtension ?? VideoExtension.Mp4);
+        var settings = _preferences.Settings;
+        var examples = names.Examples(settings.OutputExtension ?? VideoExtension.Mp4, settings.ShareExtension);
         TrimExample.Text = examples.Trim;
         ShareExample.Text = examples.Share;
         NamingError.Text = examples.Error ?? string.Empty;

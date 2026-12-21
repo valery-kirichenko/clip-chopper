@@ -119,7 +119,7 @@ public sealed class EditingTests
     }
 
     [Fact]
-    public async Task Mp4OnlySaveRejectsTheTrimTypeAndMarksPastTheEnd()
+    public async Task CompressedSaveOffersAllContainersAndRejectsUnsupportedTypesAndLateMarks()
     {
         using var folder = new TestSettingsFolder();
         var video = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "part.1.mkv")));
@@ -137,12 +137,12 @@ public sealed class EditingTests
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(video, settings, crop: false, encoders, log);
         Assert.Equal("part.1.share.mp4", export.SuggestedName);
-        Assert.Equal(VideoExtension.Mp4, Assert.Single(export.FileTypes));
+        Assert.Equal(VideoExtension.All, export.FileTypes);
 
         var marks = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [], [], []);
-        var invalidType = await export.SaveAsync(marks, streams, null, new PickedFile(Path.Combine(folder.Path, "clip.mkv")));
-        Assert.Contains("MP4", invalidType.Error);
+        var invalidType = await export.SaveAsync(marks, streams, null, new PickedFile(Path.Combine(folder.Path, "clip.avi")));
+        Assert.Contains("supported", invalidType.Error);
         var late = await export.SaveAsync(marks with { Stop = TimeSpan.FromSeconds(11) }, streams, null, null);
         Assert.Contains("marks", late.Error, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(Directory.GetFiles(folder.Path));

@@ -23,7 +23,7 @@ public sealed class CropSaveTests
         var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
         _settings = preferences.Settings with
         {
-            Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", Height = 360, BitrateKbps = 2500 },
+            Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "ultrafast", Height = 360, BitrateKbps = 2500 },
             Share = new ShareSettings(SeparateFile: false),
         };
     }
@@ -35,7 +35,7 @@ public sealed class CropSaveTests
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
         using var folder = new TestSettingsFolder();
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var user = new TestSettingsFolder();
         var settings = _settings with { OutputFolder = folder.Path, HistoryDirectory = user.Path };
@@ -78,7 +78,7 @@ public sealed class CropSaveTests
         using var clip = new TestClipFixture(twoAudioTracks: false);
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(source, _settings, true, encoders, log);
@@ -109,14 +109,14 @@ public sealed class CropSaveTests
             Share = new ShareSettings(SeparateFile: true),
             OutputFolder = folder.Path,
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(source, settings, true, encoders, log);
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, _area));
 
-        Assert.Contains(EditorDefaults.CropEncoder, failure.Message);
+        Assert.Contains(EditorDefaults.CropEncoder.Name, failure.Message);
         Assert.Empty(Directory.GetFiles(folder.Path));
     }
 
@@ -128,10 +128,10 @@ public sealed class CropSaveTests
         using var clip = new TestClipFixture(twoAudioTracks: false);
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [EditorDefaults.CropEncoder, _settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [EditorDefaults.CropEncoder.Name, _settings.Video.Encoder.Name]);
         var available = await RunSafety.WaitForEncodersAsync(encoders);
-        Assert.Contains(EditorDefaults.CropEncoder, available);
-        Assert.Contains(_settings.Video.Encoder, available);
+        Assert.Contains(EditorDefaults.CropEncoder.Name, available);
+        Assert.Contains(_settings.Video.Encoder.Name, available);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try

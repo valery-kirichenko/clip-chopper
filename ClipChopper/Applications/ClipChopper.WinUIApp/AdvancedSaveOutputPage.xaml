@@ -7,7 +7,10 @@
     <StackPanel Spacing="10">
         <TextBlock Text="Output file" Style="{ThemeResource SubtitleTextBlockStyle}"/>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
-            <CheckBox x:Name="SeparateFile" Content="Write the compressed file separately"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <CheckBox x:Name="SeparateFile" Content="Write the compressed file separately"/>
+                <ComboBox Grid.Column="1" x:Name="ShareType" AutomationProperties.Name="Compressed file type" MinWidth="118"/>
+            </Grid>
             <TextBlock x:Name="ShareHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">

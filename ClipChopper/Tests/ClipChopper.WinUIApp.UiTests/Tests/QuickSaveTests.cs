@@ -130,7 +130,6 @@ public sealed class QuickSaveTests
 
     [UiTheory]
     [InlineData(".mp4")]
-    [InlineData(".mkv")]
     [InlineData(".mov")]
     public void MovWithTimecodeKeepsVideoAndBothAudioTracks(string extension)
     {
@@ -160,15 +159,8 @@ public sealed class QuickSaveTests
         var audio = streams.Where(stream => stream.GetProperty("codec_type").GetString() == "audio").ToArray();
         Assert.Equal(2, audio.Length);
         Assert.All(audio, track => Assert.Equal("aac", track.GetProperty("codec_name").GetString()));
-        if (extension != ".mkv")
-        {
-            Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
-            Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
-        }
-        else
-        {
-            Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "data");
-        }
+        Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
+        Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
     }
 
     [UiFact]

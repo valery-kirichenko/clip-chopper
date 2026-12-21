@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Logging;
+using FFMpegCore;
 using FFMpegCore.Exceptions;
 
 namespace ClipChopper.Editing;
@@ -18,14 +19,14 @@ public readonly record struct ExportProgress(ExportStage Stage, double? Percent)
 public sealed record ExportResult(string? TrimPath, string? SharePath, string? HistoryWarning)
 {
     public string? Error { get; init; }
-    public string? UnavailableEncoder { get; init; }
+    public VideoEncoder? UnavailableEncoder { get; init; }
     public bool Cancelled { get; init; }
 }
 
 public sealed record ExportPreview(
     SaveMode Mode, EncodingRange Range, VideoSettings Video, AudioSelection Audio, CropRegion? Crop,
     string? TrimPath, string? SharePath, long? TrimBytes, long? ShareBytes,
-    bool UsedCreationTime, string Commands, string? Warning);
+    bool UsedCreationTime, string Commands, string? Warning, int AudioTrackCount, string? MixFormat);
 
 public sealed class ClipExport
 {
@@ -53,12 +54,11 @@ public sealed class ClipExport
     public bool RequiresCropEncoder => _crop && Mode != SaveMode.ShareOnly;
 
     private VideoExtension InitialType => Mode == SaveMode.ShareOnly
-        ? VideoExtension.Mp4
+        ? _settings.ShareExtension
         : _settings.OutputExtension ?? _source.Extension;
 
-    public IEnumerable<VideoExtension> FileTypes => Mode == SaveMode.ShareOnly
-        ? [VideoExtension.Mp4]
-        : VideoExtension.All.OrderByDescending(extension => extension == InitialType);
+    public IEnumerable<VideoExtension> FileTypes =>
+        VideoExtension.All.OrderByDescending(extension => extension == InitialType);
 
     public string SuggestedName
     {
@@ -73,7 +73,7 @@ public sealed class ClipExport
     public bool Matches(VideoFile source, AdvancedSaveSettings settings, bool crop) =>
         _source == source && _settings == settings && _crop == crop;
 
-    public async Task<string?> UnavailableEncoderAsync()
+    public async Task<VideoEncoder?> UnavailableEncoderAsync()
     {
         if (!_crop && Mode == SaveMode.Trim)
         {
@@ -81,12 +81,12 @@ public sealed class ClipExport
         }
 
         var available = await _encoders.Current;
-        if (RequiresCropEncoder && !available.Contains(EditorDefaults.CropEncoder))
+        if (RequiresCropEncoder && !available.Contains(EditorDefaults.CropEncoder.Name))
         {
             return EditorDefaults.CropEncoder;
         }
 
-        return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder) ? _settings.Video.Encoder : null;
+        return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder.Name) ? _settings.Video.Encoder : null;
     }
 
     private OutputPlan Plan(EncodingRange range, CropRegion? crop, PickedFile? pickedFile)
@@ -109,21 +109,46 @@ public sealed class ClipExport
         return OutputPlan.Create(_source, _settings, Mode, pickedFile, _firstToken, _secondToken);
     }
 
+    private sealed record CheckedStreams(IMediaAnalysis Media, int[] Trim, ShareInput? Share);
+
+    private async Task<CheckedStreams> InspectAsync(OutputPlan plan, ClipStreams streams, CancellationToken cancellationToken)
+    {
+        var media = await FFProbe.AnalyseAsync(_source.File.FullName, cancellationToken: cancellationToken);
+        var trim = Mode == SaveMode.ShareOnly ? [] : streams.ForTrim(plan.First.Extension, media, _crop);
+        var share = Mode == SaveMode.ShareOnly ? plan.First : plan.Second;
+        var input = share == null ? null : ShareInput.FromRecording(media, _settings, share.Extension, _encoders.AudioEncoders);
+        return new CheckedStreams(media, trim, input);
+    }
+
     public async Task<ExportPreview> PreviewAsync(EncodingRange range, ClipStreams streams, CropRegion? crop)
     {
         crop = _crop ? crop : null;
         var plan = Plan(range, crop, null);
         if (await UnavailableEncoderAsync() is { } missing)
         {
-            throw new InvalidOperationException($"The encoder {missing} is unavailable. Check the Video tab.");
+            throw new InvalidOperationException($"The encoder {missing.Name} is unavailable. Check the Video tab.");
         }
 
-        var details = await ExportDetails.DescribeAsync(_source, _settings, Mode, range, streams, crop, plan);
+        var input = await InspectAsync(plan, streams, CancellationToken.None);
+        var details = ExportDetails.Describe(_source, _settings, range, input.Media, input.Trim, input.Share, crop, plan);
         var trim = Mode == SaveMode.ShareOnly ? null : plan.First;
         var share = Mode == SaveMode.ShareOnly ? plan.First : plan.Second;
-        return new ExportPreview(Mode, range, _settings.Video, _settings.Audio, crop,
-            trim?.FullPath, share?.FullPath, details.TrimBytes, details.ShareBytes,
-            plan.UsedCreationTime, details.Commands, details.Warning);
+        return new ExportPreview(
+            Mode,
+            range,
+            _settings.Video,
+            _settings.Audio,
+            crop,
+            trim?.FullPath,
+            share?.FullPath,
+            details.TrimBytes,
+            details.ShareBytes,
+            plan.UsedCreationTime,
+            details.Commands,
+            details.Warning,
+            input.Media.AudioStreams.Count,
+            share == null ? null : new ContainerRules(share.Extension).MixFormat
+        );
     }
 
     public async Task<ExportResult> SaveAsync(
@@ -151,10 +176,12 @@ public sealed class ClipExport
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = missing };
             }
 
+            var input = await InspectAsync(plan, streams, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             using var output = new PendingOutput(plan.First);
             if (Mode == SaveMode.ShareOnly)
             {
-                await EncodeAsync(output);
+                await EncodeAsync(output, input.Share!);
                 var outputPath = Publish(output, share: true);
                 _log.Succeeded(stage, save);
                 return new ExportResult(trim, outputPath, historyWarning);
@@ -165,7 +192,7 @@ public sealed class ClipExport
                 output.TemporaryPath,
                 range.Start,
                 range.Stop,
-                streams.ForTrim(plan.First.Extension),
+                input.Trim,
                 progress,
                 crop,
                 cancellationToken
@@ -180,14 +207,14 @@ public sealed class ClipExport
             stage = Operation.ShareCopy;
             _log.Started(stage, save);
             // A re-check can finish while FFmpeg writes the trim.
-            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder))
+            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder.Name))
             {
                 _log.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = _settings.Video.Encoder };
             }
 
             using var copy = new PendingOutput(plan.Second);
-            await EncodeAsync(copy);
+            await EncodeAsync(copy, input.Share!);
             var copyPath = Publish(copy, share: true);
             _log.Succeeded(stage, save);
             return new ExportResult(trim, copyPath, historyWarning);
@@ -227,13 +254,13 @@ public sealed class ClipExport
             return path;
         }
 
-        Task EncodeAsync(PendingOutput output)
+        Task EncodeAsync(PendingOutput output, ShareInput input)
         {
             return ShareEncoder.EncodeAsync(
                 _source.File.FullName,
                 output.TemporaryPath,
                 _settings.Video,
-                _settings.Audio,
+                input,
                 progress,
                 range,
                 crop,

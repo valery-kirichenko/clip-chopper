@@ -13,9 +13,9 @@ public sealed record NameExamples(string Trim, string Share, string? Error);
 
 public sealed record NamingSettings(string TrimTemplate, string ShareTemplate, DuplicateSuffix Suffix)
 {
-    public string? ValidationError() => Examples(VideoExtension.Mp4).Error;
+    public string? ValidationError() => Examples(VideoExtension.Mp4, VideoExtension.Mp4).Error;
 
-    public NameExamples Examples(VideoExtension trimType)
+    public NameExamples Examples(VideoExtension trimType, VideoExtension shareType)
     {
         if (Suffix is not (DuplicateSuffix.Parentheses or DuplicateSuffix.Underscore))
         {
@@ -30,7 +30,7 @@ public sealed record NamingSettings(string TrimTemplate, string ShareTemplate, D
         {
             var trim = OutputName.Render(TrimTemplate, source, creationTime).FileName(trimType, Suffix);
             output = "Compressed";
-            var share = OutputName.Render(ShareTemplate, source, creationTime).FileName(VideoExtension.Mp4, Suffix);
+            var share = OutputName.Render(ShareTemplate, source, creationTime).FileName(shareType, Suffix);
             return new NameExamples(trim, share, null);
         }
         catch (ArgumentException error)

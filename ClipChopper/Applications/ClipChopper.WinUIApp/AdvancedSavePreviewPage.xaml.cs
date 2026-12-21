@@ -88,7 +88,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
             TrimName.Text = Path.GetFileName(trim);
             TrimSize.Text = SizeLabel(preview.TrimBytes);
             TrimOptions.Text = preview.Crop is { } crop
-                ? $"{crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder} · {EditorDefaults.CropBitrateKbps} kb/s"
+                ? $"{crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder.Name} · {EditorDefaults.CropBitrateKbps} kb/s"
                 : "Copy video and audio without re-encoding";
         }
 
@@ -106,15 +106,16 @@ public sealed partial class AdvancedSavePreviewPage : Page
             var bitrate = video.BitrateKbps is int kbps ? $"{kbps} kb/s" : "Source bitrate";
             var audio = preview.Audio.Mode switch
             {
+                _ when preview.AudioTrackCount == 0 => "No audio",
                 AudioMode.Copy => "Copy all audio",
-                AudioMode.Mix when preview.Audio.StreamIndices == null => "Mix to AAC",
+                AudioMode.Mix when preview.Audio.StreamIndices == null => $"Mix to {preview.MixFormat}",
                 _ when preview.Audio.StreamIndices is not { Count: > 0 } => "No audio",
-                AudioMode.Mix => $"Mix to AAC · Selected tracks: {preview.Audio.StreamIndices.Count}",
+                AudioMode.Mix => $"Mix to {preview.MixFormat} · Selected tracks: {preview.Audio.StreamIndices.Count}",
                 _ => $"Selected audio tracks: {preview.Audio.StreamIndices.Count}",
             };
             ShareName.Text = Path.GetFileName(share);
             ShareSize.Text = SizeLabel(preview.ShareBytes);
-            ShareOptions.Text = $"{video.Encoder} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}";
+            ShareOptions.Text = $"{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}";
         }
 
         var fallback = preview.UsedCreationTime ? "No timestamp in the name. Using the file creation time. " : "";

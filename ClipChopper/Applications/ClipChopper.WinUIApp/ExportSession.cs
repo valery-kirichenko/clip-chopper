@@ -191,14 +191,14 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         var trim = status.Stage == ExportStage.Trimming;
         if (status.IsFinishing)
         {
-            return trim ? "Finishing trim…" : "Finishing MP4…";
+            return trim ? "Finishing trim…" : "Finishing compressed video…";
         }
         if (status.Percent == null)
         {
-            return trim ? "Trimming…" : "Preparing MP4…";
+            return trim ? "Trimming…" : "Preparing compressed video…";
         }
 
-        return trim ? "Trimming" : "Encoding MP4";
+        return trim ? "Trimming" : "Encoding video";
     }
 
     private static string DescribeTime(ExportStatus status)

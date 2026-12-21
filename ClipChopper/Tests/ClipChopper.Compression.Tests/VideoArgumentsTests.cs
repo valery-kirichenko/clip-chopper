@@ -13,10 +13,11 @@ public sealed class VideoArgumentsTests
     public void TagsOnlyHevcForMp4Playback()
     {
         var profile = Profile();
-        Assert.Contains("-tag:v hvc1", VideoArguments.Build(profile with { Encoder = "libx265" }));
-        Assert.Contains("-tag:v hvc1", VideoArguments.Build(profile with { Encoder = "hevc_nvenc", Preset = "p5" }));
+        var presets = new VideoPresets("fast", "p5");
+        Assert.Contains("-tag:v hvc1", VideoArguments.Build(profile.WithEncoder(VideoEncoder.X265, presets)));
+        Assert.Contains("-tag:v hvc1", VideoArguments.Build(profile.WithEncoder(VideoEncoder.HevcNvenc, presets)));
         Assert.DoesNotContain("-tag:v", VideoArguments.Build(profile));
-        Assert.DoesNotContain("-tag:v", VideoArguments.Build(profile with { Encoder = "av1_nvenc", Preset = "p5" }));
+        Assert.DoesNotContain("-tag:v", VideoArguments.Build(profile.WithEncoder(VideoEncoder.Av1Nvenc, presets)));
     }
 
     [Fact]
@@ -35,7 +36,9 @@ public sealed class VideoArgumentsTests
     [InlineData("av1_nvenc", "p3")]
     public void UsesTheSelectedEncoderAndPresetWithoutResamplingTheSource(string encoder, string preset)
     {
-        var settings = Profile() with { Encoder = encoder, Preset = preset };
+        var selected = VideoEncoder.FromName(encoder);
+        Assert.NotNull(selected);
+        var settings = new VideoSettings(true, selected) { Preset = preset, BitrateKbps = 2500 };
 
         var arguments = VideoArguments.Build(settings, sourceBitrate: 8_000_000);
 
@@ -137,15 +140,25 @@ public sealed class VideoArgumentsTests
     [InlineData("h264_nvenc", "medium")]
     [InlineData("hevc_nvenc", "p8")]
     [InlineData("av1_nvenc", "slow")]
-    [InlineData("other_nvenc", "p4")]
-    [InlineData("libx264 -an", "fast")]
     [InlineData("libx265", "fast -an")]
     [InlineData("libx265", null)]
-    public void RejectsUnknownEncodersAndIncompatiblePresets(string encoder, string? preset)
+    [InlineData("libvpx-vp9", "fast")]
+    public void RejectsIncompatiblePresets(string encoder, string? preset)
     {
-        var settings = Profile() with { Encoder = encoder, Preset = preset };
+        var selected = VideoEncoder.FromName(encoder);
+        Assert.NotNull(selected);
+        var settings = new VideoSettings(true, selected) { Preset = preset, BitrateKbps = 2500 };
 
         Assert.Throws<ArgumentException>(() => VideoArguments.Build(settings));
+    }
+
+    [Fact]
+    public void RejectsNamesOutsideTheEncoderCatalog()
+    {
+        Assert.Null(VideoEncoder.FromName("other_nvenc"));
+        Assert.Null(VideoEncoder.FromName("libx264 -an"));
+        Assert.Null(VideoEncoder.FromName("h264"));
+        Assert.Null(VideoEncoder.FromName("H.264 (CPU)"));
     }
 
     [Fact]
@@ -165,7 +178,7 @@ public sealed class VideoArgumentsTests
         Assert.Throws<ArgumentNullException>(() => VideoArguments.Build(null!));
     }
 
-    private static VideoSettings Profile() => new(Reencode: true, Encoder: "libx264")
+    private static VideoSettings Profile() => new(Reencode: true, Encoder: VideoEncoder.X264)
     {
         Preset = "fast",
         BitrateKbps = 2_500,

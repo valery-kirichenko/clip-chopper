@@ -34,10 +34,10 @@ public sealed class ExportCancellationTests
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings with
         {
             HistoryDirectory = user.Path,
-            Video = new VideoSettings(true, "libx264") { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
+            Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
             Share = new ShareSettings(separateFile),
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var log = new OperationLog(folder.Path);
         var export = new ClipExport(source, settings, false, encoders, log);

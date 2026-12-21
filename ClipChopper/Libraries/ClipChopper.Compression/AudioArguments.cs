@@ -8,11 +8,15 @@ namespace ClipChopper.Compression;
 public static class AudioArguments
 {
     public static string Build(AudioSelection selection, IReadOnlyList<int> audioStreams)
+        => Build(selection, audioStreams, VideoExtension.Mp4);
+
+    public static string Build(AudioSelection selection, IReadOnlyList<int> audioStreams, VideoExtension container)
     {
+        var encoder = new ContainerRules(container).MixEncoder;
         switch (selection.Mode)
         {
             case AudioMode.Mix when selection.StreamIndices == null:
-                return MixToAac(audioStreams.Count);
+                return MixAll(audioStreams.Count, encoder);
             case AudioMode.Copy:
                 return audioStreams.Count == 0 ? "-an" : "-map 0:a -c:a copy";
             case AudioMode.Selected:
@@ -30,7 +34,7 @@ public static class AudioArguments
                 var streams = indices.Distinct().Order().Select(index => $"0:{index}").ToArray();
                 if (selection.Mode == AudioMode.Mix)
                 {
-                    return MixToAac(streams);
+                    return Mix(streams, encoder);
                 }
 
                 var maps = streams.Select(stream => $"-map {stream}");
@@ -43,10 +47,13 @@ public static class AudioArguments
     public static string MixToAac(int trackCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(trackCount);
-        return MixToAac(Enumerable.Range(0, trackCount).Select(index => $"0:a:{index}").ToArray());
+        return MixAll(trackCount, new ContainerRules(VideoExtension.Mp4).MixEncoder);
     }
 
-    private static string MixToAac(string[] streams)
+    private static string MixAll(int count, string encoder) =>
+        Mix(Enumerable.Range(0, count).Select(index => $"0:a:{index}").ToArray(), encoder);
+
+    private static string Mix(string[] streams, string encoder)
     {
         if (streams.Length == 0)
         {
@@ -55,10 +62,10 @@ public static class AudioArguments
 
         if (streams.Length == 1)
         {
-            return $"-map {streams[0]} -c:a aac";
+            return $"-map {streams[0]} -c:a {encoder}";
         }
 
         var inputs = string.Concat(streams.Select(stream => $"[{stream}]"));
-        return $"-filter_complex \"{inputs}amix=inputs={streams.Length}:duration=longest[mix]\" -map \"[mix]\" -c:a aac";
+        return $"-filter_complex \"{inputs}amix=inputs={streams.Length}:duration=longest[mix]\" -map \"[mix]\" -c:a {encoder}";
     }
 }

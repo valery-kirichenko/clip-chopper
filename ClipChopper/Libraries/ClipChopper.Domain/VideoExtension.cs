@@ -17,7 +17,7 @@ public readonly record struct VideoExtension
     public static IReadOnlyList<VideoExtension> All { get; } = [Mp4, Mkv, WebM, Mov];
 
     public string Suffix => _suffix ?? ".mp4";
-    public string Label => Suffix[1..].ToUpperInvariant();
+    public string Label => this == WebM ? "WebM" : Suffix[1..].ToUpperInvariant();
 
     public static VideoExtension? FromSuffix(string? suffix)
     {

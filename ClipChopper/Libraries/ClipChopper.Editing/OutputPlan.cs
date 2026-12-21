@@ -73,18 +73,13 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         if (selection == null)
         {
             first = shareOnly
-                ? Automatic(naming.ShareTemplate, VideoExtension.Mp4, firstToken)
+                ? Automatic(naming.ShareTemplate, settings.ShareExtension, firstToken)
                 : Automatic(naming.TrimTemplate, trimType, firstToken);
         }
         else
         {
             var extension = VideoExtension.FromSuffix(Path.GetExtension(selection.Path))
                 ?? throw new InvalidOperationException("Choose a supported video file type.");
-            if (shareOnly && extension != VideoExtension.Mp4)
-            {
-                throw new InvalidOperationException("Choose an MP4 file for the compressed video.");
-            }
-
             if (selection.IsSource(source.File.FullName))
             {
                 throw new InvalidOperationException("Choose a different file from the source recording.");
@@ -96,7 +91,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         }
 
         var second = mode == SaveMode.TrimAndShare
-            ? Automatic(naming.ShareTemplate, VideoExtension.Mp4, secondToken, first.FullPath)
+            ? Automatic(naming.ShareTemplate, settings.ShareExtension, secondToken, first.FullPath)
             : null;
         return new OutputPlan(first, second, fallback);
     }

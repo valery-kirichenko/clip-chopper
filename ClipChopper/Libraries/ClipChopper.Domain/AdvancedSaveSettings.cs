@@ -9,11 +9,14 @@ public sealed record AdvancedSaveSettings
     public required NamingSettings Naming { get; init; }
 
     /// <summary>
-    /// The file type for Save and the initial type for Save as. Null keeps the source type.
+    /// The trim keeps the source type unless the user chooses another type.
     /// </summary>
     public VideoExtension? OutputExtension { get; init; }
+    public VideoExtension ShareExtension { get; init; } = VideoExtension.Mp4;
     public string? OutputFolder { get; init; }
     public string? HistoryDirectory { get; init; }
+
+    public string? EncoderError => Video.Reencode ? new ContainerRules(ShareExtension).EncoderError(Video.Encoder) : null;
 
     public SaveMode Mode => !Video.Reencode
         ? SaveMode.Trim

@@ -9,6 +9,22 @@ using Microsoft.Extensions.Configuration;
 
 namespace ClipChopper.Configuration;
 
+internal sealed record VideoSettingsInput(bool Reencode, string? Encoder)
+{
+    public string? Preset { get; set; }
+    public int? Height { get; set; }
+    public int? FrameRate { get; set; }
+    public int? BitrateKbps { get; set; }
+
+    public static VideoSettingsInput FromProfile(VideoSettings video) => new(video.Reencode, video.Encoder.Name)
+    {
+        Preset = video.Preset,
+        Height = video.Height,
+        FrameRate = video.FrameRate,
+        BitrateKbps = video.BitrateKbps,
+    };
+}
+
 internal sealed class NamingSettingsInput
 {
     public string? TrimTemplate { get; set; }
@@ -73,7 +89,7 @@ public sealed partial class SettingsFile
                 media,
                 new UserSettingsValidator().ApplyDefaults(user),
                 window,
-                ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
+                ReadVideo(configuration, presets) ?? baseVideo with { Preset = baseVideo.Encoder.DefaultPreset(presets) },
                 presets,
                 ReadAudio(configuration) ?? baseAudio,
                 ReadShare(configuration) ?? baseShare,
@@ -128,13 +144,19 @@ public sealed partial class SettingsFile
 
     private static VideoSettings? ReadVideo(IConfiguration configuration, VideoPresets presets)
     {
-        var video = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettings>());
-        if (video == null || !VideoSettings.Encoders.Contains(video.Encoder))
+        var input = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettingsInput>());
+        if (input == null || VideoEncoder.FromName(input.Encoder) is not { } encoder)
         {
             return null;
         }
 
-        video.Preset ??= presets.For(video.Encoder);
+        var video = new VideoSettings(input.Reencode, encoder)
+        {
+            Preset = input.Preset ?? encoder.DefaultPreset(presets),
+            Height = input.Height,
+            FrameRate = input.FrameRate,
+            BitrateKbps = input.BitrateKbps,
+        };
         return video.IsValid() ? video : null;
     }
 
@@ -171,9 +193,9 @@ public sealed partial class SettingsFile
 
         return TryUpdate(settings =>
         {
-            var output = OutputChoices(profile.OutputExtension, profile.OutputFolder);
+            var output = OutputChoices(profile);
             return UpdateUser(settings, nameof(UserSettings.Saving), output)
-                && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(profile.Video)!.AsObject())
+                && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(VideoSettingsInput.FromProfile(profile.Video))!.AsObject())
                 && UpdateSection(settings, nameof(AudioSettings), AudioChoices(profile.Audio.Mode))
                 && UpdateSection(settings, nameof(ShareSettings), JsonSerializer.SerializeToNode(profile.Share)!.AsObject());
         });
