@@ -59,10 +59,11 @@ Use **Mica Alt** for a stronger desktop tint on supported systems. With transpar
 
 ### Check for updates
 
-Open **More > Settings > About** and select **Check for updates**. If a newer stable version is available, **View release** opens its GitHub page.
+Open **More > Settings > About** and select **Check for updates**. **View release** opens the GitHub page of a newer version.
+**Stable** is the default. Choose **Pre-release** to include previews. This channel also offers newer stable versions.
 You choose whether to download and install it.
 
-Turn on **Check GitHub daily** to let a stable build check while the app is open.
+Turn on **Check GitHub daily** for automatic checks while the app is open. Preview builds check automatically only on **Pre-release**.
 Select the version in the editor title bar to open **About**. **Dismiss** hides the notice and clears the result.
 Automatic checks show each new version once. A manual check can show it again.
 The check sends GitHub the app name and exposes your IP address. It sends no recording details.

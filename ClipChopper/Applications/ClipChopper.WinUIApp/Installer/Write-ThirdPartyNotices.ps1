@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string] $DepsFile,
     [Parameter(Mandatory)][string] $AssetsFile,
     [Parameter(Mandatory)][string] $OutputFile,
-    [Parameter(Mandatory)][string] $MicrosoftTermsFile
+    [Parameter(Mandatory)][string] $MicrosoftTermsFile,
+    [Parameter(Mandatory)][string] $RepositoryUrl
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,7 +14,7 @@ $assets = Get-Content -LiteralPath $AssetsFile -Raw -Encoding UTF8 | ConvertFrom
 $packages = $deps.libraries.PSObject.Properties | Where-Object { $_.Value.type -in 'package', 'runtimepack' } | Sort-Object Name
 if (!$packages) { throw "No runtime packages in $DepsFile." }
 
-$supplement = [IO.File]::ReadAllText("$PSScriptRoot\Notices.txt")
+$supplement = [IO.File]::ReadAllText("$PSScriptRoot\Notices.txt").Replace('@RepositoryUrl@', $RepositoryUrl)
 $reviewed = $supplement -split '\r?\n'
 $notices = [System.Text.StringBuilder]::new()
 $null = $notices.AppendLine('Third-party software')

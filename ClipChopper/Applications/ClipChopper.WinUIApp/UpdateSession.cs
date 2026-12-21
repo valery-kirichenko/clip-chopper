@@ -55,38 +55,42 @@ internal sealed class UpdateSession : IDisposable
 
     private void CheckSchedule(object? sender, object args)
     {
-        // Another editor can turn off daily requests while this one stays open.
-        if (!_file.Load(elevated: false).UserSettings.Updates.CheckDaily)
+        // Another editor can change the channel or turn off requests.
+        var saved = _file.Load(elevated: false).UserSettings.Updates;
+        if (saved != Settings)
         {
-            ApplySaved(new UpdateSettings());
+            ApplySaved(saved);
             return;
         }
 
         _ = CheckAsync(true);
     }
 
-    public bool TrySetDaily(bool enabled)
+    public bool TrySetDaily(bool enabled) => ApplyChange(_file.TrySaveDailyCheck(enabled));
+
+    public bool TrySetChannel(ReleaseChannel channel) => ApplyChange(_file.TrySaveReleaseChannel(channel));
+
+    private bool ApplyChange(bool saved)
     {
-        var settings = new UpdateSettings { CheckDaily = enabled };
-        if (!_file.TrySaveUpdates(settings))
+        if (saved)
         {
-            return false;
+            ApplySaved(_file.Load(elevated: false).UserSettings.Updates);
         }
 
-        ApplySaved(settings);
-        return true;
+        return saved;
     }
 
     public void ApplySaved(UpdateSettings settings)
     {
+        var channelChanged = settings.Channel != Settings.Channel;
         Settings = settings;
-        if (!settings.CheckDaily)
+        if (channelChanged || !settings.CheckDaily)
         {
             _timer.Stop();
             _pending?.Cancel();
             Result = null;
         }
-        else if (_started)
+        if (settings.CheckDaily && _started)
         {
             Start();
         }
@@ -110,7 +114,7 @@ internal sealed class UpdateSession : IDisposable
         {
             result = automatic
                 ? await _checker.CheckIfDueAsync(Settings, request.Token)
-                : await _checker.CheckNowAsync(request.Token);
+                : await _checker.CheckNowAsync(Settings.Channel, request.Token);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
+using Semver;
 
 namespace ClipChopper.Editing;
 
@@ -33,14 +34,15 @@ public sealed class UpdateChecker
         public DateTimeOffset LastAttempt { get; init; }
         public DateTimeOffset RetryAt { get; init; }
         public ReleaseInfo? Latest { get; init; }
-        public Version? Notified { get; init; }
+        public string? NotifiedStable { get; init; }
+        public string? NotifiedPreview { get; init; }
+        public ReleaseChannel Channel { get; init; }
     }
 
     private readonly GitHubReleases _releases;
     private readonly TimeProvider _clock;
     private readonly string? _path;
-    private readonly Version? _installed;
-    private readonly bool _prerelease;
+    private readonly SemVersion? _installed;
     private State _state = new();
 
     public UpdateChecker(GitHubReleases releases, TimeProvider clock, string? directory, string? version)
@@ -48,19 +50,13 @@ public sealed class UpdateChecker
         _releases = releases;
         _clock = clock;
         _path = directory == null ? null : Path.Combine(directory, "updates.json");
-        var product = version?.Split('+')[0];
-        var parts = product?.Split('-', 2);
-        if (parts != null && Version.TryParse(parts[0], out var parsed) &&
-            parsed.Build >= 0 && parsed.Revision < 0 && parts[0] == parsed.ToString())
-        {
-            _installed = parsed;
-            _prerelease = parts.Length > 1;
-        }
+        SemVersion.TryParse(version, SemVersionStyles.Strict, out _installed);
     }
 
     public async Task<UpdateResult?> CheckIfDueAsync(UpdateSettings settings, CancellationToken token)
     {
-        if (!settings.CheckDaily || _installed == null || _prerelease)
+        if (!settings.CheckDaily || _installed == null ||
+            (_installed.IsPrerelease && settings.Channel == ReleaseChannel.Stable))
         {
             return null;
         }
@@ -77,12 +73,13 @@ public sealed class UpdateChecker
             using var file = File.Open(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             _state = ReadState(file);
             var now = _clock.GetUtcNow();
-            if (_state.RetryAt > now || (_state.LastAttempt <= now && now - _state.LastAttempt < TimeSpan.FromDays(1)))
+            if (_state.RetryAt > now || (_state.Channel == settings.Channel &&
+                _state.LastAttempt <= now && now - _state.LastAttempt < TimeSpan.FromDays(1)))
             {
                 return null;
             }
 
-            _state = _state with { LastAttempt = now };
+            StartAttempt(settings.Channel, now);
             file.SetLength(0);
             file.Position = 0;
             JsonSerializer.Serialize(file, _state);
@@ -93,10 +90,21 @@ public sealed class UpdateChecker
         }
 
         var result = await FetchAsync(token).ConfigureAwait(false);
-        return result.Release is { } release && release.Version != _state.Notified ? result : null;
+        return result.Release is { } release &&
+            release.Version != _state.NotifiedStable && release.Version != _state.NotifiedPreview ? result : null;
     }
 
-    public Task<UpdateResult> CheckNowAsync(CancellationToken token)
+    private void StartAttempt(ReleaseChannel channel, DateTimeOffset now)
+    {
+        _state = _state with
+        {
+            Channel = channel,
+            LastAttempt = now,
+            Latest = _state.Channel == channel ? _state.Latest : null,
+        };
+    }
+
+    public Task<UpdateResult> CheckNowAsync(ReleaseChannel channel, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (_installed == null)
@@ -122,14 +130,17 @@ public sealed class UpdateChecker
             return Task.FromResult(new UpdateResult(UpdateStatus.RateLimited) { RetryAt = _state.RetryAt });
         }
 
-        _state = _state with { LastAttempt = now };
+        StartAttempt(channel, now);
         WriteState();
         return FetchAsync(token);
     }
 
     public void MarkShown(ReleaseInfo release)
     {
-        _state = _state with { Notified = release.Version };
+        // GitHub can flag a release as a preview even when its tag has no suffix.
+        _state = _state.Channel == ReleaseChannel.PreRelease
+            ? _state with { NotifiedPreview = release.Version }
+            : _state with { NotifiedStable = release.Version };
         WriteState();
     }
 
@@ -138,7 +149,9 @@ public sealed class UpdateChecker
         ReleaseInfo release;
         try
         {
-            release = await _releases.GetLatestAsync(_state.Latest, token).ConfigureAwait(false);
+            release = _state.Channel == ReleaseChannel.PreRelease
+                ? await _releases.GetLatestIncludingPreReleasesAsync(token).ConfigureAwait(false)
+                : await _releases.GetLatestAsync(_state.Latest, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
         }
         catch (ReleaseRateLimitException error)
@@ -160,14 +173,14 @@ public sealed class UpdateChecker
             return new UpdateResult(UpdateStatus.Offline);
         }
 
-        var newer = release.Version > _installed || (_prerelease && release.Version == _installed);
+        var comparison = SemVersion.Parse(release.Version, SemVersionStyles.Strict).ComparePrecedenceTo(_installed);
         _state = _state with { Latest = release };
         WriteState();
-        if (newer)
+        if (comparison > 0)
         {
             return new UpdateResult(UpdateStatus.Available) { Release = release };
         }
-        return new UpdateResult(release.Version < _installed ? UpdateStatus.NewerBuild : UpdateStatus.Current);
+        return new UpdateResult(comparison < 0 ? UpdateStatus.NewerBuild : UpdateStatus.Current);
     }
 
     private static State ReadState(Stream file)

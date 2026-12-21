@@ -8,10 +8,13 @@ namespace ClipChopper.Configuration;
 
 public sealed partial class SettingsFile
 {
-    public bool TrySaveUpdates(UpdateSettings updates) =>
-        TrySaveUser(nameof(UserSettings.Updates), new JsonObject
+    public bool TrySaveDailyCheck(bool enabled) =>
+        TrySaveUser(nameof(UserSettings.Updates), new JsonObject { [nameof(UpdateSettings.CheckDaily)] = enabled });
+
+    public bool TrySaveReleaseChannel(ReleaseChannel channel) =>
+        Enum.IsDefined(channel) && TrySaveUser(nameof(UserSettings.Updates), new JsonObject
         {
-            [nameof(UpdateSettings.CheckDaily)] = updates.CheckDaily,
+            [nameof(UpdateSettings.Channel)] = channel.ToString(),
         });
 
     public bool TrySavePreviousPath(string path) =>
@@ -86,7 +89,7 @@ public sealed partial class SettingsFile
             nameof(EditorSettings.StartupVolume)
         );
         RemoveUserKeys(settings, nameof(UserSettings.Appearance), nameof(AppearanceSettings.Theme), nameof(AppearanceSettings.UseMicaAlt));
-        RemoveUserKeys(settings, nameof(UserSettings.Updates), nameof(UpdateSettings.CheckDaily));
+        RemoveUserKeys(settings, nameof(UserSettings.Updates), nameof(UpdateSettings.CheckDaily), nameof(UpdateSettings.Channel));
         RemoveUserKeys(
             settings,
             nameof(UserSettings.Saving),
