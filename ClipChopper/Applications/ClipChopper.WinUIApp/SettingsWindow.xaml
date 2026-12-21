@@ -26,7 +26,7 @@
                 <Thickness x:Key="TopNavigationViewItemContentOnlyContentPresenterMargin">4,0</Thickness>
             </NavigationView.Resources>
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="GeneralTab" Content="General" Icon="Setting" IsSelected="True"/>
+                <NavigationViewItem x:Name="GeneralTab" Content="General" Icon="Setting"/>
                 <NavigationViewItem x:Name="PlaybackTab" Content="Playback" Icon="Play"/>
                 <NavigationViewItem x:Name="AppearanceTab" Content="Appearance">
                     <NavigationViewItem.Icon>

@@ -25,14 +25,14 @@ internal sealed class UpdateSession : IDisposable
     public bool Checking => _pending != null;
     public event Action? Changed;
 
-    public UpdateSession(SettingsFile file, UpdateSettings settings, string? directory)
+    public UpdateSession(SettingsFile file, UpdateSettings settings, string? directory, HttpMessageHandler transport)
     {
         _file = file;
         Settings = settings;
         var assembly = typeof(UpdateSession).Assembly;
         InstalledVersion = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
             ?? assembly.GetName().Version?.ToString(3);
-        _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+        _http = new HttpClient(transport) { Timeout = TimeSpan.FromSeconds(10) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("ClipChopper");
         var clock = TimeProvider.System;
         _checker = new UpdateChecker(new GitHubReleases(_http, clock), clock, directory, InstalledVersion);

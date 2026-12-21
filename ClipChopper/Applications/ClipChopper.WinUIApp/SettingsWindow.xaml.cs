@@ -24,6 +24,7 @@ public sealed partial class SettingsWindow : Window
         _appearance = appearance;
         _updates = updates;
         InitializeComponent();
+        Pages.SelectedItem = GeneralTab;
         WindowTitleBar.Title = Title;
         WindowAppearance.MatchCaptionButtons(this, WindowTitleBar);
         ExtendsContentIntoTitleBar = true;

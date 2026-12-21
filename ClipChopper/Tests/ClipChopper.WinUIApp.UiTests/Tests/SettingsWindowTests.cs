@@ -43,6 +43,27 @@ public sealed class SettingsWindowTests
     }
 
     [UiFact]
+    public void UpdateNoticeReopensOnlyAbout()
+    {
+        using var folder = new TestSettingsFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "test-release.json"),
+            """{"tag_name":"v99.0.0","draft":false,"prerelease":false}""");
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var page = app.OpenSettings();
+        page.Select("AboutTab");
+        page.Invoke("CheckUpdates");
+        WaitFor(() => page.IsVisible("ViewRelease"));
+        Assert.True(DesktopWindows.Close(page.Handle));
+        WaitFor(() => !OwnedDialogFinder.IsOpen(page.Handle));
+
+        var opened = app.OpenUpdateNotice();
+        WaitFor(() => opened.IsVisible("ViewRelease"));
+        Assert.False(opened.IsVisible("ResetPreferences"));
+        Assert.True(opened.Find("AboutTab").Patterns.SelectionItem.Pattern.IsSelected.Value);
+        Assert.Contains("99.0.0", opened.Find("UpdateStatusText").Name);
+    }
+
+    [UiFact]
     public void DailyUpdateChecksAreOptionalAndResetToManual()
     {
         using var folder = new TestSettingsFolder();

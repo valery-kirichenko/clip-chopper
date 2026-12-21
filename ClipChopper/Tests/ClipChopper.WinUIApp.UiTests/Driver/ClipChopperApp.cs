@@ -217,6 +217,17 @@ public sealed class ClipChopperApp : IDisposable
         return new SettingsPage(FindSecondaryWindow("Settings"));
     }
 
+    internal SettingsPage OpenUpdateNotice()
+    {
+        var notice = Window.FindFirstDescendant(factory => factory.ByAutomationId("UpdateNotice"));
+        if (notice == null || notice.IsOffscreen)
+        {
+            throw new InvalidOperationException("The update notice is missing.");
+        }
+        notice.Patterns.Invoke.Pattern.Invoke();
+        return new SettingsPage(FindSecondaryWindow("Settings"));
+    }
+
     private Window FindSecondaryWindow(string title)
     {
         var found = Retry.WhileNull(
