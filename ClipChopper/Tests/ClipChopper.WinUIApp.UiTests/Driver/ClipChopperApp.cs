@@ -157,6 +157,11 @@ public sealed class ClipChopperApp : IDisposable
         return OpenPicker(page.ChooseFolderButton, page.Handle, "output folder");
     }
 
+    public void InvokeSaveAs() => OpenSaveAsCommand().Patterns.Invoke.Pattern.Invoke();
+
+    public void ChooseSuggestion(string name) =>
+        FindMenuItem(_automation.ConditionFactory.ByName(name)).Patterns.Invoke.Pattern.Invoke();
+
     private PickerDialog OpenPicker(AutomationElement button, IntPtr owner, string picker, AutomationElement? saveButton = null)
     {
         var invoke = Task.Run(() => button.Patterns.Invoke.Pattern.Invoke());

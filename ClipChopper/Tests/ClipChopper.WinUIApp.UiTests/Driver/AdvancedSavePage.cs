@@ -145,16 +145,28 @@ public sealed class AdvancedSavePage
         return Retry.WhileNull(
             () =>
             {
-                var name = Window.FindFirstDescendant(factory => factory.ByAutomationId(id))?.Name;
+                var name = Window.FindFirstDescendant(factory => factory.ByAutomationId(id))?.Properties.Name.ValueOrDefault;
                 return string.IsNullOrWhiteSpace(name) ? null : name;
             },
             UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true
         ).Result!;
     }
 
+    public bool CanPreview => Find("Preview", ControlType.TabItem).IsEnabled;
+
+    public bool HasSaveMessage => Window.FindFirstDescendant(f => f.ByAutomationId("SaveStatus")) is { IsOffscreen: false };
+
+    public void OpenSuggestions(string id) => VideoControl(id + "Choices").Patterns.Invoke.Pattern.Invoke();
+
     public void SelectVideoValue(string automationId, string value)
     {
         var box = VideoControl(automationId);
+        if (box.ControlType == ControlType.Edit)
+        {
+            box.Patterns.Value.Pattern.SetValue(value);
+            return;
+        }
+
         box.Patterns.ExpandCollapse.Pattern.Expand();
         var item = Retry.WhileNull(
             () => box.FindFirstDescendant(factory => factory.ByName(value).And(factory.ByControlType(ControlType.ListItem))),
@@ -167,7 +179,10 @@ public sealed class AdvancedSavePage
 
     public string SelectedVideoValue(string automationId)
     {
-        return VideoControl(automationId).Patterns.Selection.Pattern.Selection.Value.Single().Name;
+        var box = VideoControl(automationId);
+        return box.ControlType == ControlType.Edit
+            ? box.Patterns.Value.Pattern.Value.Value
+            : box.Patterns.Selection.Pattern.Selection.Value.Single().Name;
     }
 
     public void ToggleSeparateFile() => VideoControl("SeparateFile").Patterns.Toggle.Pattern.Toggle();

@@ -166,6 +166,87 @@ public sealed class SaveIntegrationTests
     }
 
     [Fact]
+    public async Task ReadingTheBitrateDoesNotPostToTheEditorsContext()
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            var context = new ClosedSynchronizationContext();
+            var current = SynchronizationContext.Current;
+            Task<long?> read;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+                read = source.ReadVideoBitrateAsync();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(current);
+            }
+
+            Assert.True(await read > 0);
+            Assert.Equal(0, context.Posts);
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
+    [Fact]
+    public async Task CustomVideoValuesReachPreviewAndTheSavedFile()
+    {
+        const string height = "900";
+        const string rate = "48";
+        const string bitrate = "1045";
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        var preferences = new AdvancedSavePreferences(_settings, file);
+        var draft = preferences.CreateDraft();
+        var profile = new VideoSettings(true, "libx264") { Preset = "ultrafast" };
+        draft.SetVideo(profile.WithValues(height, rate, bitrate));
+        draft.SetShare(new ShareSettings(SeparateFile: false));
+        draft.SetOutputFolder(folder.Path);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder]);
+        using var log = new OperationLog(settingsDirectory: null);
+        var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10));
+        var streams = new ClipStreams([0], [1], [], []);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            var preview = await new ClipExport(source, draft.Settings, false, encoders, log).PreviewAsync(range, streams, null);
+            Assert.Contains($"fps={rate},scale=-2:{height}", preview.Commands);
+            Assert.Contains($"-b:v {bitrate}k", preview.Commands);
+
+            Assert.True(preferences.TrySaveAsDefault(draft));
+            var restarted = new AdvancedSavePreferences(file.LoadAsUser(), file);
+            Assert.Equal(draft.Settings.Video, restarted.Settings.Video);
+            var export = new ClipExport(source, restarted.Settings, false, encoders, log);
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
+            Assert.Null(saved.Error);
+            Assert.NotNull(saved.SharePath);
+            using var output = Probe(saved.SharePath);
+            var tracks = output.RootElement.GetProperty("streams").EnumerateArray();
+            var video = Assert.Single(tracks, stream => stream.GetProperty("codec_type").GetString() == "video");
+            Assert.Equal(1600, video.GetProperty("width").GetInt32());
+            Assert.Equal(height, video.GetProperty("height").ToString());
+            Assert.Equal($"{rate}/1", video.GetProperty("avg_frame_rate").GetString());
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
+    [Fact]
     public async Task PreviewUsesTheOriginalMarksAndBitrateWithoutCreatingEitherFile()
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
@@ -209,6 +290,7 @@ public sealed class SaveIntegrationTests
             Assert.Contains("libx264", preview.Commands);
             Assert.Contains("2500k", preview.Commands);
             var useSource = settings with { Video = settings.Video with { BitrateKbps = null }, OutputExtension = VideoExtension.Mkv };
+            Assert.True(await source.ReadVideoBitrateAsync() > 0);
             var measured = await new ClipExport(source, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(measured.TrimBytes);
             Assert.NotNull(measured.ShareBytes);
@@ -217,6 +299,7 @@ public sealed class SaveIntegrationTests
             using var mkv = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
             var unmeasured = VideoFile.FromFile(new FileInfo(mkv.ClipPath));
             Assert.NotNull(unmeasured);
+            Assert.False(await unmeasured.ReadVideoBitrateAsync() > 0);
             var unknown = await new ClipExport(unmeasured, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(unknown.TrimBytes);
             Assert.Null(unknown.ShareBytes);
