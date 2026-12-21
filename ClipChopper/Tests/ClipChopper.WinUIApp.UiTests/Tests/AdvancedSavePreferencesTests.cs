@@ -30,9 +30,10 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
 
     [Theory]
     [InlineData("""{"Encoder":"libx264"}""")]
+    [InlineData("""{"Reencode":false}""")]
     [InlineData("""{"Reencode":"broken"}""")]
     [InlineData("""{"Reencode":true,"Encoder":"unknown"}""")]
-    public void MissingOrInvalidVideoChoiceKeepsOneTrimAndOtherPreferences(string video)
+    public void OnlyAnExplicitValidReencodeChoiceEnablesCompressionInAVideoSection(string video)
     {
         File.WriteAllText(_folder.FilePath, $$"""
             {
@@ -47,6 +48,21 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Equal(SaveMode.Trim, profile.Mode);
         Assert.Equal("Cut <FILENAME>", profile.Naming.TrimTemplate);
         Assert.Equal(AudioMode.Copy, profile.Audio.Mode);
+    }
+
+    [Theory]
+    [InlineData(false, false, SaveMode.ShareOnly)]
+    [InlineData(true, false, SaveMode.TrimAndShare)]
+    [InlineData(true, true, SaveMode.TrimAndShare)]
+    public void OutputOnlyEditsFrom22SurviveUntilReset(bool separate, bool fromTrim, SaveMode expected)
+    {
+        var saved = new { ShareSettings = new { SeparateFile = separate, UseTrimmedFile = fromTrim } };
+        File.WriteAllText(_folder.FilePath, JsonSerializer.Serialize(saved));
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.Equal(expected, preferences.Settings.Mode);
+        Assert.NotNull(preferences.TryResetPreferences());
+        var restarted = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.Equal(SaveMode.Trim, restarted.Settings.Mode);
     }
 
     [Theory]

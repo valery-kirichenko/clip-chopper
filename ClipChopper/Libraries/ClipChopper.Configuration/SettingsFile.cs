@@ -69,11 +69,16 @@ public sealed partial class SettingsFile
             var user = configuration.GetSection(nameof(UserSettings)).Get<UserSettingsInput>() ?? new UserSettingsInput();
             var window = ReadValidated(() => configuration.GetSection(nameof(WindowSettings)).Get<WindowSettings>());
             var presets = ReadPresets(configuration) ?? basePresets;
+            var video = ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) };
+            if (_directory != null && HasOutputOnlyProfile((IConfigurationRoot)configuration))
+            {
+                video = video with { Reencode = true };
+            }
             return new AppSettings(
                 media,
                 new UserSettingsValidator().ApplyDefaults(user),
                 window,
-                ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
+                video,
                 presets,
                 ReadAudio(configuration) ?? baseAudio,
                 ReadShare(configuration) ?? baseShare,
@@ -85,6 +90,15 @@ public sealed partial class SettingsFile
             loadError = error;
             return new AppSettings(trusted, new UserSettings(), null, baseVideo, basePresets, baseAudio, baseShare, baseNaming);
         }
+    }
+
+    private static bool HasOutputOnlyProfile(IConfigurationRoot configuration)
+    {
+        // In 2.2 the Output page wrote both fields only for a re-encode. It did not write VideoSettings.
+        var file = configuration.Providers.Last();
+        return file.TryGet("ShareSettings:SeparateFile", out var separate) && bool.TryParse(separate, out _) &&
+            file.TryGet("ShareSettings:UseTrimmedFile", out var source) && bool.TryParse(source, out _) &&
+            !file.GetChildKeys([], null).Contains(nameof(VideoSettings), StringComparer.OrdinalIgnoreCase);
     }
 
     private static NamingSettings ReadNaming(IConfiguration configuration)

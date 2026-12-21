@@ -14,7 +14,7 @@
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. By default, `Reencode` is false and Save writes one trim. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |
 | [AudioSettings](AudioSettings.cs) | `Mode` controls the share copy. `Mix` combines the checked tracks into one AAC track. `Copy` keeps all tracks. `Selected` copies the tracks you choose separately. |
-| [ShareSettings](../ClipChopper.Domain/ShareSettings.cs) | With Re-encode, `SeparateFile` keeps the trim alongside the MP4. The MP4 always uses the original marks. The app ignores `UseTrimmedFile` in older profiles. |
+| [ShareSettings](../ClipChopper.Domain/ShareSettings.cs) | With Re-encode, `SeparateFile` keeps the trim alongside the MP4. The MP4 always uses the original marks. A 2.2 file with both output flags and no video section keeps its MP4 choice. |
 
 Advanced Save starts with all tracks checked. Switching modes keeps the selection for the current recording.
 **Save as default** keeps the mode without track numbers. Quick Save uses all tracks for `Mix` and no tracks for `Selected`.
