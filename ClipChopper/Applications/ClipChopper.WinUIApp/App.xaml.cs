@@ -67,7 +67,7 @@ public partial class App : Application
     private void ShowStartupResult(FFmpegStartup result)
     {
         var setup = m_window as FFmpegSetupWindow;
-        if (result is FFmpegStartup.Setup request)
+        if (result is FFmpegSetupRequired request)
         {
             var dialog = setup ?? new FFmpegSetupWindow(RetryStartup);
             WindowAppearance.Apply(dialog, request.Appearance, _launchOptions.Theme);
@@ -80,7 +80,7 @@ public partial class App : Application
             return;
         }
 
-        var ready = (FFmpegStartup.Ready)result;
+        var ready = (FFmpegReady)result;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = ready.Folder });
         HttpMessageHandler transport = _launchOptions.UiTest
             ? new OfflineReleases(_paths.SettingsDirectory)

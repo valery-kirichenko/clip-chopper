@@ -16,7 +16,7 @@ internal sealed partial class FFmpegSetupWindow : Window
 {
     private static readonly HttpClient Client = FFmpegDownloader.CreateClient();
     private readonly Action<string?> _retry;
-    private FFmpegStartup.Setup? _setup;
+    private FFmpegSetupRequired? _setup;
     private FFmpegDownloader? _download;
     private bool _closeRequested;
 
@@ -51,7 +51,7 @@ internal sealed partial class FFmpegSetupWindow : Window
         };
     }
 
-    public void UpdateInstructions(FFmpegStartup.Setup setup)
+    public void UpdateInstructions(FFmpegSetupRequired setup)
     {
         _setup = setup;
         Retry.IsEnabled = setup.CanRetry;

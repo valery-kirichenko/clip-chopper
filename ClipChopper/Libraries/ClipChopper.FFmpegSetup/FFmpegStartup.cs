@@ -1,6 +1,5 @@
 using System;
 using System.Security.Principal;
-using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Logging;
 
@@ -17,52 +16,10 @@ public enum FFmpegRecovery
     ReplaceFiles,
 }
 
-public abstract record FFmpegStartup
+public abstract class FFmpegStartup
 {
-    private FFmpegStartup()
+    private protected FFmpegStartup()
     {
-    }
-
-    public sealed record Ready(SettingsFile File, AppSettings Settings, string Folder) : FFmpegStartup;
-
-    public sealed record Setup : FFmpegStartup
-    {
-        public AppearanceSettings Appearance { get; }
-        public FFmpegSettings? Settings { get; }
-        public string? Folder { get; }
-        public FFmpegRecovery Recovery { get; }
-        public bool CanRetry { get; }
-        public bool CanInstall => Recovery is FFmpegRecovery.Install or FFmpegRecovery.CheckInstallation;
-
-        public Task<Version> InstallAsync(FFmpegDownloader download, IProgress<FFmpegDownloadProgress> progress)
-        {
-            if (!CanInstall || Settings == null || Folder == null)
-            {
-                throw new InvalidOperationException("Automatic setup is unavailable.");
-            }
-
-            return download.InstallAsync(Settings.DownloadVersion, Folder, progress);
-        }
-
-        internal Setup(FFmpegInstallation? installation, string? failedFolder, bool retry, AppearanceSettings appearance)
-        {
-            Appearance = appearance;
-            Settings = installation?.Settings;
-            Folder = failedFolder ?? installation?.InstallFolder;
-            // Flyleaf can leave native libraries loaded after a failed start. A retry needs a new process.
-            CanRetry = failedFolder == null;
-            Recovery = installation switch
-            {
-                null => FFmpegRecovery.RepairSettings,
-                _ when Folder == null => FFmpegRecovery.RepairSettings,
-                _ when failedFolder != null && failedFolder == Settings?.ExistingFolder => FFmpegRecovery.RemoveSavedFolder,
-                _ when failedFolder != null && failedFolder == installation.MachineFolder => FFmpegRecovery.RepairMachineBuild,
-                _ when failedFolder != null => FFmpegRecovery.ReplaceFiles,
-                { UserFolder: null } => FFmpegRecovery.ManualInstall,
-                _ when retry => FFmpegRecovery.CheckInstallation,
-                _ => FFmpegRecovery.Install,
-            };
-        }
     }
 
     public static bool IsElevated()
@@ -111,7 +68,7 @@ public abstract record FFmpegStartup
         if (installation?.Find() is not { } folder)
         {
             log.Failed(Operation.FFmpegSetup, installation == null ? FailureReason.InvalidSettings : FailureReason.MissingBuild);
-            return new Setup(installation, null, retry, settings.UserSettings.Appearance);
+            return new FFmpegSetupRequired(installation, null, retry, settings.UserSettings.Appearance);
         }
 
         try
@@ -122,7 +79,7 @@ public abstract record FFmpegStartup
         {
             log.Failed(Operation.FFmpegSetup, FailureReason.EngineLoad, error: exception);
             // Flyleaf wraps native load failures in Exception.
-            return new Setup(installation, folder, retry, settings.UserSettings.Appearance);
+            return new FFmpegSetupRequired(installation, folder, retry, settings.UserSettings.Appearance);
         }
 
         if (!elevated && selectedFolder == folder)
@@ -131,6 +88,6 @@ public abstract record FFmpegStartup
         }
 
         log.Succeeded(Operation.FFmpegSetup);
-        return new Ready(file, settings, folder);
+        return new FFmpegReady(file, settings, folder);
     }
 }
