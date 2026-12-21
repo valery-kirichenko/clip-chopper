@@ -4,7 +4,6 @@ using ClipChopper.Configuration;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.CommandLine;
 using ClipChopper.WinUIApp.Interop;
-using CommunityToolkit.WinUI.Helpers;
 using FlyleafLib;
 using FlyleafLib.MediaPlayer;
 using Microsoft.UI.Windowing;
@@ -20,9 +19,6 @@ using Windows.Storage;
 using Windows.Graphics;
 using WinRT.Interop;
 using Microsoft.Windows.Storage.Pickers;
-using Windows.UI.ViewManagement;
-using Color = Windows.UI.Color;
-using ColorConverter = System.Windows.Media.ColorConverter;
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Drawing;
@@ -61,7 +57,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
     public Player Player { get; set; }
-    UISettings settings = new();
+    private readonly WindowAppearance _appearance;
     SymbolIcon iconPlay = new SymbolIcon(Symbol.Play);
     SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
     private readonly ClipOpenState _clip = new();
@@ -176,8 +172,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         _sortKind = user.Files.Order;
 
         Config config = new Config();
-        Color color = ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
-        config.Video.BackColor = (System.Windows.Media.Color)ColorConverter.ConvertFromString(color.ToHex());
         config.Playback.AutoPlay = false;
         config.Video.AllowProfileMismatch = true;
         Player = new Player(config);
@@ -219,6 +213,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         this.ExtendsContentIntoTitleBar = true;
         this.SetTitleBar(DefaultTitleBar);
+        WindowAppearance.MatchCaptionButtons(this, DefaultTitleBar);
+        _appearance = new WindowAppearance(settingsFile, user.Appearance, launchOptions.Theme);
+        _appearance.Attach(this);
+        VideoSurface.Loaded += (_, _) => UpdateVideoBackground();
+        VideoSurface.ActualThemeChanged += (_, _) => UpdateVideoBackground();
         RestoreWindow(appSettings.WindowSettings);
         var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
         _encoders = new EncoderCheck(ffmpegFolder, candidates);
@@ -233,7 +232,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         AudioTracks.CollectionChanged += AudioTracks_CollectionChanged;
 
-        settings.ColorValuesChanged += Listener_ThemeChanged;
         RootGrid.DataContext = this;
 
         KeyboardAccelerator ka1 = new KeyboardAccelerator();
@@ -501,16 +499,13 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     [LibraryImport("user32.dll")]
     private static partial int GetDpiForWindow(nint window);
 
-    private void Listener_ThemeChanged(UISettings sender, object args)
+    private void UpdateVideoBackground()
     {
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-            () =>
-            {
-                var color =
-                    ((SolidColorBrush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"]).Color;
-                Player.Config.Video.BackColor =
-                    (System.Windows.Media.Color)ColorConverter.ConvertFromString(color.ToHex());
-            });
+        if (!_closing && VideoSurface.Background is SolidColorBrush brush)
+        {
+            var color = brush.Color;
+            Player.Config.Video.BackColor = System.Windows.Media.Color.FromArgb(color.A, color.R, color.G, color.B);
+        }
     }
 
     private async void OpenFolderButton_Click(object sender, RoutedEventArgs e)
@@ -667,10 +662,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         await _dialogGate.WaitAsync();
         try
         {
-            if (!_closing && Content.XamlRoot is { } root)
+            if (!_closing && Content.XamlRoot != null)
             {
-                dialog.XamlRoot = root;
-                await dialog.ShowAsync();
+                await WindowAppearance.ShowDialogAsync(dialog, EditorSurface);
             }
         }
         finally
@@ -988,7 +982,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (_settingsWindow == null)
         {
-            _settingsWindow = new SettingsWindow(_preferences, _editor);
+            _settingsWindow = new SettingsWindow(_preferences, _editor, _appearance);
             _settingsWindow.PreferencesReset += ApplyDefaults;
             _settingsWindow.SeekingChanged += UpdateSeeking;
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
@@ -1001,7 +995,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         _advancedSaveWindow?.Close();
         _previewExport = null;
-        MicaKind.IsChecked = false;
         UpdateSeeking();
         if (_sortAttribute != defaults.Files.SortBy || _sortKind != defaults.Files.Order)
         {
@@ -1027,6 +1020,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ShowSecondaryWindow(Window window, int width, int height)
     {
+        _appearance.Attach(window);
         SecondaryWindowPlacement.PlaceOnDisplay(
             window.AppWindow,
             DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest),
@@ -1049,13 +1043,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         var delta = e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
         Player.Audio.Volume = EditorSession.ScrollVolume(Player.Audio.Volume, delta, Player.Config.Audio.VolumeMax);
-    }
-
-    private void MicaKind_IsCheckedChanged(object sender, RoutedEventArgs e)
-    {
-        MicaBackdrop.Kind = MicaKind.IsChecked == true
-            ? Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt
-            : Microsoft.UI.Composition.SystemBackdrops.MicaKind.Base;
     }
 
     private async void DirectoryList_DragItemsStarting(object sender, DragItemsStartingEventArgs e)

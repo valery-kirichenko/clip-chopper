@@ -27,6 +27,7 @@ public abstract record FFmpegStartup
 
     public sealed record Setup : FFmpegStartup
     {
+        public AppearanceSettings Appearance { get; }
         public FFmpegSettings? Settings { get; }
         public string? Folder { get; }
         public FFmpegRecovery Recovery { get; }
@@ -43,8 +44,9 @@ public abstract record FFmpegStartup
             return download.InstallAsync(Settings.DownloadVersion, Folder, progress);
         }
 
-        internal Setup(FFmpegInstallation? installation, string? failedFolder, bool retry)
+        internal Setup(FFmpegInstallation? installation, string? failedFolder, bool retry, AppearanceSettings appearance)
         {
+            Appearance = appearance;
             Settings = installation?.Settings;
             Folder = failedFolder ?? installation?.InstallFolder;
             // Flyleaf can leave native libraries loaded after a failed start. A retry needs a new process.
@@ -109,7 +111,7 @@ public abstract record FFmpegStartup
         if (installation?.Find() is not { } folder)
         {
             log.Failed(Operation.FFmpegSetup, installation == null ? FailureReason.InvalidSettings : FailureReason.MissingBuild);
-            return new Setup(installation, null, retry);
+            return new Setup(installation, null, retry, settings.UserSettings.Appearance);
         }
 
         try
@@ -120,7 +122,7 @@ public abstract record FFmpegStartup
         {
             log.Failed(Operation.FFmpegSetup, FailureReason.EngineLoad, error: exception);
             // Flyleaf wraps native load failures in Exception.
-            return new Setup(installation, folder, retry);
+            return new Setup(installation, folder, retry, settings.UserSettings.Appearance);
         }
 
         if (!elevated && selectedFolder == folder)

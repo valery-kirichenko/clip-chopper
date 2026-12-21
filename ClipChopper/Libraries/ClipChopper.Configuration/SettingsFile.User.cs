@@ -22,6 +22,19 @@ public sealed partial class SettingsFile
             });
     }
 
+    public bool TrySaveAppearance(AppearanceSettings appearance)
+    {
+        return new AppearanceSettingsValidator().Validate(appearance).IsValid &&
+            TrySaveUser(
+                nameof(UserSettings.Appearance),
+                new JsonObject
+                {
+                    [nameof(AppearanceSettings.Theme)] = appearance.Theme.ToString(),
+                    [nameof(AppearanceSettings.UseMicaAlt)] = appearance.UseMicaAlt,
+                }
+            );
+    }
+
     internal bool TrySaveHistoryEnabled(bool enabled)
     {
         return TrySaveUser(nameof(UserSettings.Saving), new JsonObject { [nameof(SavingSettings.SaveHistoryEnabled)] = enabled });
@@ -73,6 +86,7 @@ public sealed partial class SettingsFile
             nameof(EditorSettings.PreciseSeeking),
             nameof(EditorSettings.StartupVolume)
         );
+        RemoveUserKeys(settings, nameof(UserSettings.Appearance), nameof(AppearanceSettings.Theme), nameof(AppearanceSettings.UseMicaAlt));
         RemoveUserKeys(
             settings,
             nameof(UserSettings.Saving),

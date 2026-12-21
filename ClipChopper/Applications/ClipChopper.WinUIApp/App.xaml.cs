@@ -46,10 +46,6 @@ public partial class App : Application
         }
 
         InitializeComponent();
-        if (_launchOptions.Theme is { } theme)
-        {
-            RequestedTheme = ToApplicationTheme(theme);
-        }
     }
 
     /// <summary>
@@ -70,6 +66,7 @@ public partial class App : Application
         if (result is FFmpegStartup.Setup request)
         {
             var dialog = setup ?? new FFmpegSetupWindow(RetryStartup);
+            WindowAppearance.Apply(dialog, request.Appearance, _launchOptions.Theme);
             dialog.UpdateInstructions(request);
             if (setup == null)
             {
@@ -140,16 +137,6 @@ public partial class App : Application
         {
             window.Activate();
         }
-    }
-
-    private static ApplicationTheme ToApplicationTheme(LaunchTheme theme)
-    {
-        return theme switch
-        {
-            LaunchTheme.Light => ApplicationTheme.Light,
-            LaunchTheme.Dark => ApplicationTheme.Dark,
-            _ => throw new ArgumentOutOfRangeException(nameof(theme), theme, null),
-        };
     }
 
     // The App constructor sets this before it creates any window.

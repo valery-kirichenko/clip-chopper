@@ -106,7 +106,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         }
 
         StayOpen();
-        _dialog = new CloseExportDialog(this) { XamlRoot = bar.XamlRoot };
+        _dialog = new CloseExportDialog(this);
         Refresh();
         _decision = ReadDecisionAsync(_dialog);
         return _decision;
@@ -116,7 +116,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
     {
         try
         {
-            await dialog.ShowAsync();
+            await WindowAppearance.ShowDialogAsync(dialog, bar);
             CloseAfterSave = dialog.CloseAfterSave;
             if (CloseAfterSave && _stop is { IsCancellationRequested: false } && !_detached)
             {

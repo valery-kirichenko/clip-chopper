@@ -6,6 +6,7 @@ using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using ClipChopper.WinUIApp.UiTests.Platform;
 using ClipChopper.WinUIApp.UiTests.Tests.Cases;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using Xunit;
 using Screen = System.Windows.Forms.Screen;
@@ -30,11 +31,15 @@ public sealed class SettingsWindowTests
         app.NotifyActivation(true);
         app.Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
         app.WaitForMoreItem("SettingsButton");
+        Assert.Null(app.FindMoreItem("MicaKind"));
+        Assert.Null(app.FindMoreItem("PreciseSeeking"));
         app.NotifyActivation(false);
         WaitFor(() => app.FindMoreItem("SettingsButton") == null);
         app.NotifyActivation(true);
         var page = app.OpenSettings();
         Assert.True(page.IsVisible("ResetPreferences"));
+        page.Select("AppearanceTab");
+        Assert.True(page.Find("UseMicaAlt").Properties.IsKeyboardFocusable.Value);
     }
 
     [UiFact]
@@ -81,11 +86,15 @@ public sealed class SettingsWindowTests
         WaitFor(() => page.IsVisible("StartupVolume"));
         Assert.True(page.Find("PreciseSeeking").Properties.IsKeyboardFocusable.Value);
         page.Capture($"settings-playback-{theme}");
+        page.Select("AppearanceTab");
+        WaitFor(() => page.IsVisible("ThemeChoice"));
+        page.Capture($"settings-appearance-{theme}");
         page.Select("GeneralTab");
         page.Invoke("ResetPreferences");
         WaitFor(() => page.IsVisible("CancelReset"));
         Assert.True(page.Find("CancelReset").Properties.IsKeyboardFocusable.Value);
         page.Capture($"settings-confirm-{theme}");
+        AssertCaptionContrast(page, theme);
         page.Select("AboutTab");
         var version = FileVersionInfo.GetVersionInfo(TestPaths.AppExePath).ProductVersion;
         Assert.NotNull(version);
@@ -110,6 +119,11 @@ public sealed class SettingsWindowTests
         Assert.True(page.Bounds.Contains(page.Find("VolumeLevel").BoundingRectangle));
         Assert.True(page.Bounds.Contains(page.Find("PreciseSeeking").BoundingRectangle));
         page.Capture($"settings-playback-narrow-{theme}");
+        page.Select("AppearanceTab");
+        WaitFor(() => page.IsVisible("UseMicaAlt"));
+        Assert.True(page.Bounds.Contains(page.Find("ThemeChoice").BoundingRectangle));
+        Assert.True(page.Bounds.Contains(page.Find("UseMicaAlt").BoundingRectangle));
+        page.Capture($"settings-appearance-narrow-{theme}");
         page.Select("GeneralTab");
         WaitFor(() => page.IsVisible("ResetPreferences"));
         Assert.False(page.IsVisible("ConfirmReset"));
@@ -118,6 +132,67 @@ public sealed class SettingsWindowTests
         Assert.True(page.Bounds.Contains(page.Find("ResetDetails").BoundingRectangle));
         Assert.True(page.Bounds.Contains(page.Find("ConfirmReset").BoundingRectangle));
         page.Capture($"settings-confirm-narrow-{theme}");
+    }
+
+    [UiFact]
+    public void AppearanceChangesLiveSurvivesRestartAndRespectsLaunchTheme()
+    {
+        using var folder = new TestSettingsFolder();
+        using (var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false))
+        {
+            var page = app.OpenSettings();
+            page.Select("AppearanceTab");
+            Assert.Equal("System", page.Selection("ThemeChoice"));
+            page.Choose("ThemeChoice", "Light");
+            WaitForTitle(app, LaunchTheme.Light);
+            page.Choose("ThemeChoice", "Dark");
+            WaitForTitle(app, LaunchTheme.Dark);
+            page.Find("UseMicaAlt").Patterns.Toggle.Pattern.Toggle();
+            Assert.True(app.CloseMainWindow());
+        }
+
+        var options = new AppLaunchOptions { Theme = LaunchTheme.Light };
+        using (var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false, options))
+        {
+            WaitForTitle(app, LaunchTheme.Light);
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        WaitForTitle(restarted, LaunchTheme.Dark);
+        var settings = restarted.OpenSettings();
+        settings.Select("AppearanceTab");
+        Assert.Equal("Dark", settings.Selection("ThemeChoice"));
+        Assert.Equal(ToggleState.On, settings.Find("UseMicaAlt").Patterns.Toggle.Pattern.ToggleState.Value);
+        settings.Select("GeneralTab");
+        settings.Invoke("ResetPreferences");
+        settings.Invoke("ConfirmReset");
+        settings.Select("AppearanceTab");
+        Assert.Equal("System", settings.Selection("ThemeChoice"));
+        Assert.Equal(ToggleState.Off, settings.Find("UseMicaAlt").Patterns.Toggle.Pattern.ToggleState.Value);
+    }
+
+    private static void AssertCaptionContrast(SettingsPage page, LaunchTheme theme)
+    {
+        // Sample only the caption buttons. A theme mismatch can leave white icons on a light title bar.
+        using var image = WindowCapture.Print(page.Handle, page.Bounds.Size);
+        var dpi = WindowDpiReader.Read(page.Handle);
+        int Scale(int value) => CaptureRegions.Scale(value, dpi);
+        var buttons = Rectangle.FromLTRB(image.Width - Scale(138), Scale(8), image.Width - Scale(14), Scale(25));
+        var contrast = CaptureLuminance.Measure(image, buttons).Deviation;
+        // The unreadable light caption measured 1.94. The dimmest readable caption measured 15.88.
+        Assert.True(contrast > 5, $"Caption buttons blend into the {theme} title bar (deviation {contrast:F1}).");
+    }
+
+    private static void WaitForTitle(ClipChopperApp app, LaunchTheme theme)
+    {
+        var region = CaptureRegions.TitleBar(app.Window.BoundingRectangle, app.WindowDpi);
+        WaitFor(() =>
+        {
+            using var image = WindowCapture.Print(app.Window.Properties.NativeWindowHandle.Value, app.Window.BoundingRectangle.Size);
+            var brightness = CaptureLuminance.Measure(image, region).Mean;
+            return theme == LaunchTheme.Dark ? brightness < 60 : brightness > 200;
+        });
     }
 
     [UiFact]

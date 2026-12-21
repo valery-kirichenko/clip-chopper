@@ -9,6 +9,7 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
     {
         RuleFor(user => user.Files).NotNull().SetValidator(new FilesSettingsValidator());
         RuleFor(user => user.Editor).NotNull().SetValidator(new EditorSettingsValidator());
+        RuleFor(user => user.Appearance).NotNull().SetValidator(new AppearanceSettingsValidator());
         RuleFor(user => user.Saving).NotNull().SetValidator(new SavingSettingsValidator());
     }
 
@@ -19,6 +20,7 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
         {
             Files = input.Files?.Bind() ?? defaults.Files,
             Editor = input.Editor?.Bind(defaults.Editor) ?? defaults.Editor,
+            Appearance = input.Appearance?.Bind(defaults.Appearance) ?? defaults.Appearance,
             Saving = input.Saving?.Bind() ?? defaults.Saving,
         };
         var result = Validate(user);
@@ -44,6 +46,10 @@ internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
                 FilesPaneWidth = Invalid(nameof(user.Editor), nameof(user.Editor.FilesPaneWidth)) ? defaults.Editor.FilesPaneWidth : user.Editor.FilesPaneWidth,
                 PreciseSeeking = Invalid(nameof(user.Editor), nameof(user.Editor.PreciseSeeking)) ? defaults.Editor.PreciseSeeking : user.Editor.PreciseSeeking,
                 StartupVolume = Invalid(nameof(user.Editor), nameof(user.Editor.StartupVolume)) ? defaults.Editor.StartupVolume : user.Editor.StartupVolume,
+            },
+            Appearance = user.Appearance with
+            {
+                Theme = Invalid(nameof(user.Appearance), nameof(user.Appearance.Theme)) ? defaults.Appearance.Theme : user.Appearance.Theme,
             },
             Saving = user.Saving with
             {

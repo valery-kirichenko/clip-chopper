@@ -4,6 +4,7 @@ public sealed record UserSettings
 {
     public FilesSettings Files { get; init; } = new();
     public EditorSettings Editor { get; init; } = new();
+    public AppearanceSettings Appearance { get; init; } = new();
     public SavingSettings Saving { get; init; } = new();
 }
 
@@ -12,5 +13,6 @@ internal sealed class UserSettingsInput
 {
     public FilesSettingsInput Files { get; set; } = new();
     public EditorSettingsInput Editor { get; set; } = new();
+    public AppearanceSettingsInput Appearance { get; set; } = new();
     public SavingSettingsInput Saving { get; set; } = new();
 }

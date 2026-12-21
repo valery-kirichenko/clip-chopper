@@ -10,7 +10,7 @@
     xmlns:flyleaf="using:FlyleafLib.Controls.WinUI"
     mc:Ignorable="d">
     <Window.SystemBackdrop>
-        <MicaBackdrop x:Name="MicaBackdrop"/>
+        <MicaBackdrop/>
     </Window.SystemBackdrop>
 
     <ContentControl x:Name="EditorSurface" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
@@ -75,9 +75,6 @@
                         </AppBarButton.Flyout>
                     </AppBarButton>
                     <CommandBar.SecondaryCommands>
-                        <AppBarElementContainer>
-                            <CheckBox Margin="12 0" x:Name="MicaKind" Checked="MicaKind_IsCheckedChanged" Unchecked="MicaKind_IsCheckedChanged" Content="Mica Alt"/>
-                        </AppBarElementContainer>
                         <AppBarButton x:Name="SettingsButton" Icon="Setting" Label="Settings" IsTabStop="True" Click="Settings_Click"/>
                     </CommandBar.SecondaryCommands>
                 </CommandBar>
@@ -105,7 +102,7 @@
                 </controls:GridSplitter.Resources>
             </controls:GridSplitter>
 
-            <Grid Grid.Column="2" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <Grid x:Name="VideoSurface" Grid.Column="2" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="auto"/>
