@@ -23,7 +23,7 @@ public sealed class AdvancedSaveDraft
 
     public event EventHandler? Changed;
 
-    public void SetEncoder(string encoder) => SetVideo(_draft.Video.WithEncoder(encoder, _draft.Presets));
+    public void SetEncoder(VideoEncoder encoder) => SetVideo(_draft.Video.WithEncoder(encoder, _draft.Presets));
 
     public void SetVideo(VideoSettings video) => Update(_draft with { Video = video });
 

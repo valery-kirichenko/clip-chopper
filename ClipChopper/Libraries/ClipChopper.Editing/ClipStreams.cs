@@ -32,7 +32,7 @@ public sealed record ClipStreams(
             }
             else
             {
-                rules.CheckVideo(stream.CodecName);
+                rules.CheckVideoCopy(stream.CodecName);
             }
         }
         foreach (var index in Audio)

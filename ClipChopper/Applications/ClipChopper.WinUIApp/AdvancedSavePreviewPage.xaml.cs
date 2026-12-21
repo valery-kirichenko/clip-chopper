@@ -88,7 +88,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
             TrimName.Text = Path.GetFileName(trim);
             TrimSize.Text = SizeLabel(preview.TrimBytes);
             TrimOptions.Text = preview.Crop is { } crop
-                ? $"{crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder} · {EditorDefaults.CropBitrateKbps} kb/s"
+                ? $"{crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder.Name} · {EditorDefaults.CropBitrateKbps} kb/s"
                 : "Copy video and audio without re-encoding";
         }
 
@@ -115,7 +115,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
             };
             ShareName.Text = Path.GetFileName(share);
             ShareSize.Text = SizeLabel(preview.ShareBytes);
-            ShareOptions.Text = $"{video.Encoder} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}";
+            ShareOptions.Text = $"{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}";
         }
 
         var fallback = preview.UsedCreationTime ? "No timestamp in the name. Using the file creation time. " : "";

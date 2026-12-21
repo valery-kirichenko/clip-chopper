@@ -19,8 +19,13 @@ public sealed class ContainerRulesTests
     public void CopyAndEncodeUseTheSameVideoRules(string encoder, string codec, string rejected)
     {
         // Arrange.
-        var settings = new VideoSettings(true, encoder) { BitrateKbps = 1000 };
-        var profile = settings.WithEncoder(encoder, new VideoPresets("fast", "p4"));
+        var selected = VideoEncoder.FromName(encoder);
+        Assert.NotNull(selected);
+        var profile = new VideoSettings(true, selected)
+        {
+            BitrateKbps = 1000,
+            Preset = selected.DefaultPreset(new VideoPresets("fast", "p4")),
+        };
 
         // Act & Assert.
         foreach (var container in VideoExtension.All)
@@ -30,11 +35,11 @@ public sealed class ContainerRulesTests
             {
                 var error = Assert.Throws<InvalidOperationException>(() => VideoArguments.Build(profile, null, null, container));
                 Assert.Contains(container.Label, error.Message);
-                Assert.Throws<InvalidOperationException>(() => rules.CheckVideo(codec));
+                Assert.Throws<InvalidOperationException>(() => rules.CheckVideoCopy(codec));
                 continue;
             }
 
-            rules.CheckVideo(codec);
+            rules.CheckVideoCopy(codec);
             var arguments = VideoArguments.Build(profile, null, null, container);
             Assert.Contains($"-c:v {encoder} ", arguments);
             if (codec == "vp9")
@@ -58,7 +63,7 @@ public sealed class ContainerRulesTests
         // Act & Assert.
         rules.CheckSubtitleCopy("webvtt");
         Assert.Throws<InvalidOperationException>(() => rules.CheckSubtitleCopy("subrip"));
-        Assert.Throws<InvalidOperationException>(() => rules.CheckVideo(null));
+        Assert.Throws<InvalidOperationException>(() => rules.CheckVideoCopy(null));
     }
 
     [Theory]

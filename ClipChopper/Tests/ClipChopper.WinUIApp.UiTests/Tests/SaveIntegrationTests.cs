@@ -32,7 +32,7 @@ public sealed class SaveIntegrationTests
     [Fact]
     public Task SoftwareEncoderCutsAndMixesTwoTracksIntoAnHevcShare()
     {
-        var software = _settings.VideoSettings with { Reencode = true, Encoder = "libx265", Preset = "ultrafast" };
+        var software = _settings.VideoSettings.WithEncoder(VideoEncoder.X265, _settings.VideoPresets) with { Reencode = true, Preset = "ultrafast" };
         return CutAndEncodeAsync(software);
     }
 
@@ -126,12 +126,12 @@ public sealed class SaveIntegrationTests
         Assert.True(preferences.TrySetHistoryEnabled(true));
         var settings = preferences.Settings with
         {
-            Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast" },
+            Video = _settings.VideoSettings.WithEncoder(VideoEncoder.X264, _settings.VideoPresets) with { Reencode = true, Preset = "ultrafast" },
             Naming = _settings.NamingSettings with { ShareTemplate = "test.share" },
             Audio = new AudioSelection(AudioMode.Copy, []),
             Share = new ShareSettings(SeparateFile: true),
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder.Name]);
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(source, settings, false, encoders, log);
         var previous = GlobalFFOptions.Current;
@@ -203,11 +203,11 @@ public sealed class SaveIntegrationTests
         var file = new SettingsFile(folder.Path);
         var preferences = new AdvancedSavePreferences(_settings, file);
         var draft = preferences.CreateDraft();
-        var profile = new VideoSettings(true, "libx264") { Preset = "ultrafast" };
+        var profile = new VideoSettings(true, VideoEncoder.X264) { Preset = "ultrafast" };
         draft.SetVideo(profile.WithValues(height, rate, bitrate));
         draft.SetShare(new ShareSettings(SeparateFile: false));
         draft.SetOutputFolder(folder.Path);
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder.Name]);
         using var log = new OperationLog(settingsDirectory: null);
         var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [1], [], []);
@@ -251,11 +251,11 @@ public sealed class SaveIntegrationTests
         Assert.True(preferences.TrySetHistoryEnabled(true));
         var settings = preferences.Settings with
         {
-            Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast", BitrateKbps = 2500 },
+            Video = _settings.VideoSettings.WithEncoder(VideoEncoder.X264, _settings.VideoPresets) with { Reencode = true, Preset = "ultrafast", BitrateKbps = 2500 },
             Share = new ShareSettings(SeparateFile: true),
             OutputFolder = folder.Path,
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder.Name]);
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(source, settings, false, encoders, log);
         var range = new EncodingRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(10));
@@ -423,9 +423,9 @@ public sealed class SaveIntegrationTests
 
     private async Task CutAndEncodeAsync(VideoSettings profile)
     {
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [profile.Encoder.Name]);
         var available = await RunSafety.WaitForEncodersAsync(encoders);
-        Assert.Contains(profile.Encoder, available);
+        Assert.Contains(profile.Encoder.Name, available);
         using var clip = new TestClipFixture(twoAudioTracks: true);
         var source = clip.ClipPath;
         var trim = Path.ChangeExtension(source, ".cut.mp4");
@@ -475,7 +475,7 @@ public sealed class SaveIntegrationTests
         Assert.Equal("hevc", video.GetProperty("codec_name").GetString());
         Assert.Equal("hvc1", video.GetProperty("codec_tag_string").GetString());
         var encoder = video.GetProperty("tags").GetProperty("encoder").GetString();
-        Assert.EndsWith($" {profile.Encoder}", encoder);
+        Assert.EndsWith($" {profile.Encoder.Name}", encoder);
         AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
         var mix = Assert.Single(compressed, stream => stream.GetProperty("codec_type").GetString() == "audio");
         Assert.Equal("aac", mix.GetProperty("codec_name").GetString());

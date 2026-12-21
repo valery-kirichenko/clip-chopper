@@ -425,7 +425,7 @@ public sealed class AdvancedSaveTests
             throwOnTimeout: true
         ).Result;
         Assert.NotNull(error);
-        Assert.Contains(crop ? EditorDefaults.CropEncoder : encoder, error.Name);
+        Assert.Contains(crop ? EditorDefaults.CropEncoder.Name : encoder, error.Name);
         var close = app.Window.FindFirstDescendant(factory => factory.ByAutomationId("CloseButton"));
         Assert.NotNull(close);
         close.Patterns.Invoke.Pattern.Invoke();

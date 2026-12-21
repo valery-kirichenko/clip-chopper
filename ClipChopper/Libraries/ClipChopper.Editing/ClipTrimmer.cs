@@ -77,7 +77,7 @@ internal static class ClipTrimmer
     private static void ConfigureCrop(FFMpegOutputOptions options, CropRegion area)
     {
         options
-            .WithVideoCodec(EditorDefaults.CropEncoder)
+            .WithVideoCodec(EditorDefaults.CropEncoder.Name)
             .WithCustomArgument($"-preset {EditorDefaults.CropPreset}")
             .WithVideoBitrate(EditorDefaults.CropBitrateKbps)
             .WithCustomArgument($"-vf \"{string.Join(", ", VideoArguments.CropFilters(area))}\"");

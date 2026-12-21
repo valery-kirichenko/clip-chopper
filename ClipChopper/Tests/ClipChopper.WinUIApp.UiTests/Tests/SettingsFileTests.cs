@@ -84,7 +84,7 @@ public sealed class SettingsFileTests : IDisposable
             """;
         var defaults = _file.LoadAsUser().VideoSettings;
         File.WriteAllText(_folder.FilePath, json);
-        Assert.Equal(defaults with { Encoder = encoder, Preset = preset }, _file.LoadAsUser().VideoSettings);
+        Assert.Equal(defaults.WithEncoder(VideoEncoder.X265, new VideoPresets(preset, "p4")), _file.LoadAsUser().VideoSettings);
     }
 
     [Fact]
@@ -109,7 +109,8 @@ public sealed class SettingsFileTests : IDisposable
 
         var loaded = _file.LoadAsUser();
         Assert.Equal(defaults.VideoPresets, loaded.VideoPresets);
-        Assert.Equal(defaults.VideoSettings with { Encoder = "libx264", Preset = defaults.VideoPresets.Cpu, Height = 720 }, loaded.VideoSettings);
+        var video = defaults.VideoSettings.WithEncoder(VideoEncoder.X264, defaults.VideoPresets);
+        Assert.Equal(video with { Height = 720 }, loaded.VideoSettings);
     }
 
     [Fact]
@@ -126,7 +127,7 @@ public sealed class SettingsFileTests : IDisposable
     [Fact]
     public void RestoresVideoChoicesIncludingSourceBitrateAfterRestart()
     {
-        var video = new VideoSettings(Reencode: false, Encoder: "libx265")
+        var video = new VideoSettings(Reencode: false, Encoder: VideoEncoder.X265)
         {
             Preset = "fast",
             Height = 720,
@@ -143,6 +144,8 @@ public sealed class SettingsFileTests : IDisposable
     [Theory]
     [InlineData("""{"Encoder":"libx264","Preset":"p7"}""")]
     [InlineData("""{"Encoder":"x264"}""")]
+    [InlineData("""{"Encoder":"H.264 (CPU)"}""")]
+    [InlineData("""{"Encoder":"libx264 -an"}""")]
     [InlineData("""{"Encoder":null}""")]
     [InlineData("""{"FrameRate":"broken"}""")]
     [InlineData("false")]

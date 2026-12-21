@@ -19,7 +19,7 @@ public readonly record struct ExportProgress(ExportStage Stage, double? Percent)
 public sealed record ExportResult(string? TrimPath, string? SharePath, string? HistoryWarning)
 {
     public string? Error { get; init; }
-    public string? UnavailableEncoder { get; init; }
+    public VideoEncoder? UnavailableEncoder { get; init; }
     public bool Cancelled { get; init; }
 }
 
@@ -73,7 +73,7 @@ public sealed class ClipExport
     public bool Matches(VideoFile source, AdvancedSaveSettings settings, bool crop) =>
         _source == source && _settings == settings && _crop == crop;
 
-    public async Task<string?> UnavailableEncoderAsync()
+    public async Task<VideoEncoder?> UnavailableEncoderAsync()
     {
         if (!_crop && Mode == SaveMode.Trim)
         {
@@ -81,12 +81,12 @@ public sealed class ClipExport
         }
 
         var available = await _encoders.Current;
-        if (RequiresCropEncoder && !available.Contains(EditorDefaults.CropEncoder))
+        if (RequiresCropEncoder && !available.Contains(EditorDefaults.CropEncoder.Name))
         {
             return EditorDefaults.CropEncoder;
         }
 
-        return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder) ? _settings.Video.Encoder : null;
+        return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder.Name) ? _settings.Video.Encoder : null;
     }
 
     private OutputPlan Plan(EncodingRange range, CropRegion? crop, PickedFile? pickedFile)
@@ -126,7 +126,7 @@ public sealed class ClipExport
         var plan = Plan(range, crop, null);
         if (await UnavailableEncoderAsync() is { } missing)
         {
-            throw new InvalidOperationException($"The encoder {missing} is unavailable. Check the Video tab.");
+            throw new InvalidOperationException($"The encoder {missing.Name} is unavailable. Check the Video tab.");
         }
 
         var input = await InspectAsync(plan, streams, CancellationToken.None);
@@ -207,7 +207,7 @@ public sealed class ClipExport
             stage = Operation.ShareCopy;
             _log.Started(stage, save);
             // A re-check can finish while FFmpeg writes the trim.
-            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder))
+            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder.Name))
             {
                 _log.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = _settings.Video.Encoder };

@@ -21,18 +21,20 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
-        draft.SetVideo(new VideoSettings(true, "libx264") { Preset = "fast", BitrateKbps = 1000 });
+        draft.SetVideo(new VideoSettings(true, VideoEncoder.X264) { Preset = "fast", BitrateKbps = 1000 });
         draft.SetShareExtension(VideoExtension.WebM);
 
         Assert.False(preferences.TrySaveAsDefault(draft));
         Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
         Assert.False(File.Exists(_folder.FilePath));
 
-        draft.SetEncoder("libvpx-vp9");
+        draft.SetEncoder(VideoEncoder.Vp9);
         Assert.True(preferences.TrySaveAsDefault(draft));
         var saved = new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings;
         Assert.Equal(VideoExtension.WebM, saved.ShareExtension);
-        Assert.Equal("libvpx-vp9", saved.Video.Encoder);
+        Assert.Equal(VideoEncoder.Vp9, saved.Video.Encoder);
+        using var json = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
+        Assert.Equal("libvpx-vp9", json.RootElement.GetProperty("VideoSettings").GetProperty("Encoder").GetString());
     }
 
     [Fact]
@@ -119,7 +121,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var file = new SettingsFile(_folder.Path);
         var restarted = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
         Assert.Equal(expected, restarted.Mode);
-        Assert.Equal(profile.VideoSettings.Encoder, restarted.Video.Encoder);
+        Assert.Equal(profile.VideoSettings.Encoder, restarted.Video.Encoder.Name);
         Assert.Equal(profile.VideoSettings.Preset, restarted.Video.Preset);
         Assert.Equal(AudioMode.Selected, restarted.Audio.Mode);
     }
@@ -131,19 +133,19 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         const string fallback = "p6";
         var app = _file.LoadAsUser() with
         {
-            VideoSettings = new VideoSettings(true, "libx264") { Preset = manual, Height = 720 },
+            VideoSettings = new VideoSettings(true, VideoEncoder.X264) { Preset = manual, Height = 720 },
             VideoPresets = new VideoPresets("slower", fallback),
         };
         var preferences = new AdvancedSavePreferences(app, _file);
 
         var draft = preferences.CreateDraft();
-        draft.SetEncoder("libx265");
+        draft.SetEncoder(VideoEncoder.X265);
         Assert.Equal(manual, draft.Settings.Video.Preset);
-        draft.SetEncoder("hevc_nvenc");
+        draft.SetEncoder(VideoEncoder.HevcNvenc);
         Assert.True(preferences.TrySaveAsDefault(draft));
 
         var saved = _file.LoadAsUser().VideoSettings;
-        Assert.Equal("hevc_nvenc", saved.Encoder);
+        Assert.Equal(VideoEncoder.HevcNvenc, saved.Encoder);
         Assert.Equal(fallback, saved.Preset);
         Assert.Equal(app.VideoSettings.Height, saved.Height);
     }

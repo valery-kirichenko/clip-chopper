@@ -7,7 +7,7 @@ public readonly record struct ContainerRules(VideoExtension Container)
     public string MixEncoder => Container == VideoExtension.WebM ? "libopus" : "aac";
     public string MixFormat => Container == VideoExtension.WebM ? "Opus" : "AAC";
 
-    public void CheckEncoder(string encoder)
+    public void CheckEncoder(VideoEncoder encoder)
     {
         if (EncoderError(encoder) is { } error)
         {
@@ -15,42 +15,48 @@ public readonly record struct ContainerRules(VideoExtension Container)
         }
     }
 
-    public string? EncoderError(string encoder)
+    public string? EncoderError(VideoEncoder encoder)
     {
-        var codec = encoder switch
-        {
-            "libx264" or "h264_nvenc" => "h264",
-            "libx265" or "hevc_nvenc" => "hevc",
-            "av1_nvenc" => "av1",
-            "libvpx-vp9" => "vp9",
-            _ => null,
-        };
-        if (codec == null)
-        {
-            return $"Unknown encoder {encoder}. Choose an encoder on the Video tab.";
-        }
-
         var choice = Container == VideoExtension.WebM ? "VP9" : "H.264";
-        return SupportsVideo(codec) ? null : $"Choose {choice} for {Container.Label} or select another file type.";
+        return SupportsVideo(encoder.Codec) ? null : $"Choose {choice} for {Container.Label} or select another file type.";
     }
 
-    public void CheckVideo(string? codec)
+    public void CheckVideoCopy(string? codecName)
     {
+        var codec = codecName switch
+        {
+            "h264" => VideoCodec.H264,
+            "hevc" => VideoCodec.Hevc,
+            "mpeg4" => VideoCodec.Mpeg4,
+            "mpeg2video" => VideoCodec.Mpeg2Video,
+            "mjpeg" => VideoCodec.Mjpeg,
+            "vp9" => VideoCodec.Vp9,
+            "av1" => VideoCodec.Av1,
+            "vp8" => VideoCodec.Vp8,
+            "prores" => VideoCodec.ProRes,
+            "dnxhd" => VideoCodec.DnxHd,
+            "dvvideo" => VideoCodec.DvVideo,
+            "ffv1" => VideoCodec.Ffv1,
+            "theora" => VideoCodec.Theora,
+            "wmv3" => VideoCodec.Wmv3,
+            _ => VideoCodec.Unknown,
+        };
         if (!SupportsVideo(codec))
         {
-            throw new InvalidOperationException($"Cannot copy {codec ?? "unknown"} video to {Container.Label}. Choose another trim file type.");
+            throw new InvalidOperationException($"Cannot copy {codecName ?? "unknown"} video to {Container.Label}. Choose another trim file type.");
         }
     }
 
-    private bool SupportsVideo(string? codec)
+    private bool SupportsVideo(VideoCodec codec)
     {
         return codec switch
         {
-            "h264" or "hevc" or "mpeg4" or "mpeg2video" or "mjpeg" => Container != VideoExtension.WebM,
-            "vp9" or "av1" => Container != VideoExtension.Mov,
-            "vp8" => Container == VideoExtension.WebM || Container == VideoExtension.Mkv,
-            "prores" or "dnxhd" or "dvvideo" => Container == VideoExtension.Mov || Container == VideoExtension.Mkv,
-            "ffv1" or "theora" or "wmv3" => Container == VideoExtension.Mkv,
+            VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Mpeg4 or VideoCodec.Mpeg2Video or VideoCodec.Mjpeg
+                => Container != VideoExtension.WebM,
+            VideoCodec.Vp9 or VideoCodec.Av1 => Container != VideoExtension.Mov,
+            VideoCodec.Vp8 => Container == VideoExtension.WebM || Container == VideoExtension.Mkv,
+            VideoCodec.ProRes or VideoCodec.DnxHd or VideoCodec.DvVideo => Container == VideoExtension.Mov || Container == VideoExtension.Mkv,
+            VideoCodec.Ffv1 or VideoCodec.Theora or VideoCodec.Wmv3 => Container == VideoExtension.Mkv,
             _ => false,
         };
     }

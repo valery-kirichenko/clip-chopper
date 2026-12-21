@@ -27,7 +27,7 @@ public sealed class ContainerExportTests : IDisposable
         {
             OutputFolder = _output.Path,
             Share = new ShareSettings(SeparateFile: false),
-            Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", BitrateKbps = 1000 },
+            Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "ultrafast", BitrateKbps = 1000 },
         };
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
     }
@@ -44,11 +44,13 @@ public sealed class ContainerExportTests : IDisposable
     {
         // Arrange.
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [encoder]);
+        var selected = VideoEncoder.FromName(encoder);
+        Assert.NotNull(selected);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [selected.Name]);
         var settings = _settings with
         {
             ShareExtension = VideoExtension.FromSuffix(suffix)!.Value,
-            Video = _settings.Video.WithEncoder(encoder, _settings.Presets),
+            Video = _settings.Video.WithEncoder(selected, _settings.Presets),
             Audio = mode == AudioMode.Selected && audio != null
                 ? new AudioSelection(mode, [2])
                 : AudioSelection.ForProfile(mode),
@@ -102,7 +104,7 @@ public sealed class ContainerExportTests : IDisposable
         using var clip = new TestClipFixture(twoAudioTracks: true);
         using var check = new EncoderCheck(TestPaths.FFmpegDirectory, ["libx264", "libvpx-vp9"]);
         var settings = _settings with { ShareExtension = VideoExtension.WebM, Share = new ShareSettings(true) };
-        var vp9 = settings.Video.WithEncoder("libvpx-vp9", settings.Presets);
+        var vp9 = settings.Video.WithEncoder(VideoEncoder.Vp9, settings.Presets);
 
         // Act & Assert.
         await RejectAsync(settings, "VP9");
@@ -127,7 +129,7 @@ public sealed class ContainerExportTests : IDisposable
     {
         // Arrange.
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         var export = Export(clip.ClipPath, _settings, check);
         var path = Path.Combine(_output.Path, "earlier.webm");
         const string earlier = "Keep this file";
@@ -185,7 +187,7 @@ public sealed class ContainerExportTests : IDisposable
     public async Task LosingTheSourceAfterTheTrimLogsTheEncoderExitAgainstTheSameSave()
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
-        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         using var log = new OperationLog(_output.Path);
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
         Assert.NotNull(source);
@@ -224,7 +226,7 @@ public sealed class ContainerExportTests : IDisposable
     {
         // Arrange.
         using var check = new EncoderCheck(TestPaths.FFmpegDirectory, []);
-        var video = _settings.Video.WithEncoder("libvpx-vp9", _settings.Presets);
+        var video = _settings.Video.WithEncoder(VideoEncoder.Vp9, _settings.Presets);
         var settings = _settings with { Video = video, ShareExtension = VideoExtension.WebM };
         var export = Export(Path.Combine(_output.Path, "video.mp4"), settings, check);
 
@@ -233,7 +235,7 @@ public sealed class ContainerExportTests : IDisposable
         var result = await export.SaveAsync(_range, _streams, null, null);
 
         // Assert.
-        Assert.Contains(video.Encoder, error.Message);
+        Assert.Contains(video.Encoder.Name, error.Message);
         Assert.Equal(video.Encoder, result.UnavailableEncoder);
         Assert.Empty(Directory.GetFiles(_output.Path));
     }

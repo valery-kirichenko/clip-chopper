@@ -67,10 +67,10 @@ public static class VideoArguments
         }
 
         var filter = filters.Count == 0 ? "" : $" -vf {string.Join(",", filters)}";
-        var speed = settings.Encoder == "libvpx-vp9" ? "-cpu-used" : "-preset";
+        var encoder = settings.Encoder;
         var useTag = (container == VideoExtension.Mp4 || container == VideoExtension.Mov)
-            && settings.Encoder is "hevc_nvenc" or "libx265";
+            && encoder.Codec == VideoCodec.Hevc;
         var tag = useTag ? " -tag:v hvc1" : "";
-        return $"-c:v {settings.Encoder}{tag} {speed} {settings.Preset}{filter} -b:v {bitrate}";
+        return $"-c:v {encoder.Name}{tag} {encoder.PresetOption} {settings.Preset}{filter} -b:v {bitrate}";
     }
 }
