@@ -28,9 +28,11 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         };
         var preferences = new AdvancedSavePreferences(app, _file);
 
-        preferences.SetEncoder("libx265");
-        Assert.Equal(manual, preferences.Settings.Video.Preset);
-        preferences.SetEncoder("hevc_nvenc");
+        var draft = preferences.CreateDraft();
+        draft.SetEncoder("libx265");
+        Assert.Equal(manual, draft.Settings.Video.Preset);
+        draft.SetEncoder("hevc_nvenc");
+        Assert.True(preferences.TrySaveAsDefault(draft));
 
         var saved = _file.LoadAsUser().VideoSettings;
         Assert.Equal("hevc_nvenc", saved.Encoder);
@@ -42,43 +44,95 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     public void KeepAsIsOverridesTheShareChoiceWithoutChangingIt()
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        preferences.SetVideo(preferences.Settings.Video with { Reencode = true });
-        preferences.SetShare(new ShareSettings(SeparateFile: true, UseTrimmedFile: true));
-        Assert.Equal(SaveMode.ShareFromTrim, preferences.Settings.Mode);
+        var draft = preferences.CreateDraft();
+        draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        draft.SetShare(new ShareSettings(SeparateFile: true, UseTrimmedFile: true));
+        Assert.Equal(SaveMode.ShareFromTrim, draft.Settings.Mode);
 
-        preferences.SetShare(preferences.Settings.Share with { SeparateFile = false });
-        Assert.Equal(SaveMode.ShareOnly, preferences.Settings.Mode);
-        preferences.SetVideo(preferences.Settings.Video with { Reencode = false });
-        Assert.Equal(SaveMode.Trim, preferences.Settings.Mode);
+        draft.SetShare(draft.Settings.Share with { SeparateFile = false });
+        Assert.Equal(SaveMode.ShareOnly, draft.Settings.Mode);
+        draft.SetVideo(draft.Settings.Video with { Reencode = false });
+        Assert.Equal(SaveMode.Trim, draft.Settings.Mode);
 
-        var restarted = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        var restarted = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
         restarted.SetVideo(restarted.Settings.Video with { Reencode = true });
         restarted.SetShare(restarted.Settings.Share with { SeparateFile = true });
         Assert.Equal(SaveMode.ShareFromTrim, restarted.Settings.Mode);
     }
 
     [Fact]
-    public void SavingShareOptionsDoesNotClearAFailedFolderChange()
+    public void OnlyAnExplicitDefaultChangesQuickSaveAndItNeverIncludesTrackNumbers()
     {
+        File.WriteAllText(_folder.FilePath, """
+            {
+              "UserSettings": {
+                "Editor": { "StartupVolume": 17 },
+                "Saving": { "SaveHistoryEnabled": true, "Other": "keep" }
+              },
+              "UserSettings:Saving:OutputExtension": ".mov",
+              "VideoSettings:Height": 480,
+              "AudioSettings": { "Mode": "Copy" }
+            }
+            """);
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        preferences.SetOutputExtension(VideoExtension.Mkv);
+        var original = preferences.Settings;
+        var before = File.ReadAllText(_folder.FilePath);
+        var draft = preferences.CreateDraft();
+        draft.SetVideo(original.Video with { Height = 720 });
+        draft.SetOutputExtension(VideoExtension.Mkv);
+        draft.SetOutputFolder(_folder.Path);
+        draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
+        draft.SetAudioMode(AudioMode.MixSelected);
+        draft.SelectTracks([1, 3]);
+        draft.SetNaming(original.Naming with { TrimTemplate = "Cut <FILENAME>" });
+
+        Assert.Equal(original, preferences.Settings);
+        Assert.Equal(original, preferences.CreateDraft().Settings);
+        Assert.Equal(before, File.ReadAllText(_folder.FilePath));
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        Assert.Equal([1, 3], draft.Settings.Audio.StreamIndices);
+        var expected = draft.Settings with
+        {
+            Video = draft.Settings.Video with { Height = 720 },
+            Audio = new AudioSelection(AudioMode.MixSelected, []),
+        };
+        Assert.Equal(expected, preferences.Settings);
+        draft.Settings.Video.Height = 1080;
+        Assert.Equal(720, preferences.Settings.Video.Height);
+
+        var app = new SettingsFile(_folder.Path).LoadAsUser();
+        Assert.Equal(17, app.UserSettings.Editor.StartupVolume);
+        Assert.True(app.UserSettings.Saving.SaveHistoryEnabled);
+        Assert.Equal(expected, new AdvancedSavePreferences(app, _file).Settings);
+        using var saved = JsonDocument.Parse(File.ReadAllText(_folder.FilePath));
+        Assert.Equal("keep", saved.RootElement.GetProperty("UserSettings").GetProperty("Saving").GetProperty("Other").GetString());
+        Assert.False(saved.RootElement.GetProperty("AudioSettings").TryGetProperty("StreamIndices", out _));
+    }
+
+    [Fact]
+    public void FailedReplacementKeepsTheWholeProfileAndAllowsRetry()
+    {
+        Assert.True(_file.TrySaveOutput(VideoExtension.Mov, null));
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var original = preferences.Settings;
+        var before = File.ReadAllText(_folder.FilePath);
+        var draft = preferences.CreateDraft();
+        draft.SetVideo(original.Video with { Reencode = !original.Video.Reencode });
+        draft.SetOutputFolder(_folder.Path);
+        draft.SetOutputExtension(VideoExtension.Mkv);
+        draft.SetAudioMode(AudioMode.Selected);
+        draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
         using (File.OpenRead(_folder.FilePath))
         {
-            preferences.SetOutputFolder(_folder.Path);
-            Assert.True(preferences.HasUnsavedOutput);
-            Assert.Equal(_folder.Path, preferences.Settings.OutputFolder);
+            Assert.False(preferences.TrySaveAsDefault(draft));
         }
 
-        var share = preferences.Settings.Share;
-        preferences.SetShare(share with { SeparateFile = !share.SeparateFile });
-        Assert.Equal(preferences.Settings.Share, _file.LoadAsUser().ShareSettings);
-        Assert.True(preferences.HasUnsavedOutput);
-
-        preferences.SetOutputFolder(_folder.Path);
-        Assert.False(preferences.HasUnsavedOutput);
-        var saved = _file.LoadAsUser().UserSettings.Saving;
-        Assert.Equal(_folder.Path, saved.OutputFolder);
-        Assert.Equal(VideoExtension.Mkv, saved.OutputExtension);
+        Assert.Equal(original, preferences.Settings);
+        Assert.Equal(before, File.ReadAllText(_folder.FilePath));
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        Assert.Equal(draft.Settings, preferences.Settings);
+        Assert.Equal(draft.Settings, new AdvancedSavePreferences(_file.LoadAsUser(), _file).Settings);
     }
 
     [Fact]
@@ -108,16 +162,17 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Equal(0, app.UserSettings.Editor.StartupVolume);
         Assert.Equal(SeekingMode.Always, app.UserSettings.Editor.PreciseSeeking);
         var preferences = new AdvancedSavePreferences(app, _file);
-        preferences.SetOutputExtension(VideoExtension.Mkv);
-        preferences.SetOutputFolder(_folder.Path);
-        preferences.SetAudioMode(AudioMode.Selected);
-        preferences.SelectTracks([2]);
-        preferences.SetShare(new ShareSettings(false, true));
-        preferences.SetNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore));
-        preferences.SaveNaming();
-        preferences.SetNaming(preferences.Settings.Naming with { TrimTemplate = "<UNKNOWN>" });
-        Assert.NotNull(preferences.NamingError);
-        Assert.Equal(720, preferences.Settings.Video.Height);
+        var draft = preferences.CreateDraft();
+        draft.SetOutputExtension(VideoExtension.Mkv);
+        draft.SetOutputFolder(_folder.Path);
+        draft.SetAudioMode(AudioMode.Selected);
+        draft.SelectTracks([2]);
+        draft.SetShare(new ShareSettings(false, true));
+        draft.SetNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore));
+        Assert.True(preferences.TrySaveAsDefault(draft));
+        draft.SetNaming(draft.Settings.Naming with { TrimTemplate = "<UNKNOWN>" });
+        Assert.NotNull(draft.NamingError);
+        Assert.Equal(720, draft.Settings.Video.Height);
 
         preferences.SetHistoryEnabled(true);
         Assert.True(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
@@ -125,11 +180,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.Null(preferences.Settings.HistoryDirectory);
         Assert.False(_file.LoadAsUser().UserSettings.Saving.SaveHistoryEnabled);
         var expected = new AdvancedSavePreferences(defaults, _file);
-        expected.SelectTracks(preferences.Settings.Audio.StreamIndices);
-        Assert.Equal([2], preferences.Settings.Audio.StreamIndices);
         Assert.Equal(expected.Settings, preferences.Settings);
-        Assert.Null(preferences.NamingError);
-        preferences.SaveNaming();
+        Assert.Null(preferences.CreateDraft().NamingError);
 
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         var expectedApp = defaults with
@@ -175,8 +227,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void ResetClearsThePendingHistoryChangeAfterAWriteFailure()
     {
+        Assert.True(_file.TrySaveOutput(VideoExtension.Mkv, null));
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        preferences.SetOutputExtension(VideoExtension.Mkv);
         using (File.OpenRead(_folder.FilePath))
         {
             preferences.SetHistoryEnabled(true);
@@ -191,26 +243,20 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [Fact]
     public void FailedResetPreservesTheCurrentProfileAndUnsavedChanges()
     {
+        Assert.True(_file.TrySaveOutput(VideoExtension.Mkv, null));
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
-        preferences.SetOutputExtension(VideoExtension.Mkv);
         var saved = File.ReadAllText(_folder.FilePath);
         using (File.OpenRead(_folder.FilePath))
         {
-            preferences.SetAudioMode(AudioMode.Copy);
-            preferences.SetVideo(preferences.Settings.Video with { Height = 720 });
-            preferences.SetOutputFolder(_folder.Path);
+            preferences.SetHistoryEnabled(true);
             var before = preferences.Settings;
             Assert.Null(preferences.TryResetPreferences());
             Assert.Equal(before, preferences.Settings);
-            Assert.True(preferences.HasUnsavedAudio);
-            Assert.True(preferences.HasUnsavedVideo);
             Assert.True(preferences.HasUnsavedOutput);
         }
 
         Assert.Equal(saved, File.ReadAllText(_folder.FilePath));
         Assert.NotNull(preferences.TryResetPreferences());
-        Assert.False(preferences.HasUnsavedAudio);
-        Assert.False(preferences.HasUnsavedVideo);
         Assert.False(preferences.HasUnsavedOutput);
     }
 

@@ -18,7 +18,6 @@
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
         </StackPanel>
-        <TextBlock x:Name="AudioError" TextWrapping="Wrap" Visibility="Collapsed"/>
         <TextBlock Text="These choices apply only to the share copy. The trim keeps all audio tracks. The full mix includes microphone audio."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>

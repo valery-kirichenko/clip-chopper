@@ -70,7 +70,6 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Audio");
         advanced.SelectOption("Keep only selected tracks...");
         advanced.SelectTrack(index: 1, count: 2);
-        advanced.Close();
 
         var trim = Save(app, settings);
         using var original = Probe(trim);
@@ -124,7 +123,6 @@ public sealed class ShareSaveTests
         Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
         advanced.ShowCommands();
         Assert.Contains("[0:1][0:3]amix=inputs=2", advanced.WaitForText("Commands"));
-        advanced.Close();
 
         var trim = Save(app, settings, "selected.mkv");
         using var original = Probe(trim);
@@ -155,6 +153,7 @@ public sealed class ShareSaveTests
             advanced.SelectTab("Audio");
             advanced.SelectOption(selected);
             advanced.SelectTrack(index: 0, count: 1);
+            advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
         }
 
@@ -181,7 +180,6 @@ public sealed class ShareSaveTests
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
         advanced.SelectOption("Keep as is");
-        advanced.Close();
 
         var trim = Save(app, settings);
         using var share = Probe(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")));
@@ -218,7 +216,6 @@ public sealed class ShareSaveTests
         {
             advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
         }
-        advanced.Close();
 
         // The MKV trim starts at the preceding keyframe, half a second before this mark.
         const int offset = 500;
@@ -255,7 +252,6 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Audio");
         advanced.SelectOption("Keep only selected tracks...");
         advanced.SelectTrack(index: 1, count: 2);
-        advanced.Close();
 
         var trim = Save(app, settings, "selected.mkv");
         AssertAudioTones(Assert.Single(Directory.GetFiles(settings.Path, "Converted_*.mp4")), includeFirstTrack: false);
@@ -275,6 +271,7 @@ public sealed class ShareSaveTests
             advanced.SelectOption("WEBM");
             advanced.SelectVideoValue("ShareSource", "Finished trim from its first frame");
             advanced.ToggleSeparateFile();
+            advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
         }
 
@@ -339,7 +336,6 @@ public sealed class ShareSaveTests
         advanced.SelectOption("Keep as is (faster)");
         advanced.SelectTab("Output");
         Assert.Contains("only the trim", advanced.ShareHint);
-        advanced.Close();
 
         var trim = Save(app, settings);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));

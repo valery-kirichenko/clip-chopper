@@ -579,7 +579,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
         }
-        _preferences.SelectTracks([]);
+        _advancedSaveWindow?.Draft.SelectTracks([]);
     }
 
     /// <summary>
@@ -716,29 +716,38 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         return result == null ? null : new PickedFile(result.Path);
     }
 
-    private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: false);
+    private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: false, window: null);
 
-    private async void SaveAs_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: true);
+    private async void SaveAs_Click(object sender, RoutedEventArgs e) => await SaveAsync(saveAs: true, _advancedSaveWindow);
 
     private Task<ExportPreview> PreviewAsync()
     {
-        if (!SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
+        if (_advancedSaveWindow == null || !SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
         {
             throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
         }
 
-        _previewExport = new ClipExport(video, _preferences.Settings, CropButton.IsChecked == true, _encoders, App.Operations);
+        _previewExport = new ClipExport(
+            video,
+            _advancedSaveWindow.Draft.Settings,
+            CropButton.IsChecked == true,
+            _encoders,
+            App.Operations
+        );
         return _previewExport.PreviewAsync(EncodingRange.FromSelection(fragment), ReadStreams(), ReadCrop());
     }
 
-    private async Task SaveAsync(bool saveAs)
+    private async Task SaveAsync(bool saveAs, AdvancedSaveWindow? window)
     {
         if (!CanUpdateSaveControls || !SaveAction.IsEnabled || _clip.Source is not { } video || _clip.Range is not { } fragment)
         {
+            window?.ShowStatus("Open a recording and wait for any active save to finish.");
             return;
         }
 
-        var settings = _preferences.Settings;
+        AdvancedSaveSettings CurrentSettings() => window?.Draft.Settings ?? _preferences.Settings;
+
+        var settings = CurrentSettings();
         var cropping = CropButton.IsChecked == true;
         var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
             ? _previewExport
@@ -765,7 +774,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                     ExportStatus.EndProgress();
                 }
                 if (!CanUpdateSaveControls || _clip.Source != video || _clip.Range != fragment ||
-                    settings != _preferences.Settings || cropping != (CropButton.IsChecked == true) ||
+                    (window != null && window != _advancedSaveWindow) || settings != CurrentSettings() ||
+                    cropping != (CropButton.IsChecked == true) ||
                     range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
                 {
                     App.Operations.Cancelled(Operation.Save);
@@ -777,7 +787,14 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 }
 
                 App.Operations.Failed(Operation.Save, FailureReason.EncoderUnavailable);
-                await ShowEncoderErrorAsync(missing, trimmed: false, export);
+                if (window == null)
+                {
+                    await ShowEncoderErrorAsync(missing, trimmed: false, export);
+                }
+                else
+                {
+                    window.ShowStatus(_encoders.Failure ?? $"The encoder {missing} is unavailable. Check the Video tab.");
+                }
                 return false;
             }
 
@@ -802,6 +819,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             }
 
             _previewExport = null;
+            window?.Close();
             var session = new ExportSession(ExportStatus, export);
             _activeExport = session;
             var result = await session.RunAsync(range, ReadStreams(), crop, selection);
@@ -977,8 +995,13 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         if (_advancedSaveWindow == null)
         {
             _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders, PreviewAsync);
+            _advancedSaveWindow.SaveRequested += async window => await SaveAsync(saveAs: false, window);
             _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
-            _advancedSaveWindow.Closed += (_, _) => _advancedSaveWindow = null;
+            _advancedSaveWindow.Closed += (_, _) =>
+            {
+                _previewExport = null;
+                _advancedSaveWindow = null;
+            };
         }
 
         ShowSecondaryWindow(_advancedSaveWindow, EditorDefaults.AdvancedSaveWidth, EditorDefaults.AdvancedSaveHeight);

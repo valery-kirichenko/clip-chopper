@@ -15,13 +15,11 @@ public sealed partial class AdvancedSaveOutputPage : Page
     public AdvancedSaveOutputPage()
     {
         InitializeComponent();
-        SaveError.Text = $"{AppConstants.DisplayName} could not update {SettingsFile.FileName}. This choice applies only until you exit.";
-        SaveHint.Text = "To choose a different location or name for one clip, select Save as.";
     }
 
-    internal void SetOutput(AdvancedSavePreferences preferences, WindowId owner)
+    internal void SetOutput(AdvancedSaveDraft draft, WindowId owner)
     {
-        var settings = preferences.Settings;
+        var settings = draft.Settings;
         FileTypes.Items.Add("Same as source");
         FileTypes.SelectedIndex = 0;
         foreach (var extension in VideoExtension.All)
@@ -35,10 +33,10 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
         SeparateFile.IsChecked = settings.Share.SeparateFile;
         ShareSource.SelectedIndex = settings.Share.UseTrimmedFile ? 1 : 0;
-        SetNames(preferences);
-        ShowOutput(preferences);
-        SeparateFile.Click += (_, _) => SaveShare();
-        ShareSource.SelectionChanged += (_, _) => SaveShare();
+        SetNames(draft);
+        ShowOutput(draft);
+        SeparateFile.Click += (_, _) => UpdateShare();
+        ShareSource.SelectionChanged += (_, _) => UpdateShare();
         FileTypes.SelectionChanged += (_, _) =>
         {
             var index = FileTypes.SelectedIndex;
@@ -48,8 +46,8 @@ public sealed partial class AdvancedSaveOutputPage : Page
             }
 
             VideoExtension? extension = index > 0 ? VideoExtension.All[index - 1] : null;
-            preferences.SetOutputExtension(extension);
-            ShowOutput(preferences);
+            draft.SetOutputExtension(extension);
+            ShowOutput(draft);
         };
 
         ChooseFolder.Click += async (_, _) =>
@@ -73,60 +71,48 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
             if (path != null && IsLoaded)
             {
-                preferences.SetOutputFolder(path);
-                ShowOutput(preferences);
+                draft.SetOutputFolder(path);
+                ShowOutput(draft);
             }
         };
         UseSourceFolder.Click += (_, _) =>
         {
             FolderError.Visibility = Visibility.Collapsed;
-            preferences.SetOutputFolder(null);
-            ShowOutput(preferences);
+            draft.SetOutputFolder(null);
+            ShowOutput(draft);
         };
 
-        void SaveShare()
+        void UpdateShare()
         {
             var share = new ShareSettings(SeparateFile.IsChecked == true, ShareSource.SelectedIndex == 1);
-            preferences.SetShare(share);
-            ShowOutput(preferences);
+            draft.SetShare(share);
+            ShowOutput(draft);
         }
     }
 
-    private void SetNames(AdvancedSavePreferences preferences)
+    private void SetNames(AdvancedSaveDraft draft)
     {
-        var naming = preferences.Settings.Naming;
+        var naming = draft.Settings.Naming;
         TrimTemplate.Text = naming.TrimTemplate;
         ShareTemplate.Text = naming.ShareTemplate;
         DuplicateSuffix[] suffixes = [DuplicateSuffix.Parentheses, DuplicateSuffix.Underscore];
         DuplicateSuffixBox.SelectedIndex = Array.IndexOf(suffixes, naming.Suffix);
         TrimTemplate.TextChanged += (_, _) => UpdateNames();
         ShareTemplate.TextChanged += (_, _) => UpdateNames();
-        TrimTemplate.LostFocus += (_, _) => CommitNames();
-        ShareTemplate.LostFocus += (_, _) => CommitNames();
-        DuplicateSuffixBox.SelectionChanged += (_, _) =>
-        {
-            UpdateNames();
-            CommitNames();
-        };
+        DuplicateSuffixBox.SelectionChanged += (_, _) => UpdateNames();
 
         void UpdateNames()
         {
             var index = DuplicateSuffixBox.SelectedIndex;
             var suffix = index < 0 ? DuplicateSuffix.Unknown : suffixes[index];
-            preferences.SetNaming(new NamingSettings(TrimTemplate.Text, ShareTemplate.Text, suffix));
-            ShowNamingError(preferences);
-        }
-
-        void CommitNames()
-        {
-            preferences.SaveNaming();
-            ShowOutput(preferences);
+            draft.SetNaming(new NamingSettings(TrimTemplate.Text, ShareTemplate.Text, suffix));
+            ShowNamingError(draft);
         }
     }
 
-    private void ShowNamingError(AdvancedSavePreferences preferences)
+    private void ShowNamingError(AdvancedSaveDraft draft)
     {
-        var error = preferences.NamingError;
+        var error = draft.NamingError;
         NamingError.Text = error ?? string.Empty;
         NamingError.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -151,15 +137,12 @@ public sealed partial class AdvancedSaveOutputPage : Page
         };
     }
 
-    private void ShowOutput(AdvancedSavePreferences preferences)
+    private void ShowOutput(AdvancedSaveDraft draft)
     {
-        var settings = preferences.Settings;
+        var settings = draft.Settings;
         ShowShareMode(settings);
-        ShowNamingError(preferences);
+        ShowNamingError(draft);
         OutputFolder.Text = settings.OutputFolder ?? "Same folder as the source video";
         UseSourceFolder.IsEnabled = settings.OutputFolder != null;
-        var failed = preferences.HasUnsavedOutput;
-        SaveError.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
-        SaveHint.Visibility = failed ? Visibility.Collapsed : Visibility.Visible;
     }
 }

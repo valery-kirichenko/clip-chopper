@@ -78,7 +78,7 @@ public sealed class AdvancedSaveTests
         const string videoHeading = "Video quality";
         const string audioHeading = "Audio tracks";
         Assert.True(advanced.ShowsOnlyHeading(videoHeading, audioHeading));
-        Assert.False(advanced.HasSaveButton);
+        Assert.True(advanced.HasSaveButton);
 
         advanced.SelectTab("Audio");
         Assert.True(advanced.ShowsOnlyHeading(audioHeading, videoHeading));
@@ -86,7 +86,7 @@ public sealed class AdvancedSaveTests
         advanced.SelectTab("Output");
         Assert.True(advanced.IsOptionSelected("Same as source"));
         Assert.True(advanced.ShowsOnlyHeading("Output file", audioHeading));
-        Assert.False(advanced.HasSaveButton);
+        Assert.True(advanced.HasSaveButton);
 
         app.Page.SeekTo(TestClipFixture.StartMs);
         app.Page.MarkStart(TestClipFixture.StartMs);
@@ -150,6 +150,7 @@ public sealed class AdvancedSaveTests
             Assert.Contains($"-preset {preset}", preview);
             Assert.Contains($"fps={frameRate},scale=-2:{height}", preview);
             Assert.Contains($"-b:v {bitrate}k", preview);
+            advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
         }
 
@@ -172,25 +173,28 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void KeepsTheVideoProfileInMemoryWhenTheSettingsFileIsDamaged()
+    public void FailedDefaultKeepsTheOldProfileAndLeavesTheDraftOpenForRetry()
     {
         using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true}}""");
         using var app = _clip.OpenInAppWithSettings(settings.Path);
-        const string invalid = "{";
-        File.WriteAllText(settings.FilePath, invalid);
         var advanced = app.OpenAdvancedSave();
+        var original = advanced.VideoOptions;
         advanced.SelectOption("Keep as is (faster)");
-        Assert.True(advanced.HasControl("VideoError"));
+        using (File.OpenRead(settings.FilePath))
+        {
+            advanced.TrySaveAsDefault();
+            Assert.Contains("Could not update", advanced.WaitForText("SaveStatus"));
+            Assert.Equal("-c:v copy", advanced.VideoOptions);
+        }
         advanced.Close();
-
         var reopened = app.OpenAdvancedSave();
-        Assert.True(reopened.HasControl("VideoError"));
-        Assert.Equal("-c:v copy", reopened.VideoOptions);
-        Assert.Equal(invalid, File.ReadAllText(settings.FilePath));
+        Assert.Equal(original, reopened.VideoOptions);
+        Assert.True(new SettingsFile(settings.Path).LoadAsUser().VideoSettings.Reencode);
     }
 
     [UiFact]
-    public void AudioSelectionSurvivesReopeningAdvancedSaveForTheSameClip()
+    public void ClosingDropsTheTrackSelectionEvenForTheSameClip()
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
         using var app = clip.OpenInApp();
@@ -209,8 +213,9 @@ public sealed class AdvancedSaveTests
 
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Audio");
-        Assert.True(reopened.IsOptionSelected(selected));
-        Assert.Equal([false, true], reopened.SelectedTracks(2));
+        Assert.False(reopened.IsOptionSelected(selected));
+        reopened.SelectOption(selected);
+        Assert.Equal([false, false], reopened.SelectedTracks(2));
     }
 
     [UiTheory]
@@ -224,7 +229,8 @@ public sealed class AdvancedSaveTests
         const string next = "single-track.mp4";
         var folder = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("The test clip has no folder.");
         File.Copy(_clip.ClipPath, Path.Combine(folder, next));
-        using var app = clip.OpenInApp();
+        using var settings = new TestSettingsFolder();
+        using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Audio");
         advanced.SelectOption(mode);
@@ -233,6 +239,7 @@ public sealed class AdvancedSaveTests
 
         if (closeBeforeSwitch)
         {
+            advanced.SaveAsDefault();
             advanced.Close();
         }
 
@@ -280,6 +287,7 @@ public sealed class AdvancedSaveTests
         if (crop)
         {
             advanced.SelectOption("Keep as is (faster)");
+            advanced.SaveAsDefault();
         }
         advanced.Close();
         if (crop)
@@ -324,6 +332,7 @@ public sealed class AdvancedSaveTests
             advanced.SelectOption(fileType);
             advanced.SelectTab("Video");
             advanced.SelectOption("Keep as is (faster)");
+            advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow(), "Closing the main window must exit the app.");
         }
 
@@ -339,54 +348,48 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
-    public void WarnsAboutAnUnsavedChoiceAfterReopeningOutput()
+    public void CancelDropsAnUnsavedFileTypeAfterCancellingSaveAs()
     {
-        const string invalid = "{";
         using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
         using var app = _clip.OpenInAppWithSettings(settings.Path);
-        File.WriteAllText(settings.FilePath, invalid);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
         advanced.SelectOption("MKV");
-        Assert.True(advanced.HasControl("SaveError"));
-        advanced.Close();
-        Assert.Equal(invalid, File.ReadAllText(settings.FilePath));
-        File.Delete(settings.FilePath);
-
-        var reopened = app.OpenAdvancedSave();
-        reopened.SelectTab("Output");
-        Assert.True(reopened.IsOptionSelected("MKV"));
-        Assert.True(reopened.HasControl("SaveError"));
-        Assert.False(File.Exists(settings.FilePath));
-        reopened.SelectOption("MOV");
-        Assert.True(reopened.HasControl("SaveHint"));
-        Assert.True(File.Exists(settings.FilePath));
-    }
-
-    [UiFact]
-    public void SaveUsesTheCurrentFileTypeWhileAdvancedSaveIsOpenAndAfterItCloses()
-    {
-        const string fileType = "MKV";
-        using var app = _clip.OpenInApp();
-        var advanced = app.OpenAdvancedSave();
-        advanced.SelectOption("Keep as is (faster)");
-        advanced.SelectTab("Output");
-        advanced.SelectOption(fileType);
 
         var current = app.OpenPicker(PickerButton.SaveClip);
         var currentType = current.ReadFileType();
         current.Cancel();
         Assert.Contains("*.mkv", currentType, StringComparison.OrdinalIgnoreCase);
-        advanced.Close();
+        advanced.Cancel();
 
         var picker = app.OpenPicker(PickerButton.SaveClip);
         var selectedType = picker.ReadFileType();
         picker.Cancel();
-
-        Assert.Equal(currentType, selectedType);
+        Assert.Contains("*.mp4", selectedType, StringComparison.OrdinalIgnoreCase);
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Output");
-        Assert.True(reopened.IsOptionSelected(fileType));
+        Assert.True(reopened.IsOptionSelected("Same as source"));
+    }
+
+    [UiFact]
+    public void ChangingRecordingsInvalidatesThePreviewAndRefreshUsesTheNewName()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
+        const string next = "another.mp4";
+        clip.CopyClipAs(next);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Preview");
+        Assert.Equal($"Trimmed {clip.FileName}", advanced.WaitForText("TrimName"));
+
+        app.Page.SelectFile(next);
+        app.Page.WaitUntilAudioTracksLoaded(UiTiming.Timeout);
+        Assert.Contains("Refresh", advanced.WaitForText("PreviewStatus"));
+        advanced.RefreshPreview();
+        Assert.Equal($"Trimmed {next}", advanced.WaitForText("TrimName"));
     }
 
     private static void MoveEditor(ClipChopperApp app, Screen screen)

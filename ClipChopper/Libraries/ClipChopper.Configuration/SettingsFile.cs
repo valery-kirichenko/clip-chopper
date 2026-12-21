@@ -161,15 +161,32 @@ public sealed partial class SettingsFile
             : null;
     }
 
-    internal bool TrySaveNaming(NamingSettings naming)
+    internal bool TrySaveProfile(AdvancedSaveSettings profile)
     {
-        return TrySave(nameof(NamingSettings), new JsonObject
+        if (!profile.Video.IsValid() || !Enum.IsDefined(profile.Audio.Mode) || profile.Naming.ValidationError() != null ||
+            profile.OutputFolder is { } folder && !SettingsPaths.IsAbsoluteFolder(folder))
         {
-            [nameof(NamingSettings.TrimTemplate)] = naming.TrimTemplate,
-            [nameof(NamingSettings.ShareTemplate)] = naming.ShareTemplate,
-            [nameof(NamingSettings.Suffix)] = naming.Suffix.ToString(),
+            return false;
+        }
+
+        return TryUpdate(settings =>
+        {
+            var output = OutputChoices(profile.OutputExtension, profile.OutputFolder);
+            var naming = new JsonObject
+            {
+                [nameof(NamingSettings.TrimTemplate)] = profile.Naming.TrimTemplate,
+                [nameof(NamingSettings.ShareTemplate)] = profile.Naming.ShareTemplate,
+                [nameof(NamingSettings.Suffix)] = profile.Naming.Suffix.ToString(),
+            };
+            return UpdateUser(settings, nameof(UserSettings.Saving), output)
+                && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(profile.Video)!.AsObject())
+                && UpdateSection(settings, nameof(AudioSettings), AudioChoices(profile.Audio.Mode))
+                && UpdateSection(settings, nameof(ShareSettings), JsonSerializer.SerializeToNode(profile.Share)!.AsObject())
+                && UpdateSection(settings, nameof(NamingSettings), naming);
         });
     }
+
+    private static JsonObject AudioChoices(AudioMode mode) => new() { [nameof(AudioSettings.Mode)] = mode.ToString() };
 
     public bool TrySaveShare(ShareSettings share)
     {
@@ -178,7 +195,7 @@ public sealed partial class SettingsFile
 
     public bool TrySaveAudio(AudioMode mode)
     {
-        return Enum.IsDefined(mode) && TrySave(nameof(AudioSettings), new JsonObject { [nameof(AudioSettings.Mode)] = mode.ToString() });
+        return Enum.IsDefined(mode) && TrySave(nameof(AudioSettings), AudioChoices(mode));
     }
 
     public bool TrySaveVideo(VideoSettings video)
@@ -234,29 +251,31 @@ public sealed partial class SettingsFile
 
     private bool TrySave(string section, JsonObject changes)
     {
-        return TryUpdate(settings =>
+        return TryUpdate(settings => UpdateSection(settings, section, changes));
+    }
+
+    private static bool UpdateSection(JsonObject settings, string section, JsonObject changes)
+    {
+        if (settings[section] is not JsonObject options)
         {
-            if (settings[section] is not JsonObject options)
+            // A partial update cannot repair a damaged section.
+            if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings)
+                or nameof(AudioSettings) or nameof(ShareSettings) or nameof(NamingSettings)))
             {
-                // A partial update cannot repair a damaged section.
-                if (settings[section] != null && section is not (nameof(WindowSettings) or nameof(VideoSettings)
-                    or nameof(AudioSettings) or nameof(ShareSettings) or nameof(NamingSettings)))
-                {
-                    return false;
-                }
-
-                options = new JsonObject();
-                settings[section] = options;
+                return false;
             }
 
-            foreach (var (key, value) in changes)
-            {
-                settings.Remove(ConfigurationPath.Combine(section, key));
-                options[key] = value?.DeepClone();
-            }
+            options = new JsonObject();
+            settings[section] = options;
+        }
 
-            return true;
-        });
+        foreach (var (key, value) in changes)
+        {
+            settings.Remove(ConfigurationPath.Combine(section, key));
+            options[key] = value?.DeepClone();
+        }
+
+        return true;
     }
 
     private bool TryUpdate(Func<JsonObject, bool> update)

@@ -11,7 +11,7 @@
         <MicaBackdrop/>
     </Window.SystemBackdrop>
 
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,*,Auto">
         <Grid.Resources>
             <converters:BoolToVisibilityConverter x:Key="TabVisibility"/>
         </Grid.Resources>
@@ -37,5 +37,13 @@
                 </Grid>
             </ScrollViewer>
         </NavigationView>
+        <StackPanel Grid.Row="2" Spacing="8" Padding="24,12,24,16" Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <TextBlock x:Name="SaveStatus" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Button x:Name="SaveDefault" Content="Save as default" HorizontalAlignment="Left"/>
+                <Button x:Name="SaveOnce" Grid.Column="1" Content="Save" MinWidth="88" Style="{StaticResource AccentButtonStyle}"/>
+                <Button x:Name="Cancel" Grid.Column="2" Content="Cancel" MinWidth="88"/>
+            </Grid>
+        </StackPanel>
     </Grid>
 </Window>

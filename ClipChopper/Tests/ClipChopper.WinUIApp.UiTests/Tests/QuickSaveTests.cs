@@ -136,6 +136,33 @@ public sealed class QuickSaveTests
     }
 
     [UiFact]
+    public void AdvancedSaveExportsThePreviewOnceWhileQuickSaveKeepsItsProfile()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        File.WriteAllText(settings.FilePath, """
+            {"VideoSettings":{"Reencode":false},"NamingSettings":{"TrimTemplate":"Quick"}}
+            """);
+        var directory = Path.GetDirectoryName(clip.ClipPath)!;
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Output");
+        advanced.SelectOption("MKV");
+        advanced.SetTemplate("TrimTemplate", "Once");
+        advanced.SelectTab("Preview");
+        Assert.Equal("Once.mkv", advanced.WaitForText("TrimName"));
+        SaveAndWait(app, Path.Combine(directory, "Quick.mp4"));
+        advanced.Save();
+        WaitForSave(app, Path.Combine(directory, "Once.mkv"));
+
+        SaveAndWait(app, Path.Combine(directory, "Quick (1).mp4"));
+        Assert.Single(Directory.GetFiles(directory, "*.mkv"));
+        var saved = new SettingsFile(settings.Path).LoadAsUser();
+        Assert.Equal("Quick", saved.NamingSettings.TrimTemplate);
+        Assert.Null(saved.UserSettings.Saving.OutputExtension);
+    }
+
+    [UiFact]
     public void OutputFolderSurvivesRestartAndCanReturnToTheSource()
     {
         using var settings = new TestSettingsFolder();
@@ -150,6 +177,8 @@ public sealed class QuickSaveTests
             output.SelectOption("MKV");
             app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
             Retry.WhileFalse(() => output.HasControl("UseSourceFolder"), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+            output.SaveAsDefault();
+            Assert.Empty(Directory.GetFiles(folder.Path));
             Assert.True(app.CloseMainWindow());
         }
 
@@ -164,6 +193,7 @@ public sealed class QuickSaveTests
         var advanced = restarted.OpenAdvancedSave();
         advanced.SelectTab("Output");
         advanced.UseSourceFolder();
+        advanced.SaveAsDefault();
         advanced.Close();
         var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving;
         Assert.Null(saved.OutputFolder);
@@ -229,6 +259,7 @@ public sealed class QuickSaveTests
             Assert.Contains("Trim", output.WaitForText("NamingError"));
             output.SetTemplate("TrimTemplate", "game");
             output.SetTemplate("ShareTemplate", "game");
+            output.SaveAsDefault();
             output.Close();
         }
 

@@ -45,12 +45,14 @@ public sealed partial class SettingsFile
             return false;
         }
 
-        return TrySaveUser(nameof(UserSettings.Saving), new JsonObject
-        {
-            [nameof(SavingSettings.OutputExtension)] = extension?.Suffix,
-            [nameof(SavingSettings.OutputFolder)] = folder,
-        });
+        return TrySaveUser(nameof(UserSettings.Saving), OutputChoices(extension, folder));
     }
+
+    private static JsonObject OutputChoices(VideoExtension? extension, string? folder) => new()
+    {
+        [nameof(SavingSettings.OutputExtension)] = extension?.Suffix,
+        [nameof(SavingSettings.OutputFolder)] = folder,
+    };
 
     private static void ResetUserChoices(JsonObject settings)
     {
@@ -84,28 +86,30 @@ public sealed partial class SettingsFile
 
     private bool TrySaveUser(string section, JsonObject changes)
     {
-        return TryUpdate(settings =>
+        return TryUpdate(settings => UpdateUser(settings, section, changes));
+    }
+
+    private static bool UpdateUser(JsonObject settings, string section, JsonObject changes)
+    {
+        const string root = nameof(UserSettings);
+        settings[root] ??= new JsonObject();
+        if (settings[root] is not JsonObject user)
         {
-            const string root = nameof(UserSettings);
-            settings[root] ??= new JsonObject();
-            if (settings[root] is not JsonObject user)
-            {
-                return false;
-            }
+            return false;
+        }
 
-            user[section] ??= new JsonObject();
-            if (user[section] is not JsonObject options)
-            {
-                return false;
-            }
+        user[section] ??= new JsonObject();
+        if (user[section] is not JsonObject options)
+        {
+            return false;
+        }
 
-            RemoveUserKeys(settings, section, changes.Select(pair => pair.Key).ToArray());
-            foreach (var (key, value) in changes)
-            {
-                options[key] = value?.DeepClone();
-            }
-            return true;
-        });
+        RemoveUserKeys(settings, section, changes.Select(pair => pair.Key).ToArray());
+        foreach (var (key, value) in changes)
+        {
+            options[key] = value?.DeepClone();
+        }
+        return true;
     }
 
     private static void RemoveUserKeys(JsonObject settings, string section, params string[] keys)
