@@ -11,7 +11,7 @@ namespace ClipChopper.WinUIApp.UiTests.Tests;
 public sealed class UpdateCheckerTests
 {
     private static readonly UpdateSettings Daily = new() { CheckDaily = true };
-    private readonly Clock _clock = new();
+    private readonly UpdateClock _clock = new(TimeProvider.System.GetUtcNow());
 
     [Fact]
     public void ChangingChannelCannotRestoreConsentRevokedInAnotherEditor()
@@ -247,12 +247,5 @@ public sealed class UpdateCheckerTests
         _clock.Advance(TimeSpan.FromDays(1));
         stub.Responses.Enqueue(GitHubReleaseStub.Stable("v2.3.0"));
         Assert.NotNull(await updates.CheckIfDueAsync(Daily, CancellationToken.None));
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        private DateTimeOffset _now = System.GetUtcNow();
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 }

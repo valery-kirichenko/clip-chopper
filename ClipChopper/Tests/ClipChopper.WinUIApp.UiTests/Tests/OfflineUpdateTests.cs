@@ -18,25 +18,20 @@ public sealed class OfflineUpdateTests
         using var offline = new GitHubReleaseStub((_, _) => throw failure);
         var daily = new UpdateSettings { CheckDaily = true };
         var start = DateTimeOffset.UnixEpoch.AddHours(12);
-        var updates = new UpdateChecker(offline.Releases, new FixedClock(start), folder.Path, "2.2.0");
+        var updates = new UpdateChecker(offline.Releases, new UpdateClock(start), folder.Path, "2.2.0");
 
         Assert.Null(await updates.CheckIfDueAsync(daily, CancellationToken.None));
         Assert.Equal(1, offline.RequestCount);
 
         using var online = new GitHubReleaseStub();
-        var restarted = new UpdateChecker(online.Releases, new FixedClock(start.AddHours(23)), folder.Path, "2.2.0");
+        var restarted = new UpdateChecker(online.Releases, new UpdateClock(start.AddHours(23)), folder.Path, "2.2.0");
         Assert.Null(await restarted.CheckIfDueAsync(daily, CancellationToken.None));
         Assert.Equal(0, online.RequestCount);
 
-        var nextDay = new UpdateChecker(online.Releases, new FixedClock(start.AddDays(1)), folder.Path, "2.2.0");
+        var nextDay = new UpdateChecker(online.Releases, new UpdateClock(start.AddDays(1)), folder.Path, "2.2.0");
         var retry = await nextDay.CheckIfDueAsync(daily, CancellationToken.None);
         Assert.NotNull(retry);
         Assert.Equal(UpdateStatus.Available, retry.Status);
         Assert.Equal(1, online.RequestCount);
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

@@ -25,15 +25,16 @@ public sealed class ReleaseRateLimitException(DateTimeOffset retryAt) : Exceptio
     public DateTimeOffset RetryAt { get; } = retryAt;
 }
 
+file sealed record ReleaseMetadata(
+    [property: JsonPropertyName("tag_name")] string? Tag,
+    [property: JsonPropertyName("draft")] bool? Draft,
+    [property: JsonPropertyName("prerelease")] bool? Prerelease
+);
+
 public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
 {
     private const int MaxMetadataBytes = 1024 * 1024;
     private const int MaxPages = 10;
-    private sealed record Metadata(
-        [property: JsonPropertyName("tag_name")] string? Tag,
-        [property: JsonPropertyName("draft")] bool? Draft,
-        [property: JsonPropertyName("prerelease")] bool? Prerelease
-    );
 
     public async Task<ReleaseInfo> GetLatestAsync(ReleaseInfo? cached, CancellationToken cancellationToken)
     {
@@ -55,7 +56,7 @@ public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
                 : throw new InvalidDataException("GitHub sent no release for an unconditional request.");
         }
 
-        var release = await ReadAsync<Metadata>(response, limit.Token).ConfigureAwait(false);
+        var release = await ReadAsync<ReleaseMetadata>(response, limit.Token).ConfigureAwait(false);
         if (release is not { Draft: false, Prerelease: false } ||
             ParseTag(release.Tag) is not { IsPrerelease: false } version)
         {
@@ -75,7 +76,7 @@ public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
             // A page can change without changing the first page's ETag. Read the list as a whole.
             var uri = new Uri($"{ProjectLinks.ReleasesApi}?per_page=30&page={page}");
             using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
-            var entries = await ReadAsync<Metadata[]>(response, limit.Token).ConfigureAwait(false);
+            var entries = await ReadAsync<ReleaseMetadata[]>(response, limit.Token).ConfigureAwait(false);
             foreach (var entry in entries)
             {
                 if (entry is { Draft: false, Prerelease: not null } &&
