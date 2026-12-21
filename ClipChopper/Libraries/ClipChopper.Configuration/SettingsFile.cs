@@ -94,8 +94,9 @@ public sealed partial class SettingsFile
             var media = elevated ? trusted : ReadFFmpegSettings(configuration);
             var userSection = configuration.GetSection(nameof(UserSettings));
             var user = userSection.Get<UserSettingsInput>() ?? new UserSettingsInput();
-            // The binder flattens an empty object to null. Only a JSON null means the source folder.
-            if (json != null && user.Saving is { OutputFolder: null } && HasStructuredFolder(json))
+            var folder = userSection.GetSection(nameof(UserSettings.Saving)).GetSection(nameof(SavingSettings.OutputFolder));
+            // The binder flattens an empty object to null. Only an absent key or JSON null selects the source.
+            if (folder.GetChildren().Any() || (json != null && folder.Value == null && HasStructuredFolder(json, folder.Path)))
             {
                 user.Saving.OutputFolder = string.Empty;
             }
@@ -119,25 +120,38 @@ public sealed partial class SettingsFile
         }
     }
 
-    private static bool HasStructuredFolder(string json)
+    private static readonly JsonDocumentOptions JsonOptions = new()
     {
-        const string user = nameof(UserSettings);
-        const string saving = nameof(UserSettings.Saving);
-        const string folder = nameof(SavingSettings.OutputFolder);
-        var root = ParseSettings(json) as JsonObject;
-        var section = root?[user] as JsonObject;
-        // The configuration provider accepts both nested and colon-separated keys.
-        return (section?[saving] as JsonObject)?[folder] is JsonObject or JsonArray
-            || section?[ConfigurationPath.Combine(saving, folder)] is JsonObject or JsonArray
-            || (root?[ConfigurationPath.Combine(user, saving)] as JsonObject)?[folder] is JsonObject or JsonArray
-            || root?[ConfigurationPath.Combine(user, saving, folder)] is JsonObject or JsonArray;
-    }
+        AllowTrailingCommas = true,
+        CommentHandling = JsonCommentHandling.Skip,
+    };
 
-    private static JsonNode? ParseSettings(string json) => JsonNode.Parse(
-        json,
-        new JsonNodeOptions { PropertyNameCaseInsensitive = true },
-        new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }
-    );
+    private static bool HasStructuredFolder(string json, string path)
+    {
+        using var document = JsonDocument.Parse(json, JsonOptions);
+        return Find(document.RootElement, path);
+
+        static bool Find(JsonElement parent, string remaining)
+        {
+            foreach (var property in parent.EnumerateObject())
+            {
+                if (remaining.Equals(property.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                    {
+                        return true;
+                    }
+                }
+                else if (property.Value.ValueKind == JsonValueKind.Object &&
+                    remaining.StartsWith(property.Name + ConfigurationPath.KeyDelimiter, StringComparison.OrdinalIgnoreCase) &&
+                    Find(property.Value, remaining[(property.Name.Length + 1)..]))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     private static NamingSettings ReadNaming(IConfiguration configuration)
     {
@@ -337,7 +351,7 @@ public sealed partial class SettingsFile
         {
             Directory.CreateDirectory(_directory);
             var root = File.Exists(path)
-                ? ParseSettings(File.ReadAllText(path))
+                ? JsonNode.Parse(File.ReadAllText(path), new JsonNodeOptions { PropertyNameCaseInsensitive = true }, JsonOptions)
                 : new JsonObject
                 {
                     [nameof(FFmpegSettings)] = new JsonObject(),

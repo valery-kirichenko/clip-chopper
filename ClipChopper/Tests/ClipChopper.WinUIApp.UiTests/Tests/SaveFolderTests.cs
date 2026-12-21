@@ -16,6 +16,18 @@ public sealed class SaveFolderTests
     }
 
     [Theory]
+    [InlineData("""{"UserSettings:Saving:OutputFolder:0":"clips"}""")]
+    [InlineData("""{"UserSettings":{"Saving":{"OutputFolder:Path":"clips"}}}""")]
+    [InlineData("""{"UserSettings":{"Files":{}},"usersettings":{"Saving":{"OutputFolder":{}}}}""")]
+    public void StructuredFolderCannotSelectTheSourceThroughFlatOrMixedCaseKeys(string json)
+    {
+        using var user = new TestSettingsFolder();
+        File.WriteAllText(user.FilePath, json);
+        var saved = new SettingsFile(user.Path).LoadAsUser();
+        Assert.Null(saved.UserSettings.Saving.OutputFolder);
+    }
+
+    [Theory]
     [InlineData("\"VideosClip\"")]
     [InlineData("\"videos\"")]
     [InlineData("\"clips\"")]
