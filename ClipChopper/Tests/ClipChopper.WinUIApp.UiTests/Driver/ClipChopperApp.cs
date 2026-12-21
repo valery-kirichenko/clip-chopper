@@ -22,15 +22,17 @@ public sealed class ClipChopperApp : IDisposable
     private readonly KillOnCloseJob _job;
     private readonly HiddenDesktop? _desktop;
     private readonly IntPtr _windowHandle;
+    private readonly string? _settingsDirectory;
     private bool _disposed;
 
-    private ClipChopperApp(Process process, UIA3Automation automation, KillOnCloseJob job, HiddenDesktop? desktop, IntPtr windowHandle, Window window)
+    private ClipChopperApp(Process process, UIA3Automation automation, KillOnCloseJob job, HiddenDesktop? desktop, IntPtr windowHandle, Window window, string? settingsDirectory)
     {
         _process = process;
         _automation = automation;
         _job = job;
         _desktop = desktop;
         _windowHandle = windowHandle;
+        _settingsDirectory = settingsDirectory;
         Window = window;
         Page = new MainWindowPage(window, automation);
     }
@@ -111,11 +113,11 @@ public sealed class ClipChopperApp : IDisposable
                 window.Patterns.Transform.Pattern.Resize(windowSize.Width, windowSize.Height);
                 WaitForSize(window, windowSize);
             }
-            return new ClipChopperApp(process, automation, job, desktop, windowHandle, window);
+            return new ClipChopperApp(process, automation, job, desktop, windowHandle, window, options.IsolatedSettingsDirectory);
         }
         catch
         {
-            Cleanup(process, automation, job, desktop);
+            Cleanup(process, automation, job, desktop, options.IsolatedSettingsDirectory);
             throw;
         }
     }
@@ -286,7 +288,7 @@ public sealed class ClipChopperApp : IDisposable
         }
 
         _disposed = true;
-        Cleanup(_process, _automation, _job, _desktop);
+        Cleanup(_process, _automation, _job, _desktop, _settingsDirectory);
     }
 
     internal static void Save(Bitmap bitmap, string name)
@@ -339,7 +341,7 @@ public sealed class ClipChopperApp : IDisposable
         }
     }
 
-    private static void Cleanup(Process? process, UIA3Automation? automation, KillOnCloseJob? job, HiddenDesktop? desktop)
+    private static void Cleanup(Process? process, UIA3Automation? automation, KillOnCloseJob? job, HiddenDesktop? desktop, string? settingsDirectory)
     {
         using (desktop)
         using (process)
@@ -354,7 +356,7 @@ public sealed class ClipChopperApp : IDisposable
                     {
                         RequestClose(process.Id, desktop);
                     }
-                    job.WaitForShutdown(process, UiTiming.Timeout, UiTiming.PollInterval);
+                    job.WaitForShutdown(process, settingsDirectory, UiTiming.Timeout, UiTiming.PollInterval);
                     RunSafety.Record($"Editor PID {process.Id} exited with code {process.ExitCode}. Its job is empty.");
                 }
                 catch (Exception error)

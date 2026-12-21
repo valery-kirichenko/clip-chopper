@@ -86,6 +86,7 @@ internal sealed class FFmpegTestFolder : IDisposable
             Environment.SetEnvironmentVariable(variable, _root.FullName);
             return clip.LaunchWithClip(new AppLaunchOptions
             {
+                IsolatedSettingsDirectory = _root.FullName,
                 Theme = LaunchTheme.Light,
                 // The setup window sizes itself on Loaded, which can run after UI Automation attaches.
                 WindowSize = null,

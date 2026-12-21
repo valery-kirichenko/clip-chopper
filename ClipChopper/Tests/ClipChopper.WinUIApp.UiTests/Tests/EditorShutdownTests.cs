@@ -35,7 +35,7 @@ public sealed class EditorShutdownTests
         using var job = KillOnCloseJob.Assign(editor);
         editor.StandardInput.WriteLine("ready");
 
-        var failure = Assert.Throws<InvalidOperationException>(() => job.WaitForShutdown(editor, UiTiming.Timeout, UiTiming.PollInterval));
+        var failure = Assert.Throws<InvalidOperationException>(() => job.WaitForShutdown(editor, null, UiTiming.Timeout, UiTiming.PollInterval));
         Assert.Equal(exitCode, editor.ExitCode);
         Assert.Contains(exitCode.ToString(), failure.Message);
     }
@@ -61,7 +61,7 @@ public sealed class EditorShutdownTests
         Assert.True(parent.WaitForExit(UiTiming.Timeout));
         Assert.Equal(0, parent.ExitCode);
 
-        Assert.Throws<TimeoutException>(() => job.WaitForShutdown(parent, TimeSpan.FromMilliseconds(300), UiTiming.PollInterval));
-        job.WaitForShutdown(parent, TimeSpan.Zero, UiTiming.PollInterval);
+        Assert.Throws<TimeoutException>(() => job.WaitForShutdown(parent, null, TimeSpan.FromMilliseconds(300), UiTiming.PollInterval));
+        job.WaitForShutdown(parent, null, TimeSpan.Zero, UiTiming.PollInterval);
     }
 }
