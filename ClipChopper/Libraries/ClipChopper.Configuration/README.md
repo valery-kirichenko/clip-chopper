@@ -9,6 +9,7 @@
 | [UserSettings.Files](FilesSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. |
 | [UserSettings.Editor](EditorSettings.cs) | `FilesPaneWidth` and `StartupVolume` apply on the next launch. `PreciseSeeking` selects Auto or Always for playback. |
 | [UserSettings.Appearance](AppearanceSettings.cs) | `Theme` defaults to `System` and also accepts `Light` or `Dark`. `UseMicaAlt` changes the backdrop independently and defaults to false. |
+| [UserSettings.Updates](UpdateSettings.cs) | `CheckDaily` lets stable builds ask GitHub for the latest release once a day. The default is off. |
 | [UserSettings.Saving](SavingSettings.cs) | `OutputExtension` and `OutputFolder` set the default type and folder. A null value uses the source type or folder. `SaveHistoryEnabled` turns on [save history](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#save-history). |
 | [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. By default, `Reencode` is false and Save writes one trim. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |

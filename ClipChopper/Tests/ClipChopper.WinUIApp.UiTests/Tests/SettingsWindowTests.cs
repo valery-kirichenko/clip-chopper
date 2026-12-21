@@ -43,6 +43,67 @@ public sealed class SettingsWindowTests
     }
 
     [UiFact]
+    public void UpdateNoticeReopensOnlyAbout()
+    {
+        using var folder = new TestSettingsFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "test-release.json"),
+            """{"tag_name":"v99.0.0","draft":false,"prerelease":false}""");
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var page = app.OpenSettings();
+        page.Select("AboutTab");
+        page.Invoke("CheckUpdates");
+        WaitFor(() => page.IsVisible("ViewRelease"));
+        Assert.True(DesktopWindows.Close(page.Handle));
+        WaitFor(() => !OwnedDialogFinder.IsOpen(page.Handle));
+
+        var opened = app.OpenUpdateNotice();
+        WaitFor(() => opened.IsVisible("ViewRelease"));
+        Assert.False(opened.IsVisible("ResetPreferences"));
+        Assert.True(opened.Find("AboutTab").Patterns.SelectionItem.Pattern.IsSelected.Value);
+        Assert.Contains("99.0.0", opened.Find("UpdateStatusText").Name);
+
+        bool NoticeVisible() => app.Window.FindFirstDescendant(f => f.ByAutomationId("UpdateNotice")) is { IsOffscreen: false };
+        Assert.True(NoticeVisible());
+        Assert.True(opened.IsVisible("DismissUpdate"));
+        opened.Invoke("DismissUpdate");
+        WaitFor(() => !NoticeVisible() && !opened.IsVisible("ViewRelease"));
+        Assert.False(opened.IsVisible("DismissUpdate"));
+        Assert.False(opened.IsVisible("UpdateStatusText"));
+        Assert.True(opened.Find("CheckUpdates").IsEnabled);
+
+        opened.Invoke("CheckUpdates");
+        WaitFor(() => NoticeVisible() && opened.IsVisible("ViewRelease"));
+        Assert.Contains("99.0.0", opened.Find("UpdateStatusText").Name);
+    }
+
+    [UiFact]
+    public void DailyUpdateChecksAreOptionalAndResetToManual()
+    {
+        using var folder = new TestSettingsFolder();
+        var file = new SettingsFile(folder.Path);
+        using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
+        var page = app.OpenSettings();
+        page.Select("AboutTab");
+        WaitFor(() => page.IsVisible("CheckUpdates"));
+        var daily = page.Find("DailyUpdates").Patterns.Toggle.Pattern;
+        Assert.Equal(ToggleState.Off, daily.ToggleState.Value);
+        Assert.True(page.Find("CheckUpdates").IsEnabled);
+        page.Capture("about-updates");
+        daily.Toggle();
+        WaitFor(() => file.LoadAsUser().UserSettings.Updates.CheckDaily);
+        page.Resize(360, 520);
+        Assert.True(page.Bounds.Contains(page.Find("DailyUpdates").BoundingRectangle));
+        page.Capture("about-updates-narrow");
+        page.Select("GeneralTab");
+        page.Invoke("ResetPreferences");
+        page.Invoke("ConfirmReset");
+        WaitFor(() => !file.LoadAsUser().UserSettings.Updates.CheckDaily);
+        page.Select("AboutTab");
+        Assert.Equal(ToggleState.Off, page.Find("DailyUpdates").Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.True(page.Find("CheckUpdates").IsEnabled);
+    }
+
+    [UiFact]
     public void ReusesSettingsOnTheEditorDisplayAndClosesItWithTheEditor()
     {
         using var folder = new TestSettingsFolder();

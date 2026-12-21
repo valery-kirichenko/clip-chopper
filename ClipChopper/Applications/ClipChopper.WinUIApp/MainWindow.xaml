@@ -25,6 +25,10 @@
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="/Assets/icon.ico"/>
             </TitleBar.IconSource>
+            <TitleBar.RightHeader>
+                <Button x:Name="UpdateNotice" Visibility="Collapsed" Click="UpdateNotice_Click"
+                        Style="{ThemeResource SubtleButtonStyle}" Padding="8,2"/>
+            </TitleBar.RightHeader>
         </TitleBar>
 
         <Grid x:Name="RootGrid" Grid.Row="1">

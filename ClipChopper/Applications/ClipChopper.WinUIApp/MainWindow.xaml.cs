@@ -58,6 +58,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     public Player Player { get; set; }
     private readonly WindowAppearance _appearance;
+    private readonly UpdateSession _updates;
     SymbolIcon iconPlay = new SymbolIcon(Symbol.Play);
     SymbolIcon iconPause = new SymbolIcon(Symbol.Pause);
     private readonly ClipOpenState _clip = new();
@@ -161,11 +162,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private readonly LaunchOptions _launchOptions;
 
-    internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder)
+    internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder, UpdateSession updates)
     {
         var user = appSettings.UserSettings;
         _launchOptions = launchOptions;
         _settingsFile = settingsFile;
+        _updates = updates;
         _editor = new EditorSession(user.Editor, settingsFile);
         _preferences = new AdvancedSavePreferences(appSettings, settingsFile);
         _sortAttribute = user.Files.SortBy;
@@ -221,9 +223,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         RestoreWindow(appSettings.WindowSettings);
         var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
         _encoders = new EncoderCheck(ffmpegFolder, candidates);
+        _updates.Changed += ShowUpdateNotice;
         Closed += (_, _) =>
         {
             _closing = true;
+            _updates.Changed -= ShowUpdateNotice;
+            _updates.Dispose();
             _activeExport?.Detach();
             _encoders.Dispose();
             _settingsWindow?.Close();
@@ -1014,17 +1019,34 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         ShowSecondaryWindow(_advancedSaveWindow, EditorDefaults.AdvancedSaveWidth, EditorDefaults.AdvancedSaveHeight);
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private void ShowUpdateNotice()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        var release = _updates.Result?.Release;
+        UpdateNotice.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateNotice.Content = release == null ? string.Empty : $"Version {release.Version} available";
+    }
+
+    private void UpdateNotice_Click(object sender, RoutedEventArgs e) => OpenSettings().ShowAbout();
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private SettingsWindow OpenSettings()
     {
         if (_settingsWindow == null)
         {
-            _settingsWindow = new SettingsWindow(_preferences, _editor, _appearance);
+            _settingsWindow = new SettingsWindow(_preferences, _editor, _appearance, _updates);
             _settingsWindow.PreferencesReset += ApplyDefaults;
             _settingsWindow.SeekingChanged += UpdateSeeking;
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
         ShowSecondaryWindow(_settingsWindow, EditorDefaults.SettingsWidth, EditorDefaults.SettingsHeight);
+        return _settingsWindow;
     }
 
     private void ApplyDefaults(UserSettings defaults)

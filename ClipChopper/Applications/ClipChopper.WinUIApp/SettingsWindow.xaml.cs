@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using ClipChopper.Configuration;
 using ClipChopper.Editing;
 using Microsoft.UI.Xaml;
@@ -12,17 +11,20 @@ public sealed partial class SettingsWindow : Window
     private readonly AdvancedSavePreferences _preferences;
     private readonly EditorSession _editor;
     private readonly WindowAppearance _appearance;
+    private readonly UpdateSession _updates;
     private bool _refreshing;
 
     internal event Action<UserSettings>? PreferencesReset;
     internal event Action? SeekingChanged;
 
-    internal SettingsWindow(AdvancedSavePreferences preferences, EditorSession editor, WindowAppearance appearance)
+    internal SettingsWindow(AdvancedSavePreferences preferences, EditorSession editor, WindowAppearance appearance, UpdateSession updates)
     {
         _preferences = preferences;
         _editor = editor;
         _appearance = appearance;
+        _updates = updates;
         InitializeComponent();
+        Pages.SelectedItem = GeneralTab;
         WindowTitleBar.Title = Title;
         WindowAppearance.MatchCaptionButtons(this, WindowTitleBar);
         ExtendsContentIntoTitleBar = true;
@@ -45,10 +47,10 @@ public sealed partial class SettingsWindow : Window
         UseMicaAlt.Toggled += (_, _) => SaveAppearance();
 
         Product.Text = AppConstants.DisplayName;
-        var assembly = typeof(SettingsWindow).Assembly;
-        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? assembly.GetName().Version?.ToString();
-        ProductVersion.Text = version == null ? "Version unavailable" : $"Version {version.Split('+')[0]}";
+        ProductVersion.Text = updates.InstalledVersion is { } version ? $"Version {version}" : "Version unavailable";
+        updates.Changed += ShowUpdates;
+        Closed += (_, _) => updates.Changed -= ShowUpdates;
+        ShowUpdates();
 
         var generalIcon = GeneralTab.Icon;
         var playbackIcon = PlaybackTab.Icon;
@@ -70,6 +72,42 @@ public sealed partial class SettingsWindow : Window
             ResetStatus.Text = string.Empty;
             PageScroll.ChangeView(null, 0, null, true);
         };
+    }
+
+    internal void ShowAbout() => Pages.SelectedItem = AboutTab;
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await _updates.CheckNowAsync();
+
+    private void DismissUpdate_Click(object sender, RoutedEventArgs e) => _updates.Dismiss();
+
+    private void DailyUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        var saved = _updates.TrySetDaily(DailyUpdates.IsChecked == true);
+        SaveError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        DailyUpdates.IsChecked = _updates.Settings.CheckDaily;
+    }
+
+    private void ShowUpdates()
+    {
+        DailyUpdates.IsChecked = _updates.Settings.CheckDaily;
+        CheckUpdates.IsEnabled = !_updates.Checking;
+        var result = _updates.Result;
+        var release = result?.Release;
+        UpdateStatusText.Text = _updates.Checking ? "Checking GitHub…" : result?.Status switch
+        {
+            UpdateStatus.Current => "You have the latest version.",
+            UpdateStatus.NewerBuild => "This build is newer than the latest release.",
+            UpdateStatus.Available => $"Version {release?.Version} is available.",
+            UpdateStatus.Offline => "Could not reach GitHub. Try again later.",
+            UpdateStatus.InvalidRelease => "Could not read the latest stable release.",
+            UpdateStatus.UnknownVersion => "Could not identify the installed version.",
+            UpdateStatus.RateLimited => $"GitHub limited requests. Try again after {result.RetryAt?.ToLocalTime():g}.",
+            UpdateStatus.StorageError => "Could not save the update status. Check manually.",
+            _ => string.Empty,
+        };
+        UpdateStatusText.Visibility = UpdateStatusText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ViewRelease.NavigateUri = release?.Page;
+        ReleaseActions.Visibility = release != null && !_updates.Checking ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowAppearance()
@@ -154,6 +192,7 @@ public sealed partial class SettingsWindow : Window
 
         _editor.ApplyDefaults(defaults.Editor);
         _appearance.ApplySaved(defaults.Appearance);
+        _updates.ApplySaved(defaults.Updates);
         ShowAppearance();
         ShowEditorSettings();
         SaveError.Visibility = Visibility.Collapsed;
