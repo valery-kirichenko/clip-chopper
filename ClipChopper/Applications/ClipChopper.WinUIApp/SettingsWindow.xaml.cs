@@ -59,6 +59,7 @@ public sealed partial class SettingsWindow : Window
         var generalIcon = GeneralTab.Icon;
         var playbackIcon = PlaybackTab.Icon;
         var appearanceIcon = AppearanceTab.Icon;
+        var appearanceTitle = AppearanceTab.Content;
         var savingIcon = SavingTab.Icon;
         var aboutIcon = AboutTab.Icon;
         Pages.SizeChanged += (_, args) =>
@@ -67,6 +68,7 @@ public sealed partial class SettingsWindow : Window
             GeneralTab.Icon = wide ? generalIcon : null;
             PlaybackTab.Icon = wide ? playbackIcon : null;
             AppearanceTab.Icon = wide ? appearanceIcon : null;
+            AppearanceTab.Content = args.NewSize.Width < 410 ? "Theme" : appearanceTitle;
             SavingTab.Icon = wide ? savingIcon : null;
             AboutTab.Icon = wide ? aboutIcon : null;
             Pages.PaneDisplayMode = wide ? NavigationViewPaneDisplayMode.Left : NavigationViewPaneDisplayMode.Top;

@@ -24,7 +24,7 @@
                         IsPaneOpen="True" IsSettingsVisible="False" IsBackButtonVisible="Collapsed"
                         IsPaneToggleButtonVisible="False" IsTitleBarAutoPaddingEnabled="False">
             <NavigationView.Resources>
-                <Thickness x:Key="TopNavigationViewItemContentOnlyContentPresenterMargin">4,0</Thickness>
+                <Thickness x:Key="TopNavigationViewItemContentOnlyContentPresenterMargin">1,0</Thickness>
             </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="GeneralTab" Content="General" Icon="Setting"/>
