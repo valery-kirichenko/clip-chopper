@@ -56,12 +56,13 @@
 		</PropertyGroup>
 		<MakeDir Directories="$(MSBuildProjectDirectory)\Installer\bin" />
 		<Delete Files="$(PublishDir)$(NoticesFileName);$(_MicrosoftTerms)" />
-		<Exec Command="powershell.exe -NonInteractive -NoProfile -ExecutionPolicy Bypass -File &quot;$(_NoticesScript)&quot; -DepsFile &quot;$(PublishDir)$(AssemblyName).deps.json&quot; -AssetsFile &quot;$(ProjectAssetsFile)&quot; -OutputFile &quot;$(PublishDir)$(NoticesFileName)&quot; -MicrosoftTermsFile &quot;$(_MicrosoftTerms)&quot;" />
+		<Exec Command="powershell.exe -NonInteractive -NoProfile -ExecutionPolicy Bypass -File &quot;$(_NoticesScript)&quot; -DepsFile &quot;$(PublishDir)$(AssemblyName).deps.json&quot; -AssetsFile &quot;$(ProjectAssetsFile)&quot; -OutputFile &quot;$(PublishDir)$(NoticesFileName)&quot; -MicrosoftTermsFile &quot;$(_MicrosoftTerms)&quot; -RepositoryUrl &quot;$(RepositoryUrl)&quot;" />
 	</Target>
 
 	<Target Name="WriteInstallerConstants" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
 		<ItemGroup>
 			<_InstallerDefine Include="#define MyAppSetupName '$(Product)'" />
+			<_InstallerDefine Include="#define MyAppURL '$(RepositoryUrl)'" />
 			<_InstallerDefine Include="#define SettingsFileName '$(SettingsFileName)'" />
 			<_InstallerDefine Include="#define NoticesFileName '$(NoticesFileName)'" />
 			<_InstallerDefine Include="#define MicrosoftTermsFileName '$(MicrosoftTermsFileName)'" />

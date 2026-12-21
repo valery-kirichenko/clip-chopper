@@ -89,6 +89,15 @@ public sealed class SettingsWindowTests
         Assert.Equal(ToggleState.Off, daily.ToggleState.Value);
         Assert.True(page.Find("CheckUpdates").IsEnabled);
         page.Capture("about-updates");
+        Assert.Equal("Stable", page.Selection("ChannelChoice"));
+        page.Choose("ChannelChoice", "Pre-release");
+        WaitFor(() => file.LoadAsUser().UserSettings.Updates.Channel == ReleaseChannel.PreRelease);
+        File.WriteAllText(Path.Combine(folder.Path, "test-release.json"),
+            """[{"tag_name":"v99.0.0-rc.2","draft":false,"prerelease":true}]""");
+        page.Invoke("CheckUpdates");
+        WaitFor(() => page.IsVisible("ViewRelease"));
+        Assert.Contains("99.0.0-rc.2", page.Find("UpdateStatusText").Name);
+        page.Capture("about-preview-release");
         daily.Toggle();
         WaitFor(() => file.LoadAsUser().UserSettings.Updates.CheckDaily);
         page.Resize(360, 520);
@@ -100,6 +109,8 @@ public sealed class SettingsWindowTests
         WaitFor(() => !file.LoadAsUser().UserSettings.Updates.CheckDaily);
         page.Select("AboutTab");
         Assert.Equal(ToggleState.Off, page.Find("DailyUpdates").Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal("Stable", page.Selection("ChannelChoice"));
+        Assert.False(page.IsVisible("ViewRelease"));
         Assert.True(page.Find("CheckUpdates").IsEnabled);
     }
 

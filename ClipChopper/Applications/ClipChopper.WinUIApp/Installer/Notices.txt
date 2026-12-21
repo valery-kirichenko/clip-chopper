@@ -55,6 +55,7 @@ Microsoft.Extensions.FileProviders.Physical/10.0.12
 Microsoft.Extensions.FileSystemGlobbing/10.0.12
 Microsoft.Extensions.Logging.Abstractions/10.0.12
 Microsoft.Extensions.Primitives/10.0.12
+Semver/3.0.0
 SharpGen.Runtime/2.4.2-beta
 SharpGen.Runtime.COM/2.4.2-beta
 Vortice.D3DCompiler/3.8.3
@@ -78,7 +79,12 @@ Copyright (C) 2021 by Bill Stewart. GNU LGPL version 3 or later.
 The upstream archive contains the library source and build files:
 https://github.com/Bill-Stewart/UninsIS/releases/download/v1.0.1/UninsIS-1.0.1.zip
 The Clip Chopper source includes the installer script and build instructions:
-https://github.com/valery-kirichenko/clip-chopper
+@RepositoryUrl@
+
+Semver
+https://github.com/WalkerCodeRanger/semver/blob/801ae3651f0d12580a5e828cfb371b6be9d49069/License.txt
+Copyright (c) 2013-2024 Jeff Walker, Max Hauser
+The MIT license below also covers Semver.
 
 FFMpegCore
 https://github.com/rosenbjerg/FFMpegCore/blob/d4bde3b168e3d4f2bbdb282558d24487fb89ce6f/LICENSE
