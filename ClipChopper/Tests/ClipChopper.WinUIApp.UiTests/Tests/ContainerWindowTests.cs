@@ -73,6 +73,31 @@ public sealed class ContainerWindowTests
             UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
         Assert.False(page.ShowsSaveStatus);
         page.Capture("container-webm-invalid-preview");
+        page.SelectTab("Output");
+        page.TrySave();
+        Retry.WhileFalse(
+            () => !OwnedDialogFinder.IsOpen(page.Handle) || page.ShowsSaveStatus,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true,
+            ignoreException: true
+        );
+        if (!OwnedDialogFinder.IsOpen(page.Handle))
+        {
+            // Close an unexpected error dialog so a regression cannot block editor shutdown.
+            var close = Retry.WhileNull(
+                () => app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseButton")),
+                UiTiming.Timeout,
+                UiTiming.PollInterval,
+                throwOnTimeout: false
+            ).Result;
+            close?.Patterns.Invoke.Pattern.Invoke();
+            Assert.Fail("An incompatible encoder must leave the export draft open.");
+        }
+        Assert.Equal(error, page.WaitForText("SaveStatus"));
+        Assert.Equal("WebM", page.SelectedVideoValue("ShareType"));
+        Assert.Equal(original, File.ReadAllText(settings.FilePath));
+        page.Capture("container-webm-invalid-save");
         page.SelectTab("Video");
         Assert.Equal(error, page.VideoOptions);
         page.Capture("container-webm-invalid-video");

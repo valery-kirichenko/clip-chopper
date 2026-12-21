@@ -770,6 +770,13 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
+        var pickingCompressedType = saveAs && settings.Mode == SaveMode.ShareOnly;
+        if (window != null && !pickingCompressedType && settings.EncoderError is { } encoderError)
+        {
+            window.ShowStatus(encoderError);
+            return;
+        }
+
         var cropping = CropButton.IsChecked == true;
         var export = !saveAs && _previewExport?.Matches(video, settings, cropping) == true
             ? _previewExport
