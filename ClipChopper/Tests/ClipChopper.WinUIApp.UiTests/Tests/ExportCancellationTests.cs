@@ -100,24 +100,24 @@ public sealed class ExportCancellationTests
             Assert.Equal(previousFile, File.ReadAllText(destination));
         }
     }
+}
 
-    private sealed class CancelOnProgress(ExportStage stage, CancellationTokenSource stop) : IProgress<ExportProgress>
+file sealed class CancelOnProgress(ExportStage stage, CancellationTokenSource stop) : IProgress<ExportProgress>
+{
+    public bool ReachedEnd { get; private set; }
+
+    public void Report(ExportProgress value)
     {
-        public bool ReachedEnd { get; private set; }
-
-        public void Report(ExportProgress value)
+        if (value.Stage != stage || value.Percent is not double percent)
         {
-            if (value.Stage != stage || value.Percent is not double percent)
-            {
-                return;
-            }
+            return;
+        }
 
-            ReachedEnd |= percent >= 100;
-            // A short stream copy can finish before the first progress update.
-            if (stage == ExportStage.Encoding || ReachedEnd)
-            {
-                stop.Cancel();
-            }
+        ReachedEnd |= percent >= 100;
+        // A short stream copy can finish before the first progress update.
+        if (stage == ExportStage.Encoding || ReachedEnd)
+        {
+            stop.Cancel();
         }
     }
 }

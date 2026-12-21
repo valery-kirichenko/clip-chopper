@@ -9,7 +9,7 @@ namespace ClipChopper.Editing;
 // Snapshot the picker result before any more asynchronous work.
 public sealed partial class PickedFile
 {
-    private readonly Snapshot? _confirmed;
+    private readonly PickedFileSnapshot? _confirmed;
 
     public PickedFile(string path)
     {
@@ -36,13 +36,7 @@ public sealed partial class PickedFile
         File.Move(temporaryPath, Path, overwrite: _confirmed != null);
     }
 
-    private sealed record Snapshot(FileId Id, long Length, DateTime Written);
-
-    // FILE_ID_INFO identifies a file even through another drive letter or directory junction.
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct FileId(ulong Volume, Guid Identifier);
-
-    private static Snapshot Inspect(string path)
+    private static PickedFileSnapshot Inspect(string path)
     {
         using var handle = File.OpenHandle(path, share: FileShare.ReadWrite | FileShare.Delete);
         const int fileIdInfo = 18;
@@ -51,7 +45,7 @@ public sealed partial class PickedFile
             throw new IOException("Cannot verify the selected file.", new Win32Exception(Marshal.GetLastPInvokeError()));
         }
 
-        return new Snapshot(id, RandomAccess.GetLength(handle), File.GetLastWriteTimeUtc(handle));
+        return new PickedFileSnapshot(id, RandomAccess.GetLength(handle), File.GetLastWriteTimeUtc(handle));
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
