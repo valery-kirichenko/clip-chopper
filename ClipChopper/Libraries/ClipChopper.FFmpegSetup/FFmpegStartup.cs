@@ -16,7 +16,7 @@ public enum FFmpegRecovery
     ReplaceFiles,
 }
 
-public abstract class FFmpegStartup
+public abstract record FFmpegStartup
 {
     private protected FFmpegStartup()
     {

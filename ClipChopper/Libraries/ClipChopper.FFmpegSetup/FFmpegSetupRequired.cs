@@ -4,7 +4,7 @@ using ClipChopper.Configuration;
 
 namespace ClipChopper.FFmpegSetup;
 
-public sealed class FFmpegSetupRequired : FFmpegStartup
+public sealed record FFmpegSetupRequired : FFmpegStartup
 {
     public AppearanceSettings Appearance { get; }
     public FFmpegSettings? Settings { get; }
