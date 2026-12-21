@@ -5,8 +5,11 @@ using System.Linq;
 
 namespace ClipChopper.Domain;
 
-public readonly record struct SaveFolder(string? Value)
+public readonly record struct SaveFolder
 {
+    private SaveFolder(string pathOrToken) => Value = pathOrToken;
+
+    public string? Value { get; }
     public static SaveFolder Source => default;
     public static SaveFolder SourceClips { get; } = new(nameof(SourceClips));
     public static SaveFolder Videos { get; } = new(nameof(Videos));
@@ -16,7 +19,31 @@ public readonly record struct SaveFolder(string? Value)
     public static IReadOnlyList<SaveFolder> Common { get; } = [Source, SourceClips, Videos, VideosClips, Desktop];
 
     public bool IsCommon => Common.Contains(this);
-    public bool IsValid => IsCommon || (Value != null && Path.IsPathFullyQualified(Value) && Value.IndexOfAny(Path.GetInvalidPathChars()) < 0);
+
+    public bool Equals(SaveFolder other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    public override int GetHashCode() => Value == null ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    public static SaveFolder FromPath(string path) => TryPath(path)
+        ?? throw new ArgumentException("Choose an absolute save folder.", nameof(path));
+
+    public static SaveFolder? FromSetting(string? value)
+    {
+        foreach (var choice in Common)
+        {
+            if (value == choice.Value)
+            {
+                return choice;
+            }
+        }
+
+        return value == null ? null : TryPath(value);
+    }
+
+    private static SaveFolder? TryPath(string path) =>
+        Path.IsPathFullyQualified(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0
+            ? new SaveFolder(Path.TrimEndingDirectorySeparator(path))
+            : null;
 
     public string Label => Value switch
     {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClipChopper.Configuration;
+using ClipChopper.Domain;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FlaUI.Core.Tools;
@@ -238,7 +239,7 @@ public sealed class QuickSaveTests
             output.SelectTab("Output");
             output.SelectOption("MKV");
             app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
-            Assert.Equal(folder.Path, output.WaitForText("OutputFolder"));
+            output.WaitForRecentFolder(folder.Path);
             output.SaveAsDefault();
             var page = app.OpenSettings();
             page.Select("SavingTab");
@@ -261,7 +262,7 @@ public sealed class QuickSaveTests
         advanced.SaveAsDefault();
         advanced.Close();
         var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving;
-        Assert.Null(saved.OutputFolder);
+        Assert.Equal(SaveFolder.Source, saved.OutputFolder);
         Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
         var besideSource = Path.Combine(source, name);
@@ -407,7 +408,7 @@ public sealed class QuickSaveTests
         Assert.False(Directory.Exists(clips));
         output.SelectTab("Output");
         app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
-        Assert.Equal(folder.Path, output.WaitForText("OutputFolder"));
+        output.WaitForRecentFolder(folder.Path);
         output.Save();
         var name = $"Trimmed {clip.FileName}";
         WaitForSave(app, Path.Combine(folder.Path, name));

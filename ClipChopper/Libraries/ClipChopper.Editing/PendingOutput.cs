@@ -17,6 +17,11 @@ internal sealed class PendingOutput : IDisposable
         {
             if (file.FolderToCreate is { } folder)
             {
+                // The source folder may have disappeared while FFmpeg probed the recording.
+                if (!Directory.Exists(Path.GetDirectoryName(folder)))
+                {
+                    throw new DirectoryNotFoundException($"The parent of {folder} is unavailable. Choose another save folder.");
+                }
                 Directory.CreateDirectory(folder);
             }
 

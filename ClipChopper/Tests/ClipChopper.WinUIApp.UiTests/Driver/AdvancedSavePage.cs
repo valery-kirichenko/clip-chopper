@@ -70,6 +70,17 @@ public sealed class AdvancedSavePage
 
     public void SelectFolder(string label) => SelectVideoValue("FolderChoices", label);
 
+    public void WaitForRecentFolder(string path)
+    {
+        Retry.WhileFalse(
+            () => SelectedVideoValue("FolderChoices") == $"Recent · {path}",
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true,
+            ignoreException: true
+        );
+    }
+
     public void SelectTab(string name)
     {
         Find(name, ControlType.TabItem).Patterns.SelectionItem.Pattern.Select();

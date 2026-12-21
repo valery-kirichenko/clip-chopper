@@ -33,7 +33,7 @@ public sealed class AdvancedSaveDraft
 
     public void SetOutputExtension(VideoExtension? extension) => Update(_draft with { OutputExtension = extension });
 
-    public void SetOutputFolder(string? folder) => Update(_draft with { OutputFolder = folder });
+    public void SetOutputFolder(SaveFolder folder) => Update(_draft with { OutputFolder = folder });
 
     private void Update(AdvancedSaveSettings settings)
     {

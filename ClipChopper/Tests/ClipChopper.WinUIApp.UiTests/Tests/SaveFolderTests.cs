@@ -15,6 +15,42 @@ public sealed class SaveFolderTests
     {
     }
 
+    [Theory]
+    [InlineData("\"VideosClip\"")]
+    [InlineData("\"videos\"")]
+    [InlineData("\"clips\"")]
+    [InlineData("\"\"")]
+    [InlineData("false")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"Path":"Videos"}""")]
+    [InlineData("""["Desktop"]""")]
+    public async Task InvalidSavedFolderNeverRedirectsAnExportToTheRecording(string value)
+    {
+        using var user = new TestSettingsFolder();
+        using var recording = new TestSettingsFolder();
+        File.WriteAllText(user.FilePath, $$$"""{"UserSettings":{"Saving":{"OutputFolder":{{{value}}} } } }""");
+        var file = new SettingsFile(user.Path);
+        var preferences = new AdvancedSavePreferences(file.LoadAsUser(), file);
+        var source = VideoFile.FromFile(new FileInfo(Path.Combine(recording.Path, "video.mp4")));
+        Assert.NotNull(source);
+        File.WriteAllText(source.File.FullName, "Original recording");
+        using var encoders = new EncoderCheck(user.Path, []);
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, preferences.Settings, false, encoders, log);
+        var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
+        var streams = new ClipStreams([0], [], [], []);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
+        var result = await export.SaveAsync(range, streams, null, null);
+
+        Assert.Contains("folder", failure.Message);
+        Assert.Equal(failure.Message, result.Error);
+        Assert.Null(result.TrimPath);
+        Assert.Equal(source.File.FullName, Assert.Single(Directory.GetFileSystemEntries(recording.Path)));
+        Assert.False(preferences.TrySaveAsDefault(preferences.CreateDraft()));
+    }
+
     [Fact]
     public void CommonFoldersSurviveAnExplicitSaveAndAOneOffChoiceDoesNotReplaceThem()
     {
@@ -25,16 +61,16 @@ public sealed class SaveFolderTests
         var draft = preferences.CreateDraft();
         foreach (var choice in SaveFolder.Common)
         {
-            draft.SetOutputFolder(choice.Value);
+            draft.SetOutputFolder(choice);
             Assert.True(preferences.TrySaveAsDefault(draft));
             var before = File.ReadAllText(user.FilePath);
             var selected = preferences.RecentFolders.Remember(other.Path);
-            draft.SetOutputFolder(selected.Value);
+            draft.SetOutputFolder(selected);
 
             var restarted = new AdvancedSavePreferences(file.LoadAsUser(), file);
-            Assert.Equal(other.Path, draft.Settings.OutputFolder);
-            Assert.Equal(choice, preferences.CreateDraft().Settings.Destination);
-            Assert.Equal(choice, restarted.Settings.Destination);
+            Assert.Equal(SaveFolder.FromPath(other.Path), draft.Settings.OutputFolder);
+            Assert.Equal(choice, preferences.CreateDraft().Settings.OutputFolder);
+            Assert.Equal(choice, restarted.Settings.OutputFolder);
             Assert.Equal(before, File.ReadAllText(user.FilePath));
             Assert.Empty(restarted.RecentFolders.Paths);
             Assert.Null(restarted.Settings.HistoryDirectory);
@@ -58,12 +94,13 @@ public sealed class SaveFolderTests
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         var streams = new ClipStreams([0], [], [], []);
         var missing = Directory.CreateDirectory(Path.Combine(user.Path, "Clips"));
-        preferences.RecentFolders.Remember(missing.FullName);
+        preferences.RecentFolders.Remember(missing.FullName.ToUpperInvariant());
         preferences.RecentFolders.Remember(user.Path);
         preferences.RecentFolders.Remember(missing.FullName + Path.DirectorySeparatorChar);
         missing.Delete();
 
-        Assert.Equal([missing.FullName, user.Path], preferences.RecentFolders.Paths);
+        Assert.Equal([SaveFolder.FromPath(missing.FullName), SaveFolder.FromPath(user.Path)], preferences.RecentFolders.Paths);
+        Assert.True(preferences.RecentFolders.Contains(SaveFolder.FromPath(missing.FullName.ToUpperInvariant())));
         var draft = preferences.CreateDraft();
         draft.SetOutputFolder(preferences.RecentFolders.Paths[0]);
         var export = new ClipExport(source, draft.Settings, false, encoders, log);
@@ -72,7 +109,7 @@ public sealed class SaveFolderTests
 
         Assert.Contains(missing.FullName, failure.Message);
         Assert.Equal(failure.Message, result.Error);
-        Assert.Equal(missing.FullName, draft.Settings.OutputFolder);
+        Assert.Equal(SaveFolder.FromPath(missing.FullName), draft.Settings.OutputFolder);
         Assert.Null(result.TrimPath);
         Assert.Empty(Directory.GetFileSystemEntries(user.Path));
     }
@@ -109,7 +146,7 @@ public sealed class SaveFolderTests
         using var folder = new TestSettingsFolder();
         var file = new SettingsFile(null);
         var draft = new AdvancedSavePreferences(file.LoadAsUser(), file).CreateDraft();
-        draft.SetOutputFolder(SaveFolder.SourceClips.Value);
+        draft.SetOutputFolder(SaveFolder.SourceClips);
         var source = VideoFile.FromFile(new FileInfo(Path.Combine(folder.Path, "video.mp4")));
         Assert.NotNull(source);
         var clips = Path.Combine(folder.Path, "Clips");

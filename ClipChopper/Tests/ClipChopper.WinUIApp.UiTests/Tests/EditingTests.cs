@@ -188,7 +188,8 @@ public sealed class EditingTests
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
         using var encoders = new EncoderCheck(folder.Path, []);
         using var log = new OperationLog(settingsDirectory: null);
-        var export = new ClipExport(source, settings with { OutputFolder = Path.Combine(folder.Path, "missing") }, false, encoders, log);
+        var missing = SaveFolder.FromPath(Path.Combine(folder.Path, "missing"));
+        var export = new ClipExport(source, settings with { OutputFolder = missing }, false, encoders, log);
         var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         var streams = new ClipStreams([0], [], [], []);
 

@@ -23,7 +23,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
 
         Assert.Equal(SaveMode.Trim, profile.Mode);
         Assert.Null(profile.OutputExtension);
-        Assert.Null(profile.OutputFolder);
+        Assert.Equal(SaveFolder.Source, profile.OutputFolder);
         Assert.Equal("Trimmed <FILENAME>", profile.Naming.TrimTemplate);
         Assert.False(File.Exists(_folder.FilePath));
     }
@@ -171,7 +171,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var draft = preferences.CreateDraft();
         draft.SetVideo(original.Video with { Height = 720 });
         draft.SetOutputExtension(VideoExtension.Mkv);
-        draft.SetOutputFolder(_folder.Path);
+        draft.SetOutputFolder(SaveFolder.FromPath(_folder.Path));
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
         draft.SetAudio(new AudioSelection(AudioMode.Mix, [1, 3]));
 
@@ -207,7 +207,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var before = File.ReadAllText(_folder.FilePath);
         var draft = preferences.CreateDraft();
         draft.SetVideo(original.Video with { Reencode = !original.Video.Reencode });
-        draft.SetOutputFolder(_folder.Path);
+        draft.SetOutputFolder(SaveFolder.FromPath(_folder.Path));
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetAudio(new AudioSelection(AudioMode.Selected, []));
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
@@ -275,7 +275,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var preferences = new AdvancedSavePreferences(app, _file);
         var draft = preferences.CreateDraft();
         draft.SetOutputExtension(VideoExtension.Mkv);
-        draft.SetOutputFolder(_folder.Path);
+        draft.SetOutputFolder(SaveFolder.FromPath(_folder.Path));
         draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
         draft.SetVideo(draft.Settings.Video with { Reencode = true });
         draft.SetShare(new ShareSettings(SeparateFile: false));

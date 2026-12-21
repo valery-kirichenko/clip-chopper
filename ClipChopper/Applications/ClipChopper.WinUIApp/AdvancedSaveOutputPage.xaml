@@ -16,10 +16,9 @@
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
             <TextBlock Text="Save folder" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <ComboBox x:Name="FolderChoices" AutomationProperties.Name="Save folder" HorizontalAlignment="Stretch"/>
+                <ComboBox x:Name="FolderChoices" AutomationProperties.Name="Save folder" PlaceholderText="Choose a folder" HorizontalAlignment="Stretch"/>
                 <Button x:Name="ChooseFolder" Grid.Column="1" Content="Browse…"/>
             </Grid>
-            <TextBlock x:Name="OutputFolder" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed"/>
             <TextBlock x:Name="FolderError" TextWrapping="Wrap" Visibility="Collapsed"
                        Text="Could not open the folder picker. Try again."/>
         </StackPanel>

@@ -50,13 +50,14 @@ public sealed partial class AdvancedSaveOutputPage : Page
             ShowOutput(draft);
         };
 
-        ShowFolders(settings.Destination, recent);
+        ShowFolders(settings.OutputFolder, recent);
+        FolderChoices.DropDownOpened += (_, _) => ShowFolders(draft.Settings.OutputFolder, recent);
         FolderChoices.SelectionChanged += (_, _) =>
         {
-            if (FolderChoices.SelectedItem is ComboBoxItem item)
+            if (FolderChoices.SelectedItem is ComboBoxItem { Tag: SaveFolder folder } && folder != draft.Settings.OutputFolder)
             {
                 FolderError.Visibility = Visibility.Collapsed;
-                draft.SetOutputFolder((string?)item.Tag);
+                draft.SetOutputFolder(folder);
                 ShowOutput(draft);
             }
         };
@@ -87,7 +88,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
         };
     }
 
-    private void ShowFolders(SaveFolder selected, RecentSaveFolders recent)
+    private void ShowFolders(SaveFolder? selected, RecentSaveFolders recent)
     {
         FolderChoices.Items.Clear();
         foreach (var folder in SaveFolder.Common)
@@ -95,21 +96,21 @@ public sealed partial class AdvancedSaveOutputPage : Page
             AddFolder(folder, folder.Label);
         }
 
-        if (!selected.IsCommon && !recent.Contains(selected))
+        if (selected is { IsCommon: false } custom && !recent.Contains(custom))
         {
-            AddFolder(selected, selected.Label);
+            AddFolder(custom, custom.Label);
         }
 
-        foreach (var path in recent.Paths)
+        foreach (var folder in recent.Paths)
         {
-            AddFolder(new SaveFolder(path), $"Recent · {path}");
+            AddFolder(folder, $"Recent · {folder.Label}");
         }
 
         void AddFolder(SaveFolder folder, string label)
         {
-            var item = new ComboBoxItem { Content = label, Tag = folder.Value };
+            var item = new ComboBoxItem { Content = label, Tag = folder };
             FolderChoices.Items.Add(item);
-            if (string.Equals(selected.Value, folder.Value, StringComparison.OrdinalIgnoreCase))
+            if (selected == folder)
             {
                 FolderChoices.SelectedItem = item;
             }
@@ -138,7 +139,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
     {
         var settings = draft.Settings;
         ShowShareMode(settings);
-        OutputFolder.Text = settings.OutputFolder ?? string.Empty;
-        OutputFolder.Visibility = settings.Destination.IsCommon ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(FolderChoices, SavingSummary.Folder(settings));
     }
 }

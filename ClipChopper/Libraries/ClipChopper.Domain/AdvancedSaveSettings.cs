@@ -12,8 +12,7 @@ public sealed record AdvancedSaveSettings
     /// The file type for Save and the initial type for Save as. Null keeps the source type.
     /// </summary>
     public VideoExtension? OutputExtension { get; init; }
-    public string? OutputFolder { get; init; }
-    public SaveFolder Destination => new(OutputFolder);
+    public SaveFolder? OutputFolder { get; init; } = SaveFolder.Source;
     public string? HistoryDirectory { get; init; }
 
     public SaveMode Mode => !Video.Reencode

@@ -58,7 +58,8 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         var pickedPath = selection?.Path;
         var folder = pickedPath != null
             ? Path.GetDirectoryName(pickedPath) ?? throw new DirectoryNotFoundException("Choose a file in an existing folder.")
-            : settings.Destination.Resolve(source.File.DirectoryName);
+            : settings.OutputFolder?.Resolve(source.File.DirectoryName)
+                ?? throw new InvalidOperationException("The saved folder is invalid. Choose another folder in Advanced Save.");
         var createFolder = !Directory.Exists(folder);
         if (createFolder && !CanCreateClips())
         {
@@ -66,7 +67,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         }
 
         bool CanCreateClips() =>
-            pickedPath == null && settings.Destination.CreatesClips && !File.Exists(folder) &&
+            pickedPath == null && settings.OutputFolder is { CreatesClips: true } && !File.Exists(folder) &&
             Directory.Exists(Path.GetDirectoryName(folder));
 
         var fallback = false;

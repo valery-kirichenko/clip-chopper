@@ -5,7 +5,7 @@ namespace ClipChopper.WinUIApp;
 
 internal static class SavingSummary
 {
-    internal static string Folder(AdvancedSaveSettings settings) => settings.Destination.Label;
+    internal static string Folder(AdvancedSaveSettings settings) => settings.OutputFolder?.Label ?? "Choose a save folder.";
 
     internal static string EncoderLabel(string encoder) => encoder switch
     {

@@ -57,10 +57,10 @@ public sealed partial class SettingsFile
         return TrySaveUser(nameof(UserSettings.Files), new JsonObject { [key] = value });
     }
 
-    private static JsonObject OutputChoices(VideoExtension? extension, string? folder) => new()
+    private static JsonObject OutputChoices(VideoExtension? extension, SaveFolder folder) => new()
     {
         [nameof(SavingSettings.OutputExtension)] = extension?.Suffix,
-        [nameof(SavingSettings.OutputFolder)] = folder,
+        [nameof(SavingSettings.OutputFolder)] = folder.Value,
     };
 
     private static void ResetUserChoices(JsonObject settings)
