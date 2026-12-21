@@ -59,7 +59,8 @@ Open **More > Settings > About** and select **Check for updates**. If a newer st
 You choose whether to download and install it.
 
 Turn on **Check GitHub daily** to let a stable build check while the app is open.
-Automatic checks show each new version once in the title bar. A manual check can show it again.
+Select the version in the editor title bar to open **About**. **Dismiss** hides the notice and clears the result.
+Automatic checks show each new version once. A manual check can show it again.
 The check sends GitHub the app name and exposes your IP address. It sends no recording details.
 The app keeps the last check and release information in `updates.json` beside `settings.json`.
 Turn the option off or reset preferences to stop automatic checks. You can still check manually.

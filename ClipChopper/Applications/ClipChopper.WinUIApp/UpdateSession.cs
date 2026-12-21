@@ -136,6 +136,12 @@ internal sealed class UpdateSession : IDisposable
         }
     }
 
+    public void Dismiss()
+    {
+        Result = null;
+        Changed?.Invoke();
+    }
+
     public void Dispose()
     {
         _closed = true;

@@ -61,6 +61,19 @@ public sealed class SettingsWindowTests
         Assert.False(opened.IsVisible("ResetPreferences"));
         Assert.True(opened.Find("AboutTab").Patterns.SelectionItem.Pattern.IsSelected.Value);
         Assert.Contains("99.0.0", opened.Find("UpdateStatusText").Name);
+
+        bool NoticeVisible() => app.Window.FindFirstDescendant(f => f.ByAutomationId("UpdateNotice")) is { IsOffscreen: false };
+        Assert.True(NoticeVisible());
+        Assert.True(opened.IsVisible("DismissUpdate"));
+        opened.Invoke("DismissUpdate");
+        WaitFor(() => !NoticeVisible() && !opened.IsVisible("ViewRelease"));
+        Assert.False(opened.IsVisible("DismissUpdate"));
+        Assert.False(opened.IsVisible("UpdateStatusText"));
+        Assert.True(opened.Find("CheckUpdates").IsEnabled);
+
+        opened.Invoke("CheckUpdates");
+        WaitFor(() => NoticeVisible() && opened.IsVisible("ViewRelease"));
+        Assert.Contains("99.0.0", opened.Find("UpdateStatusText").Name);
     }
 
     [UiFact]

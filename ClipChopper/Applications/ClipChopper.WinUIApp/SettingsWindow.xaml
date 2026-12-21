@@ -144,7 +144,10 @@
                                       ToolTipService.ToolTip="Stable builds check while Clip Chopper is open."/>
                             <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Visibility="Collapsed"
                                        AutomationProperties.LiveSetting="Polite"/>
-                            <HyperlinkButton x:Name="ViewRelease" Content="View release" Visibility="Collapsed"/>
+                            <StackPanel x:Name="ReleaseActions" Orientation="Horizontal" Visibility="Collapsed" Spacing="8">
+                                <HyperlinkButton x:Name="ViewRelease" Content="View release"/>
+                                <Button x:Name="DismissUpdate" Content="Dismiss" Click="DismissUpdate_Click"/>
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Style="{StaticResource SaveCard}">
                             <TextBlock Text="Authors" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
