@@ -47,6 +47,10 @@ The script writes a new file. Review it, rename the original to keep a backup an
 If any key contains a colon or two values conflict, the script stops. Move only the old user preferences into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
 Leave other sections in place.
 
+Version 2.3 keeps compatible video, audio and file name choices from 2.2.
+If you saved **Re-encode** with a separate MP4, you still get two files.
+The MP4 always uses the marks in the original recording, even if you previously chose **Finished trim**.
+
 ### Appearance
 
 Open **More > Settings > Appearance**. **System** follows Windows. **Light** or **Dark** changes the app immediately.
@@ -69,6 +73,10 @@ The script copies only missing values into `UserSettings.Files`. It leaves exist
 [Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of one clip.
 
 ### Choose what to keep in version 2.3
+
+On a clean installation or after **Reset to defaults**, **Save** and `Ctrl+S` write one trim beside the source.
+Without Crop, the app copies the video and all audio tracks in the source container. It needs no video encoder.
+Crop changes the picture and requires an encoder. It does not add a file.
 
 The editor uses your saved profile for **Save** and `Ctrl+S`. Open **Advanced Save** to edit a copy.
 
@@ -93,7 +101,7 @@ Select **Save** or press `Ctrl+S` to write the clip to the saved folder without 
 For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the next trim is `Trimmed game (1).mp4`.
 
 The status bar below the controls shows the selected range. During a save it shows the current step.
-The percentage starts over for the compressed MP4.
+If you also save a compressed MP4, the percentage starts over for that file.
 Once FFmpeg reports enough progress, the editor estimates the time left in that step.
 If the estimate expires, the editor reports the delay instead of counting down to zero.
 
@@ -128,7 +136,7 @@ Use a date format without colons or slashes. For duplicate names, choose `name (
 
 Open **Advanced Save → Preview** to see the names, settings and estimated sizes without writing any output.
 Select **Show FFmpeg commands** to inspect the temporary paths. A trim can start at an earlier keyframe, so sizes are estimates.
-If you use the bitrate of a future trim, choose a fixed bitrate to see the MP4 command and size in advance.
+If the source bitrate is unknown, choose a fixed bitrate to see the MP4 command and size.
 After a change to the marks, select **Refresh**. Save checks names again in case another file took one.
 **Save as** overrides the first path. A separate MP4 still uses its template in the chosen folder.
 
@@ -140,7 +148,7 @@ Restart the app. Save and Save as now append one JSON line per finished video to
 Preview writes nothing. If you cancel compression or it fails, a finished trim keeps its entry.
 
 - `Output` is the full path of the finished file. `Kind` is `trim` or `share`.
-- `Source` is the full path of the original recording, even for an MP4 made from a trim.
+- `Source` is the full path of the original recording.
 - `Start` and `End` are the selected times in the original recording. A copied clip can start at an earlier keyframe.
 - `SavedAtUtc` is the time of the save. `ClipChopper` is the format version.
 
@@ -152,7 +160,8 @@ To start a new history, move the old file to another name. The app does not add 
 Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/valery-kirichenko/clip-chopper/milestone/9) for the scope of this feature.
 Check [GitHub Releases][releases] for available installers.
 
-Open the menu next to Save and choose **Advanced Save → Video**. With the default profile, the app re-encodes a separate MP4 from the original marks.
+Open **Advanced Save → Video** and select **Re-encode** to make a compressed MP4.
+On **Output**, use **Write the compressed file separately** to keep the trim too.
 
 | Choice | Files for a source named `game.mkv` with Save |
 | --- | --- |
@@ -160,15 +169,12 @@ Open the menu next to Save and choose **Advanced Save → Video**. With the defa
 | Re-encode with the checkbox off | Only the MP4 from the compressed file template |
 | Keep as is with either choice | `Trimmed game.mkv` |
 
-On **Advanced Save → Output**, choose the source for the separate MP4.
-By default, the MP4 starts at the marked frame of the original recording.
-Choose **Finished trim** to encode the whole trim, which can start at an earlier keyframe.
-With the checkbox off, Re-encode uses the original marks. **Save as** then accepts an MP4 name only.
+The MP4 starts at the marked frame in the original recording. A copied trim can start at an earlier keyframe.
+If you save only the MP4, **Save as** accepts an MP4 name only.
 With a name collision, Save adds a number instead of replacing a file.
 
-Crop applies to each file in the table. The MP4 uses the selected area before scaling.
+Each file uses the same crop once. The MP4 uses the selected area before scaling.
 For BT.2020 video, the app uses OpenCL to convert the colors after the crop and before scaling.
-With **Finished trim**, the MP4 inherits the crop and color conversion from the trim.
 
 At startup, Clip Chopper asks FFmpeg to encode one frame with each listed video encoder that the app offers.
 Check the results under **Advanced Save → Video**. After a driver change, select **Re-check encoders**.
@@ -176,7 +182,7 @@ If the required encoder is unavailable, Save names it and stops. Choose another 
 A cropped trim requires `h264_nvenc` and OpenCL. For a cropped MP4 without a trim, only the MP4 encoder is required.
 BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn off Crop and select **Keep as is**.
 
-The trim keeps the audio tracks. The default mix combines all tracks into one AAC track, including any microphone audio.
+The trim keeps all audio tracks. For the MP4, the default mix combines all tracks into one AAC track, including any microphone audio.
 In **Audio**, each new recording or Advanced Save window starts with all tracks checked.
 **Mix selected tracks into one** combines the checked tracks. **Keep only selected tracks** keeps them separate.
 Clear all tracks for silence. **Keep as is** hides the list and copies all audio. Switch back to restore your selection.

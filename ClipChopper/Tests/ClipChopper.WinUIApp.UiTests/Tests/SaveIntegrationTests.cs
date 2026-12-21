@@ -23,16 +23,16 @@ public sealed class SaveIntegrationTests
 
     [HardwareFact]
     [Trait("Hardware", "NVENC")]
-    public Task DefaultProfileCutsAndMixesTwoTracksIntoAnHevcShare()
+    public Task NvidiaEncoderCutsAndMixesTwoTracksIntoAnHevcShare()
     {
         RunSafety.ThrowIfStopped();
-        return CutAndEncodeAsync(_settings.VideoSettings);
+        return CutAndEncodeAsync(_settings.VideoSettings with { Reencode = true });
     }
 
     [Fact]
     public Task SoftwareEncoderCutsAndMixesTwoTracksIntoAnHevcShare()
     {
-        var software = _settings.VideoSettings with { Encoder = "libx265", Preset = "ultrafast" };
+        var software = _settings.VideoSettings with { Reencode = true, Encoder = "libx265", Preset = "ultrafast" };
         return CutAndEncodeAsync(software);
     }
 
@@ -56,7 +56,6 @@ public sealed class SaveIntegrationTests
         var options = new
         {
             UserSettings = new { Saving = new { SaveHistoryEnabled = enabled } },
-            VideoSettings = new { Reencode = false },
         };
         File.WriteAllText(user.FilePath, JsonSerializer.Serialize(options));
         var file = new SettingsFile(user.Path);
@@ -75,6 +74,7 @@ public sealed class SaveIntegrationTests
             Assert.Null(saved.Error);
             Assert.Null(saved.HistoryWarning);
             Assert.NotNull(saved.TrimPath);
+            Assert.Null(saved.SharePath);
             var destination = Path.Combine(other.Path, Path.GetFileName(saved.TrimPath));
             var manual = new ClipExport(second, settings, false, encoders, log);
             var picked = new PickedFile(destination);
@@ -82,6 +82,7 @@ public sealed class SaveIntegrationTests
             Assert.Null(result.Error);
             Assert.Null(result.HistoryWarning);
             Assert.Equal(destination, result.TrimPath);
+            Assert.Null(result.SharePath);
             Assert.False(File.Exists(SavedOutput.HistoryPath(first.File.DirectoryName!)));
             Assert.Equal(oldLine, File.ReadAllText(oldHistory));
             if (!enabled)
@@ -128,7 +129,7 @@ public sealed class SaveIntegrationTests
             Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast" },
             Naming = _settings.NamingSettings with { ShareTemplate = "test.share" },
             Audio = new AudioSelection(AudioMode.Copy, []),
-            Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: false),
+            Share = new ShareSettings(SeparateFile: true),
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
         using var log = new OperationLog(settingsDirectory: null);
@@ -165,7 +166,7 @@ public sealed class SaveIntegrationTests
     }
 
     [Fact]
-    public async Task PreviewDescribesTheFutureTrimWithoutCreatingIt()
+    public async Task PreviewUsesTheOriginalMarksAndBitrateWithoutCreatingEitherFile()
     {
         using var clip = new TestClipFixture(twoAudioTracks: true);
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
@@ -177,7 +178,7 @@ public sealed class SaveIntegrationTests
         var settings = preferences.Settings with
         {
             Video = _settings.VideoSettings with { Reencode = true, Encoder = "libx264", Preset = "ultrafast", BitrateKbps = 2500 },
-            Share = new ShareSettings(SeparateFile: true, UseTrimmedFile: true),
+            Share = new ShareSettings(SeparateFile: true),
             OutputFolder = folder.Path,
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
@@ -197,16 +198,26 @@ public sealed class SaveIntegrationTests
             Assert.InRange(preview.ShareBytes!.Value, 1_600_000, 1_800_000);
             var commands = preview.Commands.Split(Environment.NewLine);
             Assert.Equal(2, commands.Length);
-            Assert.Contains(clip.ClipPath, commands[0]);
-            Assert.Contains("-ss", commands[0]);
-            Assert.Contains("-to", commands[0]);
-            Assert.Contains(folder.Path, commands[0]);
-            Assert.DoesNotContain(preview.TrimPath, commands[0]);
-            Assert.Contains(preview.TrimPath, preview.Commands);
+            Assert.All(commands, command =>
+            {
+                Assert.Contains(clip.ClipPath, command);
+                Assert.Contains("-ss", command);
+                Assert.Contains("-to", command);
+                Assert.Contains(folder.Path, command);
+            });
+            Assert.DoesNotContain(preview.TrimPath, preview.Commands);
             Assert.Contains("libx264", preview.Commands);
             Assert.Contains("2500k", preview.Commands);
             var useSource = settings with { Video = settings.Video with { BitrateKbps = null }, OutputExtension = VideoExtension.Mkv };
-            var unknown = await new ClipExport(source, useSource, false, encoders, log).PreviewAsync(range, streams, null);
+            var measured = await new ClipExport(source, useSource, false, encoders, log).PreviewAsync(range, streams, null);
+            Assert.NotNull(measured.TrimBytes);
+            Assert.NotNull(measured.ShareBytes);
+            Assert.Contains("libx264", measured.Commands);
+
+            using var mkv = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
+            var unmeasured = VideoFile.FromFile(new FileInfo(mkv.ClipPath));
+            Assert.NotNull(unmeasured);
+            var unknown = await new ClipExport(unmeasured, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(unknown.TrimBytes);
             Assert.Null(unknown.ShareBytes);
             Assert.DoesNotContain("libx264", unknown.Commands);
@@ -258,7 +269,6 @@ public sealed class SaveIntegrationTests
         preferences.SetHistoryEnabled(true);
         var settings = preferences.Settings with
         {
-            Video = _settings.VideoSettings with { Reencode = false },
             OutputFolder = folder.Path,
         };
         // A stream copy must work even when no encoder is available.

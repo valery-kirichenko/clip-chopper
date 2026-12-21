@@ -31,12 +31,13 @@ public sealed partial class AdvancedSaveOutputPage : Page
             }
         }
 
-        SeparateFile.IsChecked = settings.Share.SeparateFile;
-        ShareSource.SelectedIndex = settings.Share.UseTrimmedFile ? 1 : 0;
         SetNames(draft);
         ShowOutput(draft);
-        SeparateFile.Click += (_, _) => UpdateShare();
-        ShareSource.SelectionChanged += (_, _) => UpdateShare();
+        SeparateFile.Click += (_, _) =>
+        {
+            draft.SetShare(new ShareSettings(SeparateFile.IsChecked == true));
+            ShowOutput(draft);
+        };
         FileTypes.SelectionChanged += (_, _) =>
         {
             var index = FileTypes.SelectedIndex;
@@ -81,13 +82,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
             draft.SetOutputFolder(null);
             ShowOutput(draft);
         };
-
-        void UpdateShare()
-        {
-            var share = new ShareSettings(SeparateFile.IsChecked == true, ShareSource.SelectedIndex == 1);
-            draft.SetShare(share);
-            ShowOutput(draft);
-        }
     }
 
     private void SetNames(AdvancedSaveDraft draft)
@@ -121,17 +115,15 @@ public sealed partial class AdvancedSaveOutputPage : Page
     {
         var mode = settings.Mode;
         SeparateFile.IsEnabled = mode != SaveMode.Trim;
-        ShareSource.Visibility = mode is SaveMode.TrimAndShare or SaveMode.ShareFromTrim ? Visibility.Visible : Visibility.Collapsed;
+        SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
         FileTypes.IsEnabled = mode != SaveMode.ShareOnly;
         ShareHint.Text = mode switch
         {
             SaveMode.Trim when IsCropping => "Save only the cropped trim. Crop requires H.264 (NVIDIA).",
             SaveMode.ShareOnly when IsCropping => "Save only a cropped MP4 from the original marks.",
-            SaveMode.ShareFromTrim when IsCropping => "Save the cropped trim and make an MP4 from that trim.",
             SaveMode.TrimAndShare when IsCropping => "Apply the same crop to the trim and the MP4 from the original marks.",
             SaveMode.Trim => "Keep as is saves only the trim. Choose Re-encode on the Video tab to create an MP4.",
             SaveMode.ShareOnly => "Save only an MP4 from the original marks.",
-            SaveMode.ShareFromTrim => "Save the trim and an MP4. Both can start at an earlier keyframe.",
             SaveMode.TrimAndShare => "Save the trim and an MP4. The MP4 starts at the marked frame.",
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };

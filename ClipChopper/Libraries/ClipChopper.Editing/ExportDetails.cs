@@ -56,38 +56,25 @@ internal static class ExportDetails
         {
             media ??= await FFProbe.AnalyseAsync(source.File.FullName);
             var input = ShareInput.FromRecording(media);
-            var fromTrim = mode == SaveMode.ShareFromTrim;
-            if (fromTrim)
-            {
-                input = input.InTrim(streams);
-                if (crop == null)
-                {
-                    warnings.Add("The trim can start at an earlier keyframe. The final duration and bitrate may differ.");
-                }
-            }
-
             var bitrate = settings.Video.BitrateKbps * 1000L ?? input.VideoBitrate;
             if (bitrate is > 0)
             {
                 var share = ShareEncoder.Build(
-                    fromTrim ? plan.First.FullPath : source.File.FullName,
+                    source.File.FullName,
                     shareFile.TemporaryPath,
                     input,
                     settings.Video,
-                    fromTrim ? streams.AudioInTrim(settings.Audio) : settings.Audio,
-                    fromTrim ? null : range,
+                    settings.Audio,
+                    range,
                     crop
                 );
                 commands.Add(Command(share));
-                var tracks = media.AudioStreams.Where(track =>
-                    (!fromTrim || streams.Audio.Contains(track.Index)) && settings.Audio.Includes(track.Index));
+                var tracks = media.AudioStreams.Where(track => settings.Audio.Includes(track.Index));
                 shareBytes = Estimate(length, bitrate.Value, tracks, settings.Audio.Mode, warnings);
             }
             else
             {
-                warnings.Add(fromTrim
-                    ? "The bitrate is unknown until the trim exists. Choose a fixed bitrate to preview the MP4 command and size."
-                    : "The video bitrate is unknown. Choose a bitrate to see the MP4 command and size.");
+                warnings.Add("The video bitrate is unknown. Choose a bitrate to see the MP4 command and size.");
             }
         }
 

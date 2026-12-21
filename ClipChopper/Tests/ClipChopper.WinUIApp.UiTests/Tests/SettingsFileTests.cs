@@ -26,7 +26,7 @@ public sealed class SettingsFileTests : IDisposable
         File.WriteAllText(_folder.FilePath, json);
         Assert.Equal(defaults, _file.LoadAsUser().ShareSettings);
 
-        var changed = new ShareSettings(!defaults.SeparateFile, !defaults.UseTrimmedFile);
+        var changed = new ShareSettings(!defaults.SeparateFile);
         var profile = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = profile.CreateDraft();
         draft.SetShare(changed);

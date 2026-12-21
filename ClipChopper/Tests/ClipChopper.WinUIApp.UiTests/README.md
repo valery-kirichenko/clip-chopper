@@ -32,6 +32,11 @@ The smoke tests open a generated clip through a launch argument and mark a range
 The tests use ffprobe to compare the first video packet of the trim with the source packet at the start mark.
 They also check the duration of each output.
 
+To check the physical shortcut, use a clean test profile and a video with two audio tracks.
+Mark a range and select **Save**. Press `Ctrl+S` with the same marks.
+Expect one trim per action in the source format, with both audio tracks. The second name ends in ` (1)` before the extension.
+Open **Save as** and choose another folder. Expect one trim there too.
+
 ## Test a real cut and share copy
 
 The [integration tests](Tests/SaveIntegrationTests.cs) use the FFmpeg tools from the build. They run without a desktop.
@@ -47,7 +52,7 @@ The regular editor still checks the available encoders in the background. Test d
 ## Run the NVIDIA tests
 
 Use an isolated Windows machine with H.264 and HEVC NVENC support and OpenCL for the cropped trim.
-The hardware tests cover the default share profile, encoder availability and the source options for a cropped MP4.
+The hardware tests cover HEVC compression, encoder availability and Crop with one or two files.
 The suite skips these tests by default. If you enable them, a missing required encoder or a timeout fails the run.
 
 ```powershell

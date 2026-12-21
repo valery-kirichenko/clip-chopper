@@ -96,7 +96,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
         if (preview.SharePath is { } share)
         {
             var video = preview.Video;
-            var source = preview.Mode == SaveMode.ShareFromTrim ? "Finished trim" : "Original marks";
+            var source = "Original marks";
             if (preview.Crop is { } area)
             {
                 source += $" · Crop {area.Width:0} × {area.Height:0}";

@@ -24,7 +24,6 @@ public sealed class QuickSaveTests
         using var settings = new TestSettingsFolder();
         using var folder = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: false);
-        File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":false}}""");
         var history = SavedOutput.HistoryPath(settings.Path);
         const string earlier = "{\"ClipChopper\":2,\"Output\":\"earlier.mp4\"}\n";
         if (!upgrade)
@@ -38,6 +37,7 @@ public sealed class QuickSaveTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var source = Path.GetDirectoryName(clip.ClipPath)!;
         SaveAndWait(app, Path.Combine(source, $"Trimmed {clip.FileName}"));
+        Assert.Single(Directory.GetFiles(source).Except([clip.ClipPath]));
         var picked = Path.Combine(folder.Path, "chosen.mp4");
         app.OpenPicker(PickerButton.SaveClip).SaveAs(picked);
         WaitForSave(app, picked);
@@ -51,6 +51,42 @@ public sealed class QuickSaveTests
         else
         {
             Assert.Equal(earlier, File.ReadAllText(history));
+        }
+    }
+
+    [UiFact]
+    [Trait("Category", "Smoke")]
+    public void FirstSaveCopiesOneMarkedTrimAndSaveAsKeepsBothTracks()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true, extension: ".mov");
+        var earlier = clip.CopyClipAs($"Trimmed {clip.FileName}");
+        var original = File.ReadAllBytes(clip.ClipPath);
+        var folder = Path.GetDirectoryName(clip.ClipPath)!;
+        var trim = Path.ChangeExtension(earlier, null) + " (1).mov";
+        var picked = Path.Combine(folder, "chosen.mov");
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+
+        SaveAndWait(app, trim);
+        Assert.Equal(trim, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier])));
+        app.OpenPicker(PickerButton.SaveClip).SaveAs(picked);
+        WaitForSave(app, picked);
+
+        Assert.Equal(picked, Assert.Single(Directory.GetFiles(folder).Except([clip.ClipPath, earlier, trim])));
+        Assert.Equal(original, File.ReadAllBytes(earlier));
+        Assert.Equal(original, File.ReadAllBytes(clip.ClipPath));
+        var packet = FirstVideoPacketHash(clip.ClipPath, StartMs);
+        foreach (var path in new[] { trim, picked })
+        {
+            using var output = Probe(path);
+            var streams = output.RootElement.GetProperty("streams").EnumerateArray();
+            var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
+            AssertMarkedDuration(video, 3 * MainWindowPage.FrameToleranceMs);
+            Assert.Equal(packet, FirstVideoPacketHash(path, 0));
+            Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+            AssertAudioTones(path, 0, 440);
+            AssertAudioTones(path, 1, 880);
         }
     }
 

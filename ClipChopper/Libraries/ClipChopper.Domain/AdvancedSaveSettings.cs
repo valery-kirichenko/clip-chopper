@@ -15,11 +15,7 @@ public sealed record AdvancedSaveSettings
     public string? OutputFolder { get; init; }
     public string? HistoryDirectory { get; init; }
 
-    public SaveMode Mode => Share switch
-    {
-        _ when !Video.Reencode => SaveMode.Trim,
-        { SeparateFile: false } => SaveMode.ShareOnly,
-        { UseTrimmedFile: true } => SaveMode.ShareFromTrim,
-        _ => SaveMode.TrimAndShare,
-    };
+    public SaveMode Mode => !Video.Reencode
+        ? SaveMode.Trim
+        : Share.SeparateFile ? SaveMode.TrimAndShare : SaveMode.ShareOnly;
 }

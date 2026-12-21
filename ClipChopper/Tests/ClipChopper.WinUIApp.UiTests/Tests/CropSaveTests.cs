@@ -24,7 +24,7 @@ public sealed class CropSaveTests
         _settings = preferences.Settings with
         {
             Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", Height = 360, BitrateKbps = 2500 },
-            Share = new ShareSettings(SeparateFile: false, UseTrimmedFile: true),
+            Share = new ShareSettings(SeparateFile: false),
         };
     }
 
@@ -62,7 +62,7 @@ public sealed class CropSaveTests
             Assert.Equal(saved.SharePath, Assert.Single(SavedOutput.Read(user.Path)).Output);
             CheckPicture(saved.SharePath, 480, 360);
 
-            var both = settings with { Share = new ShareSettings(true, false) };
+            var both = settings with { Share = new ShareSettings(SeparateFile: true) };
             var pair = new ClipExport(source, both, true, encoders, log);
             Assert.Equal(EditorDefaults.CropEncoder, await pair.UnavailableEncoderAsync());
         }
@@ -106,7 +106,7 @@ public sealed class CropSaveTests
         using var folder = new TestSettingsFolder();
         var settings = _settings with
         {
-            Share = new ShareSettings(true, false),
+            Share = new ShareSettings(SeparateFile: true),
             OutputFolder = folder.Path,
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder]);
@@ -122,7 +122,7 @@ public sealed class CropSaveTests
 
     [HardwareFact]
     [Trait("Hardware", "NVENC")]
-    public async Task BothSourcesProduceTheSameCropWithoutCroppingTheTrimAgain()
+    public async Task CropAppliesOnceToEachRequestedFileAndNeverAddsAnMp4ByItself()
     {
         RunSafety.ThrowIfStopped();
         using var clip = new TestClipFixture(twoAudioTracks: false);
@@ -136,34 +136,32 @@ public sealed class CropSaveTests
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            foreach (var fromTrim in new[] { false, true })
+            var file = new SettingsFile(null);
+            var defaults = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
+            foreach (var withShare in new[] { false, true })
             {
                 using var folder = new TestSettingsFolder();
-                var settings = _settings with
+                var settings = defaults with
                 {
                     OutputFolder = folder.Path,
-                    Share = new ShareSettings(true, fromTrim),
-                    Video = _settings.Video with { FrameRate = 24 },
+                    Video = withShare ? _settings.Video with { FrameRate = 24 } : defaults.Video,
                 };
                 using var log = new OperationLog(settingsDirectory: null);
                 var export = new ClipExport(source, settings, true, encoders, log);
                 var hdr = await export.PreviewAsync(_range, _streams, _area with { IsBt2020 = true });
                 Assert.NotNull(hdr.TrimPath);
                 var commands = hdr.Commands.Split(Environment.NewLine);
-                Assert.Equal(2, commands.Length);
+                Assert.Equal(withShare ? 2 : 1, commands.Length);
+                Assert.All(commands, command =>
+                {
+                    Assert.Contains(clip.ClipPath, command);
+                    Assert.Equal(2, command.Split("crop=").Length);
+                });
                 Assert.Contains("-c:v h264_nvenc -preset p7 -b:v 20000k", commands[0]);
                 Assert.Contains("crop=320:240:16:24, format=p010, hwupload, tonemap_opencl=", commands[0]);
                 Assert.Contains("hwdownload, format=nv12", commands[0]);
-                Assert.Contains("fps=24,scale=-2:360", commands[1]);
-                if (fromTrim)
+                if (withShare)
                 {
-                    Assert.Contains(hdr.TrimPath, commands[1]);
-                    Assert.DoesNotContain("crop=", commands[1]);
-                    Assert.DoesNotContain("opencl", commands[1]);
-                }
-                else
-                {
-                    Assert.Contains(clip.ClipPath, commands[1]);
                     Assert.Contains("crop=320:240:16:24,format=p010,hwupload,tonemap_opencl=", commands[1]);
                     Assert.Contains("hwdownload,format=nv12,fps=24,scale=-2:360", commands[1]);
                 }
@@ -172,9 +170,18 @@ public sealed class CropSaveTests
                 var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, _area, null));
                 Assert.Null(saved.Error);
                 Assert.NotNull(saved.TrimPath);
-                Assert.NotNull(saved.SharePath);
                 CheckPicture(saved.TrimPath, 320, 240);
-                CheckPicture(saved.SharePath, 480, 360);
+                if (withShare)
+                {
+                    Assert.NotNull(saved.SharePath);
+                    CheckPicture(saved.SharePath, 480, 360);
+                }
+                else
+                {
+                    Assert.Null(hdr.SharePath);
+                    Assert.Null(saved.SharePath);
+                    Assert.Equal(saved.TrimPath, Assert.Single(Directory.GetFiles(folder.Path)));
+                }
             }
         }
         finally
