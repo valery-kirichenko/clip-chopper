@@ -64,6 +64,10 @@ If Windows logs a new NVIDIA driver error or Explorer hang, the test host blocks
 It also stops after a failed editor shutdown. Check the Windows logs and `ClipChopper/artifacts/ui-tests/processes-*.log` before another run.
 The process log covers editor launches and tools that the test host starts directly.
 
+If an editor with isolated settings exits with a nonzero code, look in `ClipChopper/artifacts/ui-tests/editor-<pid>-<id>/`.
+The [exit check](Infrastructure/EditorExit.cs) copies each available `crash.log` and `logs/operations.log` before cleanup.
+Keep these files local. Crash reports can contain personal paths.
+
 ## Test More with the keyboard
 
 The [hidden test](Tests/SettingsWindowTests.cs) sends activation notifications and uses UI Automation.

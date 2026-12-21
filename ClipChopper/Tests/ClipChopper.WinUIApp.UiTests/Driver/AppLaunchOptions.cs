@@ -7,6 +7,8 @@ public sealed record AppLaunchOptions
 {
     internal static readonly Size DefaultWindowSize = new(1280, 720);
 
+    internal string? IsolatedSettingsDirectory { get; init; }
+
     public LaunchTheme? Theme { get; init; }
 
     public string? OpenFile { get; init; }

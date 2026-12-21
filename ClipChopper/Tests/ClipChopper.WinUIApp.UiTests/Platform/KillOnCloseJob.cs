@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using ClipChopper.WinUIApp.UiTests.Driver;
+using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Microsoft.Win32.SafeHandles;
 using Windows.Win32;
 using Windows.Win32.System.JobObjects;
@@ -63,21 +65,26 @@ internal sealed class KillOnCloseJob : IDisposable
         return WaitForCount(1, timeout, pollInterval);
     }
 
-    public void WaitForShutdown(Process editor, TimeSpan timeout, TimeSpan pollInterval)
+    public void WaitForShutdown(Process editor, string? settingsDirectory, TimeSpan timeout, TimeSpan pollInterval)
     {
         if (WaitForExit(editor, timeout, pollInterval))
         {
-            if (editor.ExitCode != 0)
-            {
-                throw new InvalidOperationException($"Editor PID {editor.Id} exited with code {editor.ExitCode} (0x{editor.ExitCode:X8}).");
-            }
+            EditorExit.Check(editor.Id, editor.ExitCode, settingsDirectory, TestPaths.ArtifactsDir);
             return;
         }
 
+        // The editor may already have failed while a child kept the job alive.
+        var exitCode = editor.HasExited ? editor.ExitCode : 0;
         Terminate();
-        throw new TimeoutException(WaitForExit(editor, timeout, pollInterval)
+        var message = WaitForExit(editor, timeout, pollInterval)
             ? "The editor or a child process needed a forced stop."
-            : "The editor job is still active after a forced stop.");
+            : "The editor job is still active after a forced stop.";
+        if (exitCode != 0)
+        {
+            var failure = EditorExit.Failure(editor.Id, exitCode, settingsDirectory, TestPaths.ArtifactsDir);
+            throw new TimeoutException($"{message} {failure.Message}", failure);
+        }
+        throw new TimeoutException(message);
     }
 
     private bool WaitForExit(Process editor, TimeSpan timeout, TimeSpan pollInterval)

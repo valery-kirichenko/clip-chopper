@@ -124,6 +124,7 @@ public sealed class TestClipFixture : IDisposable
         try
         {
             Environment.SetEnvironmentVariable(variable, directory);
+            options = options with { IsolatedSettingsDirectory = directory };
             return openClip ? OpenInApp(options) : ClipChopperApp.Launch(options);
         }
         finally
