@@ -171,7 +171,7 @@ public sealed partial class SettingsFile
 
         return TryUpdate(settings =>
         {
-            var output = OutputChoices(profile.OutputExtension, profile.OutputFolder);
+            var output = OutputChoices(profile);
             var naming = new JsonObject
             {
                 [nameof(NamingSettings.TrimTemplate)] = profile.Naming.TrimTemplate,

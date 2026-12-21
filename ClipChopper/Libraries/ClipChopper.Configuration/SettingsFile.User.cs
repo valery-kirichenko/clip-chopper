@@ -57,10 +57,11 @@ public sealed partial class SettingsFile
         return TrySaveUser(nameof(UserSettings.Files), new JsonObject { [key] = value });
     }
 
-    private static JsonObject OutputChoices(VideoExtension? extension, string? folder) => new()
+    private static JsonObject OutputChoices(AdvancedSaveSettings profile) => new()
     {
-        [nameof(SavingSettings.OutputExtension)] = extension?.Suffix,
-        [nameof(SavingSettings.OutputFolder)] = folder,
+        [nameof(SavingSettings.OutputExtension)] = profile.OutputExtension?.Suffix,
+        [nameof(SavingSettings.ShareExtension)] = profile.ShareExtension.Suffix,
+        [nameof(SavingSettings.OutputFolder)] = profile.OutputFolder,
     };
 
     private static void ResetUserChoices(JsonObject settings)
@@ -90,6 +91,7 @@ public sealed partial class SettingsFile
             settings,
             nameof(UserSettings.Saving),
             nameof(SavingSettings.OutputExtension),
+            nameof(SavingSettings.ShareExtension),
             nameof(SavingSettings.OutputFolder),
             nameof(SavingSettings.SaveHistoryEnabled)
         );

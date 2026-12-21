@@ -281,7 +281,7 @@ public sealed class CloseDuringSaveTests
         Retry.WhileFalse(
             () => Directory.EnumerateFiles(output.Path, "*.mp4").Any(path => path != target &&
                 Path.GetFileName(path) != "cut.mp4" && new FileInfo(path).Length > 0) &&
-                app.Window.FindFirstDescendant(factory => factory.ByAutomationId("ExportLabel"))?.Name == "Encoding MP4",
+                app.Window.FindFirstDescendant(factory => factory.ByAutomationId("ExportLabel"))?.Name == "Encoding video",
             UiTiming.Timeout,
             UiTiming.PollInterval,
             throwOnTimeout: true,

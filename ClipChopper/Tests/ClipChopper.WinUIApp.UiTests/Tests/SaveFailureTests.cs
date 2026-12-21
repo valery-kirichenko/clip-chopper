@@ -18,7 +18,7 @@ public sealed class SaveFailureTests
     }
 
     [UiFact]
-    public void IncompatibleTrimShowsFFmpegErrorAndAllowsAnotherSave()
+    public void IncompatibleTrimExplainsTheChoiceAndAllowsAnotherSave()
     {
         using var settings = new TestSettingsFolder();
         File.WriteAllText(settings.FilePath, """
@@ -31,7 +31,8 @@ public sealed class SaveFailureTests
         var log = ReadErrorAndClose(app, trimSaved: false);
         Assert.Equal(settings.FilePath, Assert.Single(Directory.GetFiles(settings.Path)));
         Assert.Contains("WebM", log);
-        Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
+        Assert.Contains("VP9", log);
+        Assert.DoesNotContain("exit code", log);
         app.OpenPicker(PickerButton.SaveClip).Cancel();
         Assert.True(app.CloseMainWindow());
         var records = File.ReadAllText(Path.Combine(settings.Path, "logs", "operations.log"));
@@ -45,7 +46,7 @@ public sealed class SaveFailureTests
     }
 
     [UiFact]
-    public void FailedMp4EncodeKeepsTheMkvTrimAndExistingShareCopy()
+    public void IncompatibleMp4AudioPreventsTheTrimAndPreservesTheExistingCopy()
     {
         const string unsupportedAudio = "wmav2";
         using var settings = new TestSettingsFolder();
@@ -65,18 +66,11 @@ public sealed class SaveFailureTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
 
-        var log = ReadErrorAndClose(app, trimSaved: true);
+        var log = ReadErrorAndClose(app, trimSaved: false);
         Assert.Contains(unsupportedAudio, log, StringComparison.OrdinalIgnoreCase);
-        Assert.Matches(@"(?i)exit code\s+-?[1-9]\d*", log);
+        Assert.Contains("Mix", log);
         var records = File.ReadAllLines(Path.Combine(settings.Path, "logs", "operations.log"));
-        var published = Assert.Single(records, line => line.Contains("Trim succeeded save="));
-        var save = published.Split("save=")[1];
-        Assert.True(Guid.TryParseExact(save, "N", out _));
-        var failure = Assert.Single(records, line => line.Contains($"ShareCopy failed save={save} "));
-        Assert.Contains("reason=FFmpegExit exception=FFMpegProcessException", failure);
-        var code = failure.Split("exitCode=").Last();
-        Assert.True(int.TryParse(code, out var exitCode) && exitCode != 0);
-        Assert.Contains($"exit code {exitCode}.", log);
+        Assert.Contains(records, line => line.Contains("Trim failed"));
         Assert.DoesNotContain(
             records,
             line => line.Contains(unsupportedAudio, StringComparison.OrdinalIgnoreCase) ||
@@ -85,13 +79,8 @@ public sealed class SaveFailureTests
                 line.Contains('\\') || line.Contains('/') || line.Contains("-i ")
         );
         Assert.Equal(previous, File.ReadAllText(existing));
-        Assert.Equal(trim, Assert.Single(SavedOutput.Read(settings.Path)).Output);
-        Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath, existing, SavedOutput.HistoryPath(settings.Path)])));
-        using var media = Probe(trim);
-        Assert.Contains(
-            media.RootElement.GetProperty("streams").EnumerateArray(),
-            stream => stream.GetProperty("codec_name").GetString() == unsupportedAudio
-        );
+        Assert.False(File.Exists(SavedOutput.HistoryPath(settings.Path)));
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(settings.Path).Except([settings.FilePath])));
     }
 
     [UiFact]

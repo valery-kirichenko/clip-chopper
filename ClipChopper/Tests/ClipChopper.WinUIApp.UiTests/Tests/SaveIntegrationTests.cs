@@ -111,7 +111,7 @@ public sealed class SaveIntegrationTests
     }
 
     [Fact]
-    public async Task ShareFailureReturnsThePublishedTrimAndLeavesTheEarlierCopyAlone()
+    public async Task IncompatibleAudioStopsBothOutputsAndLeavesTheEarlierCopyAlone()
     {
         using var clip = new TestClipFixture(FFmpegPath, extension: ".mkv", audioCodec: "wmav2");
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
@@ -138,14 +138,13 @@ public sealed class SaveIntegrationTests
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            var save = export.SaveAsync(
-                new EncodingRange(TimeSpan.FromMilliseconds(StartMs), TimeSpan.FromMilliseconds(EndMs), TimeSpan.FromSeconds(10)),
-                new ClipStreams([0], [1], [], []),
-                crop: null,
-                pickedFile: new PickedFile(trim)
-            );
-            var result = await RunSafety.WaitForSaveAsync(save);
-            Assert.Equal(trim, result.TrimPath);
+            var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
+            var streams = new ClipStreams([0], [1], [], []);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
+            var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, new PickedFile(trim)));
+            Assert.Equal(error.Message, result.Error);
+            Assert.Contains("Mix", result.Error);
+            Assert.Null(result.TrimPath);
             Assert.Null(result.SharePath);
             Assert.Contains("wmav2", result.Error, StringComparison.OrdinalIgnoreCase);
         }
@@ -155,14 +154,8 @@ public sealed class SaveIntegrationTests
         }
 
         Assert.Equal(previousCopy, File.ReadAllText(existing));
-        var entry = Assert.Single(SavedOutput.Read(user.Path));
-        Assert.Equal(clip.ClipPath, entry.Source);
-        Assert.Equal(trim, entry.Output);
-        Assert.Equal("trim", entry.Kind);
-        Assert.Equal(trim, Assert.Single(Directory.GetFiles(folder.Path).Except([existing])));
-        using var output = Probe(trim);
-        Assert.Contains(output.RootElement.GetProperty("streams").EnumerateArray(),
-            stream => stream.GetProperty("codec_name").GetString() == "wmav2");
+        Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(folder.Path)));
     }
 
     [Fact]

@@ -147,6 +147,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var before = File.ReadAllText(_folder.FilePath);
         var draft = preferences.CreateDraft();
         draft.SetVideo(original.Video with { Height = 720 });
+        draft.SetShareExtension(VideoExtension.WebM);
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetOutputFolder(_folder.Path);
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
@@ -233,6 +234,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetOutputFolder(_folder.Path);
         draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
         draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        draft.SetShareExtension(VideoExtension.Mov);
         draft.SetShare(new ShareSettings(SeparateFile: false));
         draft.SetNaming(new NamingSettings("Cut <FILENAME>", "Share <FILENAME>", DuplicateSuffix.Underscore));
         Assert.True(preferences.TrySaveAsDefault(draft));

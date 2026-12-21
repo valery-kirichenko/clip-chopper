@@ -14,7 +14,7 @@ public sealed record VideoSettings(bool Reencode, string Encoder)
 
     internal static readonly IReadOnlyList<string> NvencPresets = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"];
 
-    public static IReadOnlyList<string> SoftwareEncoders { get; } = ["libx264", "libx265"];
+    public static IReadOnlyList<string> SoftwareEncoders { get; } = ["libx264", "libx265", "libvpx-vp9"];
     public static IReadOnlyList<string> Encoders { get; } = [.. SoftwareEncoders, "h264_nvenc", "hevc_nvenc", "av1_nvenc"];
     public static IReadOnlyList<int> Heights { get; } = [360, 480, 720, 1080, 1440, 2160];
     public static IReadOnlyList<int> FrameRates { get; } = [24, 25, 30, 50, 60, 120];
@@ -35,6 +35,11 @@ public sealed record VideoSettings(bool Reencode, string Encoder)
 
     public static IReadOnlyList<string> PresetsFor(string encoder)
     {
+        if (encoder == "libvpx-vp9")
+        {
+            return ["5", "4", "3", "2", "1", "0"];
+        }
+
         return IsNvenc(encoder) ? NvencPresets : CpuPresets;
     }
 

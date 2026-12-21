@@ -106,10 +106,11 @@ public sealed partial class AdvancedSavePreviewPage : Page
             var bitrate = video.BitrateKbps is int kbps ? $"{kbps} kb/s" : "Source bitrate";
             var audio = preview.Audio.Mode switch
             {
+                _ when preview.AudioTrackCount == 0 => "No audio",
                 AudioMode.Copy => "Copy all audio",
-                AudioMode.Mix when preview.Audio.StreamIndices == null => "Mix to AAC",
+                AudioMode.Mix when preview.Audio.StreamIndices == null => $"Mix to {preview.MixFormat}",
                 _ when preview.Audio.StreamIndices is not { Count: > 0 } => "No audio",
-                AudioMode.Mix => $"Mix to AAC · Selected tracks: {preview.Audio.StreamIndices.Count}",
+                AudioMode.Mix => $"Mix to {preview.MixFormat} · Selected tracks: {preview.Audio.StreamIndices.Count}",
                 _ => $"Selected audio tracks: {preview.Audio.StreamIndices.Count}",
             };
             ShareName.Text = Path.GetFileName(share);

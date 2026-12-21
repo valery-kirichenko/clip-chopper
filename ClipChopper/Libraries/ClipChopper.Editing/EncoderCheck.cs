@@ -23,6 +23,8 @@ public sealed class EncoderCheck : IDisposable
 
     public Task<IReadOnlySet<string>> Current { get; private set; }
 
+    internal IReadOnlySet<string> AudioEncoders { get; private set; } = new HashSet<string>();
+
     public string? Failure { get; private set; }
 
     public void Refresh()
@@ -81,13 +83,25 @@ public sealed class EncoderCheck : IDisposable
         }
 
         var listed = new HashSet<string>();
+        var audio = new HashSet<string>();
         foreach (var line in listing.Split('\n'))
         {
-            if (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var flags, var name, ..] && flags.StartsWith('V'))
+            if (line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is not [var flags, var name, ..])
+            {
+                continue;
+            }
+
+            if (flags.StartsWith('V'))
             {
                 listed.Add(name);
             }
+            else if (flags.StartsWith('A'))
+            {
+                audio.Add(name);
+            }
         }
+
+        AudioEncoders = audio;
 
         // A build can list NVENC even on a PC without a compatible GPU.
         foreach (var encoder in _candidates)

@@ -68,7 +68,9 @@ internal static class ClipTrimmer
                     ConfigureCrop(options, crop);
                 }
 
-                options.WithAudioCodec(EditorDefaults.CopyCodec).WithMap(0, StreamType.All, streams);
+                options.WithAudioCodec(EditorDefaults.CopyCodec)
+                    .WithCustomArgument("-c:s copy -c:d copy")
+                    .WithMap(0, StreamType.All, streams);
             });
     }
 

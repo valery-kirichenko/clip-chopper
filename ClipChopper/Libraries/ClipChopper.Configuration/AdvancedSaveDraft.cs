@@ -27,6 +27,8 @@ public sealed class AdvancedSaveDraft
 
     public void SetOutputExtension(VideoExtension? extension) => Update(Settings with { OutputExtension = extension });
 
+    public void SetShareExtension(VideoExtension extension) => Update(Settings with { ShareExtension = extension });
+
     public void SetOutputFolder(string? folder) => Update(Settings with { OutputFolder = folder });
 
     private void Update(AdvancedSaveSettings settings)

@@ -1,4 +1,5 @@
 using System;
+using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using Microsoft.UI;
@@ -24,6 +25,12 @@ public sealed partial class AdvancedSaveOutputPage : Page
         FileTypes.SelectedIndex = 0;
         foreach (var extension in VideoExtension.All)
         {
+            ShareType.Items.Add(extension.Label);
+            if (extension == settings.ShareExtension)
+            {
+                ShareType.SelectedIndex = ShareType.Items.Count - 1;
+            }
+
             FileTypes.Items.Add(extension.Label);
             if (extension == settings.OutputExtension)
             {
@@ -33,6 +40,14 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
         SetNames(draft);
         ShowOutput(draft);
+        ShareType.SelectionChanged += (_, _) =>
+        {
+            if (ShareType.SelectedIndex >= 0)
+            {
+                draft.SetShareExtension(VideoExtension.All[ShareType.SelectedIndex]);
+                ShowOutput(draft);
+            }
+        };
         SeparateFile.Click += (_, _) =>
         {
             draft.SetShare(new ShareSettings(SeparateFile.IsChecked == true));
@@ -117,16 +132,23 @@ public sealed partial class AdvancedSaveOutputPage : Page
         SeparateFile.IsEnabled = mode != SaveMode.Trim;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
         FileTypes.IsEnabled = mode != SaveMode.ShareOnly;
+        ShareType.IsEnabled = mode != SaveMode.Trim;
+        var format = settings.ShareExtension.Label;
+        var file = settings.ShareExtension == VideoExtension.WebM ? "a WebM" : $"an {format}";
         ShareHint.Text = mode switch
         {
             SaveMode.Trim when IsCropping => "Save only the cropped trim. Crop requires H.264 (NVIDIA).",
-            SaveMode.ShareOnly when IsCropping => "Save only a cropped MP4 from the original marks.",
-            SaveMode.TrimAndShare when IsCropping => "Apply the same crop to the trim and the MP4 from the original marks.",
-            SaveMode.Trim => "Keep as is saves only the trim. Choose Re-encode on the Video tab to create an MP4.",
-            SaveMode.ShareOnly => "Save only an MP4 from the original marks.",
-            SaveMode.TrimAndShare => "Save the trim and an MP4. The MP4 starts at the marked frame.",
+            SaveMode.ShareOnly when IsCropping => $"Save only a cropped {format} from the original marks.",
+            SaveMode.TrimAndShare when IsCropping => $"Apply the same crop to the trim and the {format} from the original marks.",
+            SaveMode.Trim => "Keep as is saves only the trim. Choose Re-encode on the Video tab to compress the video.",
+            SaveMode.ShareOnly => $"Save only {file} from the original marks.",
+            SaveMode.TrimAndShare => $"Save the trim and {file}. The {format} starts at the marked frame.",
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };
+        if (mode != SaveMode.Trim && settings.Audio.Mode == AudioMode.Mix && settings.Audio.StreamIndices is not { Count: 0 })
+        {
+            ShareHint.Text += $" Mix converts audio to {new ContainerRules(settings.ShareExtension).MixFormat}.";
+        }
     }
 
     private void ShowOutput(AdvancedSaveDraft draft)

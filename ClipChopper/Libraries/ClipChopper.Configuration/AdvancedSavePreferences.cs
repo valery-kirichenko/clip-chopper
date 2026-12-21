@@ -17,6 +17,7 @@ public sealed class AdvancedSavePreferences
         return new AdvancedSaveSettings
         {
             OutputExtension = app.UserSettings.Saving.OutputExtension,
+            ShareExtension = app.UserSettings.Saving.ShareExtension,
             OutputFolder = app.UserSettings.Saving.OutputFolder,
             HistoryDirectory = app.UserSettings.Saving.SaveHistoryEnabled ? _file.SettingsDirectory : null,
             Video = app.VideoSettings,

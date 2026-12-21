@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -33,10 +34,11 @@ public sealed partial class AdvancedSaveVideoPage : Page
         SetValues(Resolution, VideoSettings.Heights, profile.Height);
         SetValues(FrameRate, VideoSettings.FrameRates, profile.FrameRate);
         SetValues(Bitrate, VideoSettings.BitratesKbps, profile.BitrateKbps);
+        draft.Changed += (_, _) => ShowProfile(draft);
         ShowProfile(draft);
 
-        Encode.Checked += (_, _) => Update(draft.Settings.Video with { Reencode = true });
-        CopyVideo.Checked += (_, _) => Update(draft.Settings.Video with { Reencode = false });
+        Encode.Checked += (_, _) => draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        CopyVideo.Checked += (_, _) => draft.SetVideo(draft.Settings.Video with { Reencode = false });
         Encoder.SelectionChanged += (_, _) =>
         {
             if (Encoder.SelectedIndex < 0)
@@ -45,25 +47,18 @@ public sealed partial class AdvancedSaveVideoPage : Page
             }
 
             draft.SetEncoder(VideoSettings.Encoders[Encoder.SelectedIndex]);
-            ShowProfile(draft);
             SetPresets(draft.Settings.Video);
         };
         Preset.SelectionChanged += (_, _) =>
         {
             if (Preset.SelectedItem is string preset)
             {
-                Update(draft.Settings.Video with { Preset = preset });
+                draft.SetVideo(draft.Settings.Video with { Preset = preset });
             }
         };
-        Resolution.SelectionChanged += (_, _) => Update(draft.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
-        FrameRate.SelectionChanged += (_, _) => Update(draft.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
-        Bitrate.SelectionChanged += (_, _) => Update(draft.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
-
-        void Update(VideoSettings video)
-        {
-            draft.SetVideo(video);
-            ShowProfile(draft);
-        }
+        Resolution.SelectionChanged += (_, _) => draft.SetVideo(draft.Settings.Video with { Height = Value(Resolution, VideoSettings.Heights) });
+        FrameRate.SelectionChanged += (_, _) => draft.SetVideo(draft.Settings.Video with { FrameRate = Value(FrameRate, VideoSettings.FrameRates) });
+        Bitrate.SelectionChanged += (_, _) => draft.SetVideo(draft.Settings.Video with { BitrateKbps = Value(Bitrate, VideoSettings.BitratesKbps) });
     }
 
     internal async void ShowEncoders(EncoderCheck encoders)
@@ -101,6 +96,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
     {
         "libx264" => "H.264 (CPU)",
         "libx265" => "H.265 / HEVC (CPU)",
+        "libvpx-vp9" => "VP9 (CPU)",
         "h264_nvenc" => "H.264 (NVIDIA)",
         "hevc_nvenc" => "H.265 / HEVC (NVIDIA)",
         "av1_nvenc" => "AV1 (NVIDIA)",
@@ -136,8 +132,15 @@ public sealed partial class AdvancedSaveVideoPage : Page
     private void ShowProfile(AdvancedSaveDraft draft)
     {
         var video = draft.Settings.Video;
-        VideoOptions.Text = video.NeedsSourceBitrate()
-            ? "FFmpeg needs the source video bitrate to build these options."
-            : VideoArguments.Build(video);
+        try
+        {
+            VideoOptions.Text = video.NeedsSourceBitrate()
+                ? "FFmpeg needs the source video bitrate to build these options."
+                : VideoArguments.Build(video, null, null, draft.Settings.ShareExtension);
+        }
+        catch (InvalidOperationException error)
+        {
+            VideoOptions.Text = error.Message;
+        }
     }
 }
