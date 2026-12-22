@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Publication;
 
 // Snapshot the picker result before any more asynchronous work.
 public sealed partial class PickedFile

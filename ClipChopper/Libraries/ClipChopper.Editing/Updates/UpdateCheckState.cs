@@ -1,7 +1,7 @@
 using System;
 using ClipChopper.Configuration;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Updates;
 
 internal sealed record UpdateCheckState
 {

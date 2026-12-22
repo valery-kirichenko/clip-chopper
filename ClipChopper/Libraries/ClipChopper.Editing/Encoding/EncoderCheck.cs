@@ -6,7 +6,7 @@ using System.IO;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Encoding;
 
 public sealed class EncoderCheck : IDisposable
 {

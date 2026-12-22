@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Playback;
 
 public sealed record AudioTrackMetadata(string? Name, string? Title, string? Language);
 

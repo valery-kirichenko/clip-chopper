@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Editing.Publication;
 using ClipChopper.WinUIApp.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;

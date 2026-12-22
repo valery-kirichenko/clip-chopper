@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Updates;
 using Microsoft.UI.Xaml;
 
 namespace ClipChopper.WinUIApp.Updates;

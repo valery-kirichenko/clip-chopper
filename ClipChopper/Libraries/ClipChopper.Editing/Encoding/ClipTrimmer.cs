@@ -9,7 +9,7 @@ using ClipChopper.Domain;
 using FFMpegCore;
 using FFMpegCore.Enums;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Encoding;
 
 internal static class ClipTrimmer
 {

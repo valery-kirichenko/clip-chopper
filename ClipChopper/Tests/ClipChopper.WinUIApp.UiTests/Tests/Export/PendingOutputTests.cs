@@ -1,4 +1,4 @@
-using ClipChopper.Editing;
+using ClipChopper.Editing.Publication;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 

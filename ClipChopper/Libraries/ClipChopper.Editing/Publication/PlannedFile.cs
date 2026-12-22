@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using ClipChopper.Domain;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Publication;
 
 internal sealed record PlannedFile(string FullPath, VideoExtension Extension, string TemporaryPath, PickedFile? Selection)
 {
