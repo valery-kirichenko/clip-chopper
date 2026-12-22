@@ -7,6 +7,7 @@ namespace ClipChopper.Editing.Publication;
 internal sealed class PendingOutput : IDisposable
 {
     private readonly PlannedFile _file;
+    private readonly FileId? _reservation;
     private bool _published;
     private bool _disposed;
 
@@ -26,6 +27,7 @@ internal sealed class PendingOutput : IDisposable
             }
 
             using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
+            _reservation = FileId.TryRead(reservation.SafeFileHandle);
         }
         catch (UnauthorizedAccessException error)
         {
@@ -71,18 +73,10 @@ internal sealed class PendingOutput : IDisposable
         }
 
         _disposed = true;
-        if (_published || !File.Exists(TemporaryPath))
+        if (!_published)
         {
-            return;
-        }
-
-        try
-        {
-            File.Delete(TemporaryPath);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // A failed cleanup must not hide the original save error.
+            // If identity or deletion is unavailable, preserve the original save error.
+            _reservation?.DeleteIfUnchanged(TemporaryPath);
         }
     }
 }
