@@ -98,9 +98,9 @@ public sealed class ClipExport
             throw new InvalidOperationException("Both marks must fit within the video.");
         }
 
-        if (_crop && (crop == null || !crop.HasPixels))
+        if (_crop)
         {
-            throw new InvalidOperationException("Choose a crop area before saving.");
+            (crop ?? throw new InvalidOperationException("Choose a crop area before saving.")).EnsureUsable();
         }
 
         var settings = _settings;

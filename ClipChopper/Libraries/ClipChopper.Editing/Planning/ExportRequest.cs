@@ -75,6 +75,11 @@ internal sealed class ExportRequest
 
     internal ExportPlan Resolve(IMediaAnalysis media, IReadOnlySet<string> audioEncoders)
     {
+        if (Crop != null)
+        {
+            CheckCropBounds(media, Crop);
+        }
+
         var trim = Trim == null ? null : PlannedTrim.Create(_settings, _streams, media, Trim.Extension, Crop != null);
         PlannedShare? share = null;
         if (Mode != SaveMode.Trim && trim?.DuplicatesMain != true)
@@ -83,5 +88,27 @@ internal sealed class ExportRequest
             share = new PlannedShare(file, ShareInput.FromRecording(media, Video, Audio, file.Extension, audioEncoders));
         }
         return new ExportPlan(this, media, trim?.Streams ?? [], share);
+    }
+
+    private void CheckCropBounds(IMediaAnalysis media, CropRegion crop)
+    {
+        foreach (var stream in media.VideoStreams)
+        {
+            var inTrim = Trim != null && _streams.Video.Contains(stream.Index);
+            var inMain = Mode != SaveMode.Trim && stream.Index == media.PrimaryVideoStream?.Index;
+            if (!inTrim && !inMain)
+            {
+                continue;
+            }
+
+            // FFmpeg rotates the input before applying video filters.
+            var swap = Math.Abs(stream.Rotation % 180) == 90;
+            var width = swap ? stream.Height : stream.Width;
+            var height = swap ? stream.Width : stream.Height;
+            if (!crop.Fits(width.GetValueOrDefault(), height.GetValueOrDefault()))
+            {
+                throw new InvalidOperationException("Choose a crop area inside the recording.");
+            }
+        }
     }
 }
