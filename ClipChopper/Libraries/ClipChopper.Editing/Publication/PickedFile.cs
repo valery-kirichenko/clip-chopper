@@ -1,13 +1,10 @@
 using System;
-using System.ComponentModel;
 using System.IO;
-using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 
 namespace ClipChopper.Editing.Publication;
 
 // Snapshot the picker result before any more asynchronous work.
-public sealed partial class PickedFile
+public sealed class PickedFile
 {
     private readonly PickedFileSnapshot? _confirmed;
 
@@ -39,16 +36,6 @@ public sealed partial class PickedFile
     private static PickedFileSnapshot Inspect(string path)
     {
         using var handle = File.OpenHandle(path, share: FileShare.ReadWrite | FileShare.Delete);
-        const int fileIdInfo = 18;
-        if (!GetFileInformationByHandleEx(handle, fileIdInfo, out var id, Marshal.SizeOf<FileId>()))
-        {
-            throw new IOException("Cannot verify the selected file.", new Win32Exception(Marshal.GetLastPInvokeError()));
-        }
-
-        return new PickedFileSnapshot(id, RandomAccess.GetLength(handle), File.GetLastWriteTimeUtc(handle));
+        return new PickedFileSnapshot(FileId.Read(handle), RandomAccess.GetLength(handle), File.GetLastWriteTimeUtc(handle));
     }
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, out FileId info, int size);
 }

@@ -89,6 +89,23 @@ public sealed class PendingOutputTests
         Assert.Equal(CompetingSave.Contents, File.ReadAllText(path));
     }
 
+    [Fact]
+    public async Task FailedEncodingKeepsAnotherWritersFileAtTheTemporaryPath()
+    {
+        using var folder = new TestSettingsFolder();
+        var trim = Path.Combine(folder.Path, "clip.mkv");
+        var writer = new ReplacePendingCopy(folder.Path);
+
+        var result = await ExportPublication.SaveWithUnknownBitrateAsync(new PickedFile(trim), writer);
+
+        Assert.Contains("bitrate", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(trim, result.TrimPath);
+        Assert.Null(result.SharePath);
+        Assert.NotNull(writer.Replacement);
+        Assert.True(File.Exists(writer.Replacement));
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(writer.Replacement));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
