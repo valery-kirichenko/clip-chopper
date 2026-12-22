@@ -2,45 +2,67 @@ using System;
 
 namespace ClipChopper.Compression;
 
-public sealed class TargetSizeAttempts
+internal sealed class TargetSizeAttempts<TFile> : IDisposable where TFile : class, IEncodedFile
 {
-    public const int MaxAttempts = 3;
-
+    private const int MaxAttempts = 3;
     private readonly long _limitBytes;
+    private TargetSizeEncoding<TFile>? _best;
 
-    public TargetSizeAttempts(TargetSizeBudget budget)
+    public TargetSizeAttempts(long limitBytes, int initialKbps)
     {
-        ArgumentNullException.ThrowIfNull(budget);
-        if (budget.VideoKbps is not > 0 || budget.LimitBytes <= 0)
-        {
-            throw new ArgumentException($"Choose a size of at least {budget.MinimumBytes} bytes.", nameof(budget));
-        }
-
-        _limitBytes = budget.LimitBytes;
-        NextVideoKbps = budget.VideoKbps;
+        _limitBytes = limitBytes;
+        Next = new TargetSizePass(1, initialKbps);
     }
 
-    public int Completed { get; private set; }
-    public int? NextVideoKbps { get; private set; }
-    public TargetSizeResult? Best { get; private set; }
+    public TargetSizePass? Next { get; private set; }
 
-    /// <summary>
-    /// Returns true if the caller should keep this file in place of the previous best.
-    /// </summary>
-    public bool Record(long actualBytes)
+    public void Record(TFile file)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(actualBytes);
-        var rate = NextVideoKbps ?? throw new InvalidOperationException("The export has no attempts left.");
-        Completed++;
-        var keep = Best == null || actualBytes < Best.ActualBytes;
-        if (keep)
+        ArgumentNullException.ThrowIfNull(file);
+        if (ReferenceEquals(file, _best?.File))
         {
-            Best = new TargetSizeResult(_limitBytes, actualBytes, Completed);
+            throw new InvalidOperationException("Each pass must return a separate file.");
         }
 
-        NextVideoKbps = actualBytes <= _limitBytes || Completed == MaxAttempts || rate == 1
-            ? null
-            : Math.Max(1, (int)((Int128)rate * _limitBytes / actualBytes));
-        return keep;
+        try
+        {
+            var pass = Next ?? throw new InvalidOperationException("The export has no attempts left.");
+            var bytes = file.SizeBytes;
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+            Next = NextPass(pass, bytes);
+            if (_best == null || bytes < _best.Size.ActualBytes)
+            {
+                var previous = _best;
+                _best = new TargetSizeEncoding<TFile>(file, new TargetSizeResult(_limitBytes, bytes, pass.Number));
+                previous?.Dispose();
+            }
+        }
+        finally
+        {
+            if (!ReferenceEquals(file, _best?.File))
+            {
+                file.Dispose();
+            }
+        }
+    }
+
+    public TargetSizeEncoding<TFile> TakeBest()
+    {
+        var result = _best ?? throw new InvalidOperationException("No file is available.");
+        _best = null;
+        return result;
+    }
+
+    public void Dispose() => _best?.Dispose();
+
+    private TargetSizePass? NextPass(TargetSizePass pass, long bytes)
+    {
+        if (bytes <= _limitBytes || pass.Number == MaxAttempts || pass.VideoKbps == 1)
+        {
+            return null;
+        }
+
+        var rate = Math.Max(1, (int)((Int128)pass.VideoKbps * _limitBytes / bytes));
+        return new TargetSizePass(pass.Number + 1, rate);
     }
 }
