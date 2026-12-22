@@ -57,7 +57,7 @@ public sealed class SaveFolderTests
         try
         {
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
-            var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+            var result = await export.SaveAsync(range, streams, null, null, progress: null);
 
             Assert.Contains("folder", failure.Message);
             Assert.Equal(failure.Message, result.Error);
@@ -136,7 +136,7 @@ public sealed class SaveFolderTests
         var streams = new ClipStreams([0], [], [], []);
 
         var failure = await Assert.ThrowsAsync<DirectoryNotFoundException>(() => export.PreviewAsync(range, streams, null));
-        var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+        var result = await export.SaveAsync(range, streams, null, null, progress: null);
 
         Assert.Contains(clips, failure.Message);
         Assert.Equal(failure.Message, result.Error);
@@ -173,7 +173,7 @@ public sealed class SaveFolderTests
                 Assert.Equal(Path.Combine(clips, $"Trimmed {clip.FileName}"), preview.TrimPath);
                 Assert.False(Directory.Exists(clips));
 
-                var save = export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+                var save = export.SaveAsync(range, streams, null, null, progress: null);
                 var saved = await RunSafety.WaitForSaveAsync(save);
                 Assert.Null(saved.Error);
                 Assert.Equal(preview.TrimPath, saved.TrimPath);

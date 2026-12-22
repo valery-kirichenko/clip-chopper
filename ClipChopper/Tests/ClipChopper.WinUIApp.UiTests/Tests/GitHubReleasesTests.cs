@@ -20,7 +20,7 @@ public sealed class GitHubReleasesTests
     public async Task UsesTheProjectReleasePageAndRevalidatesTheTag()
     {
         using var stub = new GitHubReleaseStub();
-        var first = await stub.Releases.GetLatestAsync(null, CancellationToken.None);
+        var first = await stub.Releases.GetLatestAsync(null);
 
         var request = stub.LastRequest;
         Assert.NotNull(request);
@@ -31,7 +31,7 @@ public sealed class GitHubReleasesTests
         Assert.Equal(new Uri("https://github.com/valery-kirichenko/clip-chopper/releases/tag/v2.3.0"), first.Page);
 
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NotModified));
-        var second = await stub.Releases.GetLatestAsync(first, CancellationToken.None);
+        var second = await stub.Releases.GetLatestAsync(first);
 
         Assert.Equal(2, stub.RequestCount);
         Assert.Equal("\"stable\"", Assert.Single(stub.LastRequest!.Headers.IfNoneMatch).ToString());
@@ -49,7 +49,7 @@ public sealed class GitHubReleasesTests
         var cached = new ReleaseInfo(version, etag);
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NotModified));
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(cached, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(cached));
 
         Assert.Empty(stub.LastRequest!.Headers.IfNoneMatch);
     }
@@ -65,7 +65,7 @@ public sealed class GitHubReleasesTests
         using var stub = new GitHubReleaseStub();
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(metadata) });
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(null));
     }
 
     [Theory]
@@ -81,7 +81,7 @@ public sealed class GitHubReleasesTests
         using var stub = new GitHubReleaseStub();
         stub.Responses.Enqueue(GitHubReleaseStub.Stable(tag));
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(null));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class GitHubReleasesTests
         var metadata = """{"tag_name":"v2.3.0","draft":false,"prerelease":false}""" + new string(' ', 1024 * 1024);
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(metadata) });
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(null));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class GitHubReleasesTests
         response.Headers.RetryAfter = new RetryConditionHeaderValue(_reset);
         stub.Responses.Enqueue(response);
 
-        var error = await Assert.ThrowsAsync<ReleaseRateLimitException>(() => stub.Releases.GetLatestAsync(null, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<ReleaseRateLimitException>(() => stub.Releases.GetLatestAsync(null));
 
         Assert.Equal(_reset, error.RetryAt);
     }
@@ -117,7 +117,7 @@ public sealed class GitHubReleasesTests
         response.Headers.Add("X-RateLimit-Reset", _reset.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
         stub.Responses.Enqueue(response);
 
-        var error = await Assert.ThrowsAsync<ReleaseRateLimitException>(() => stub.Releases.GetLatestAsync(null, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<ReleaseRateLimitException>(() => stub.Releases.GetLatestAsync(null));
 
         Assert.Equal(_reset, error.RetryAt);
     }
@@ -128,7 +128,7 @@ public sealed class GitHubReleasesTests
         using var stub = new GitHubReleaseStub();
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.Forbidden));
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => stub.Releases.GetLatestAsync(null, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => stub.Releases.GetLatestAsync(null));
 
         Assert.Equal(HttpStatusCode.Forbidden, error.StatusCode);
     }

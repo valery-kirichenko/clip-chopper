@@ -55,7 +55,7 @@ public sealed class CropSaveTests
 
             RunSafety.ThrowIfStopped();
             var saved = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(_range, _streams, _area, null, progress: null, cancellationToken: CancellationToken.None)
+                export.SaveAsync(_range, _streams, _area, null, progress: null)
             );
             Assert.Null(saved.Error);
             Assert.Null(saved.TrimPath);
@@ -170,7 +170,7 @@ public sealed class CropSaveTests
                 Assert.Empty(Directory.GetFiles(folder.Path));
                 RunSafety.ThrowIfStopped();
                 var saved = await RunSafety.WaitForSaveAsync(
-                    export.SaveAsync(_range, _streams, _area, null, progress: null, cancellationToken: CancellationToken.None)
+                    export.SaveAsync(_range, _streams, _area, null, progress: null)
                 );
                 Assert.Null(saved.Error);
                 Assert.NotNull(saved.TrimPath);

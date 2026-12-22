@@ -77,7 +77,7 @@ public sealed class OperationLogTests
         var expected = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+            var result = await export.SaveAsync(range, streams, null, null, progress: null);
             Assert.Equal(expected.Message, result.Error);
         }
 

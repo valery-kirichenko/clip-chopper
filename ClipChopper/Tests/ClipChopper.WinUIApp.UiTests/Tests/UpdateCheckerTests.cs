@@ -51,7 +51,7 @@ public sealed class UpdateCheckerTests
             }
 
             var checker = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
-            var result = await checker.CheckIfDueAsync(settings, CancellationToken.None);
+            var result = await checker.CheckIfDueAsync(settings);
             if (result?.Release is { } release)
             {
                 notices.Add(release.Version);
@@ -89,7 +89,7 @@ public sealed class UpdateCheckerTests
         });
         var checker = new UpdateChecker(stub.Releases, _clock, null, installed);
 
-        var result = await checker.CheckNowAsync(ReleaseChannel.PreRelease, CancellationToken.None);
+        var result = await checker.CheckNowAsync(ReleaseChannel.PreRelease);
 
         Assert.Equal(expected == null ? UpdateStatus.NewerBuild : UpdateStatus.Available, result.Status);
         Assert.Equal(expected, result.Release?.Version);
@@ -103,8 +103,8 @@ public sealed class UpdateCheckerTests
         using var stub = new GitHubReleaseStub();
         var checker = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.3.0-rc.1");
         var preview = Daily with { Channel = ReleaseChannel.PreRelease };
-        Assert.Null(await checker.CheckIfDueAsync(Daily, CancellationToken.None));
-        Assert.Equal(UpdateStatus.Available, (await checker.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
+        Assert.Null(await checker.CheckIfDueAsync(Daily));
+        Assert.Equal(UpdateStatus.Available, (await checker.CheckNowAsync(ReleaseChannel.Stable)).Status);
         for (var i = 0; i < 2; i++)
         {
             stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK)
@@ -113,14 +113,14 @@ public sealed class UpdateCheckerTests
             });
         }
 
-        var result = await checker.CheckIfDueAsync(preview, CancellationToken.None);
+        var result = await checker.CheckIfDueAsync(preview);
         Assert.Equal(ProjectLinks.Release("v2.4.0-beta.1"), result?.Release?.Page);
         Assert.Empty(stub.LastRequest!.Headers.IfNoneMatch);
         checker.MarkShown(result!.Release!);
         _clock.Advance(TimeSpan.FromDays(1));
-        Assert.Null(await checker.CheckIfDueAsync(preview, CancellationToken.None));
+        Assert.Null(await checker.CheckIfDueAsync(preview));
         Assert.Equal(3, stub.RequestCount);
-        await checker.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None);
+        await checker.CheckNowAsync(ReleaseChannel.Stable);
         Assert.Empty(stub.LastRequest!.Headers.IfNoneMatch);
     }
 
@@ -136,7 +136,7 @@ public sealed class UpdateCheckerTests
         stub.Responses.Enqueue(GitHubReleaseStub.Stable(tag));
         var updates = new UpdateChecker(stub.Releases, _clock, null, local);
 
-        var result = await updates.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None);
+        var result = await updates.CheckNowAsync(ReleaseChannel.Stable);
 
         Assert.Equal(expected, result.Status);
         Assert.Equal(expected == UpdateStatus.Available, result.Release != null);
@@ -148,24 +148,24 @@ public sealed class UpdateCheckerTests
         using var folder = new TestSettingsFolder();
         using var stub = new GitHubReleaseStub();
         var updates = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
-        Assert.Null(await updates.CheckIfDueAsync(new UpdateSettings(), CancellationToken.None));
+        Assert.Null(await updates.CheckIfDueAsync(new UpdateSettings()));
         Assert.Equal(0, stub.RequestCount);
-        var first = await updates.CheckIfDueAsync(Daily, CancellationToken.None);
+        var first = await updates.CheckIfDueAsync(Daily);
         Assert.Equal("2.3.0", first?.Release?.Version);
         updates.MarkShown(first!.Release!);
 
         var restarted = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
         _clock.Advance(TimeSpan.FromHours(23));
-        Assert.Null(await restarted.CheckIfDueAsync(Daily, CancellationToken.None));
+        Assert.Null(await restarted.CheckIfDueAsync(Daily));
         Assert.Equal(1, stub.RequestCount);
         _clock.Advance(TimeSpan.FromHours(1));
-        Assert.Null(await restarted.CheckIfDueAsync(Daily, CancellationToken.None));
+        Assert.Null(await restarted.CheckIfDueAsync(Daily));
         Assert.Equal(2, stub.RequestCount);
-        Assert.Equal(UpdateStatus.Available, (await restarted.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
+        Assert.Equal(UpdateStatus.Available, (await restarted.CheckNowAsync(ReleaseChannel.Stable)).Status);
 
         stub.Responses.Enqueue(GitHubReleaseStub.Stable("v2.4.0"));
         _clock.Advance(TimeSpan.FromDays(1));
-        var next = await restarted.CheckIfDueAsync(Daily, CancellationToken.None);
+        var next = await restarted.CheckIfDueAsync(Daily);
         Assert.Equal("2.4.0", next?.Release?.Version);
     }
 
@@ -176,15 +176,15 @@ public sealed class UpdateCheckerTests
         using var stub = new GitHubReleaseStub();
         var first = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
         var second = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
-        Assert.NotNull(await first.CheckIfDueAsync(Daily, CancellationToken.None));
-        Assert.Null(await second.CheckIfDueAsync(Daily, CancellationToken.None));
+        Assert.NotNull(await first.CheckIfDueAsync(Daily));
+        Assert.Null(await second.CheckIfDueAsync(Daily));
         Assert.Equal(1, stub.RequestCount);
         _clock.Advance(TimeSpan.FromDays(1));
-        var notice = await second.CheckIfDueAsync(Daily, CancellationToken.None);
+        var notice = await second.CheckIfDueAsync(Daily);
         Assert.NotNull(notice?.Release);
         second.MarkShown(notice.Release);
         _clock.Advance(TimeSpan.FromDays(1));
-        Assert.Null(await first.CheckIfDueAsync(Daily, CancellationToken.None));
+        Assert.Null(await first.CheckIfDueAsync(Daily));
     }
 
     [Fact]
@@ -193,11 +193,11 @@ public sealed class UpdateCheckerTests
         using var folder = new TestSettingsFolder();
         using var stub = new GitHubReleaseStub();
         var previous = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
-        Assert.Equal(UpdateStatus.Available, (await previous.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
+        Assert.Equal(UpdateStatus.Available, (await previous.CheckNowAsync(ReleaseChannel.Stable)).Status);
 
         var upgraded = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.3.0");
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NotModified));
-        Assert.Equal(UpdateStatus.Current, (await upgraded.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
+        Assert.Equal(UpdateStatus.Current, (await upgraded.CheckNowAsync(ReleaseChannel.Stable)).Status);
     }
 
     [Fact]
@@ -207,9 +207,9 @@ public sealed class UpdateCheckerTests
         using var stub = new GitHubReleaseStub((_, _) => throw new HttpRequestException());
         var updates = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.3.0");
         stub.Responses.Enqueue(GitHubReleaseStub.Stable("v2.3.0"));
-        Assert.Equal(UpdateStatus.Current, (await updates.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
-        Assert.Equal(UpdateStatus.Offline, (await updates.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
-        Assert.Null(await updates.CheckIfDueAsync(Daily, CancellationToken.None));
+        Assert.Equal(UpdateStatus.Current, (await updates.CheckNowAsync(ReleaseChannel.Stable)).Status);
+        Assert.Equal(UpdateStatus.Offline, (await updates.CheckNowAsync(ReleaseChannel.Stable)).Status);
+        Assert.Null(await updates.CheckIfDueAsync(Daily));
         Assert.Equal(2, stub.RequestCount);
     }
 
@@ -224,12 +224,12 @@ public sealed class UpdateCheckerTests
             Headers = { RetryAfter = new RetryConditionHeaderValue(retry) },
         });
         var updates = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
-        Assert.Equal(retry, (await updates.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).RetryAt);
+        Assert.Equal(retry, (await updates.CheckNowAsync(ReleaseChannel.Stable)).RetryAt);
         var restarted = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
-        Assert.Equal(UpdateStatus.RateLimited, (await restarted.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
+        Assert.Equal(UpdateStatus.RateLimited, (await restarted.CheckNowAsync(ReleaseChannel.Stable)).Status);
         Assert.Equal(1, stub.RequestCount);
         _clock.Advance(TimeSpan.FromHours(2));
-        Assert.Equal(UpdateStatus.Available, (await restarted.CheckNowAsync(ReleaseChannel.Stable, CancellationToken.None)).Status);
+        Assert.Equal(UpdateStatus.Available, (await restarted.CheckNowAsync(ReleaseChannel.Stable)).Status);
     }
 
     [Fact]
@@ -246,6 +246,6 @@ public sealed class UpdateCheckerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check);
         _clock.Advance(TimeSpan.FromDays(1));
         stub.Responses.Enqueue(GitHubReleaseStub.Stable("v2.3.0"));
-        Assert.NotNull(await updates.CheckIfDueAsync(Daily, CancellationToken.None));
+        Assert.NotNull(await updates.CheckIfDueAsync(Daily));
     }
 }

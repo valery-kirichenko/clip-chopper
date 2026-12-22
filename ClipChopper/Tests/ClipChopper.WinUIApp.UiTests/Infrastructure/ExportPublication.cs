@@ -53,7 +53,7 @@ internal static class ExportPublication
         try
         {
             return await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(range, streams, null, picked, progress, CancellationToken.None)
+                export.SaveAsync(range, streams, null, picked, progress)
             );
         }
         finally
