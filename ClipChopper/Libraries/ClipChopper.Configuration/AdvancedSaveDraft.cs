@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
@@ -10,12 +11,14 @@ public sealed class AdvancedSaveDraft
 {
     private readonly AdvancedSavePreferences _preferences;
     private AdvancedSaveSettings _draft;
+    private bool _hasOutputChoice;
 
     internal AdvancedSaveDraft(AdvancedSavePreferences preferences)
     {
         _preferences = preferences;
         var settings = preferences.Settings;
         _draft = settings with { Video = settings.Video with { } };
+        _hasOutputChoice = settings.ApplyAudioWhenCopyingVideo;
     }
 
     public AdvancedSaveSettings Settings => _draft with
@@ -30,9 +33,22 @@ public sealed class AdvancedSaveDraft
 
     public void SetVideo(VideoSettings video) => Update(_draft with { Video = video });
 
-    public void SetAudio(AudioSelection audio) => Update(_draft with { Audio = audio });
+    public AudioMode ActiveAudioMode => _draft.Mode == SaveMode.Trim ? AudioMode.Copy : _draft.Audio.Mode;
 
-    public void SetShare(ShareSettings share) => Update(_draft with { Share = share });
+    public void SetAudio(AudioSelection audio) => Update(_draft with
+    {
+        Audio = audio,
+        ApplyAudioWhenCopyingVideo = audio.Mode != AudioMode.Copy,
+    });
+
+    public void SetTrackSelection(IReadOnlyList<int> indices) =>
+        Update(_draft with { Audio = _draft.Audio with { StreamIndices = indices } });
+
+    public void SetShare(ShareSettings share)
+    {
+        _hasOutputChoice = true;
+        Update(_draft with { Share = share });
+    }
 
     public void SetOutputExtension(VideoExtension? extension) => Update(_draft with { OutputExtension = extension });
 
@@ -42,6 +58,12 @@ public sealed class AdvancedSaveDraft
 
     private void Update(AdvancedSaveSettings settings)
     {
+        // Keep a dormant compression profile from adding an extra file with the excluded audio.
+        if (!settings.Video.Reencode && settings.Mode != SaveMode.Trim && !_hasOutputChoice)
+        {
+            settings = settings with { Share = new ShareSettings(SeparateFile: false) };
+            _hasOutputChoice = true;
+        }
         _draft = settings;
         Changed?.Invoke(this, EventArgs.Empty);
     }

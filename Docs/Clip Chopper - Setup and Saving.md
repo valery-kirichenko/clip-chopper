@@ -186,7 +186,7 @@ On **Output**, use **Write the compressed file separately** to keep the trim too
 | --- | --- |
 | Re-encode with **Write the compressed file separately** on | `Trimmed game.mkv` and the MP4 from the compressed file template |
 | Re-encode with the checkbox off | Only the MP4 from the compressed file template |
-| Keep as is with either choice | `Trimmed game.mkv` |
+| Keep both video and audio as is | `Trimmed game.mkv` |
 
 The MP4 starts at the marked frame in the original recording. A copied trim can start at an earlier keyframe.
 If you save only the MP4, **Save as** accepts an MP4 name only.
@@ -201,11 +201,17 @@ If the required encoder is unavailable, Save names it and stops. Choose another 
 A cropped trim requires `h264_nvenc` and OpenCL. For a cropped MP4 without a trim, only the MP4 encoder is required.
 BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn off Crop and select **Keep as is**.
 
-The trim keeps all audio tracks. For the MP4, the default mix combines all tracks into one AAC track, including any microphone audio.
+### Audio choices from version 2.3
+
+To remove a microphone track without encoding the video again, leave **Video** on **Keep as is**.
+On **Audio**, select **Keep only selected tracks** and clear the microphone track.
+On **Output**, leave **Also save a trim with all audio** off unless you need a second file with every source track.
+Check the tracks and the file count in **Preview**. Copied video can start at an earlier keyframe. Crop still requires a video encoder.
+
 In **Audio**, each new recording or Advanced Save window starts with all tracks checked.
-**Mix selected tracks into one** combines the checked tracks. **Keep only selected tracks** keeps them separate.
+**Mix selected tracks into one** converts the checked tracks to AAC or, for WebM, Opus. **Keep only selected tracks** keeps them separate.
 Clear all tracks for silence. **Keep as is** hides the list and copies all audio. Switch back to restore your selection.
-**Save as default** keeps the mode without track numbers. Quick Save mixes all tracks in mix mode and makes a silent share copy in selected tracks mode.
+**Save as default** keeps the mode without track numbers. Quick Save mixes all tracks in mix mode and saves a silent main file in selected tracks mode.
 Listen to the copy before sharing it.
 
 ## Save errors and crash reports

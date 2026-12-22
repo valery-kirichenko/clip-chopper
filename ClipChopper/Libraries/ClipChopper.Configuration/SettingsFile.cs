@@ -9,7 +9,6 @@ using ClipChopper.Configuration.Validation;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
-using ClipChopper.Domain.Selection;
 using Microsoft.Extensions.Configuration;
 
 namespace ClipChopper.Configuration;
@@ -227,7 +226,7 @@ public sealed partial class SettingsFile
             var output = OutputChoices(profile, folder);
             return UpdateUser(settings, nameof(UserSettings.Saving), output)
                 && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(VideoSettingsInput.FromProfile(profile.Video))!.AsObject())
-                && UpdateSection(settings, nameof(AudioSettings), AudioChoices(profile.Audio.Mode))
+                && UpdateSection(settings, nameof(AudioSettings), AudioChoices(profile))
                 && UpdateSection(settings, nameof(ShareSettings), JsonSerializer.SerializeToNode(profile.Share)!.AsObject());
         });
     }
@@ -243,7 +242,11 @@ public sealed partial class SettingsFile
         return naming.ValidationError() == null && TrySave(nameof(NamingSettings), changes);
     }
 
-    private static JsonObject AudioChoices(AudioMode mode) => new() { [nameof(AudioSettings.Mode)] = mode.ToString() };
+    private static JsonObject AudioChoices(AdvancedSaveSettings profile) => new()
+    {
+        [nameof(AudioSettings.Mode)] = profile.Audio.Mode.ToString(),
+        [nameof(AudioSettings.ApplyWhenCopyingVideo)] = profile.ApplyAudioWhenCopyingVideo,
+    };
 
     public bool TrySaveWindow(WindowSettings window)
     {

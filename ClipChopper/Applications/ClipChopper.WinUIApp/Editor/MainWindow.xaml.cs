@@ -851,7 +851,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
             _previewExport = null;
             window?.Close();
-            var session = new ExportSession(ExportStatus, export);
+            var session = new ExportSession(ExportStatus, export, copyVideo: !settings.Video.Reencode && !cropping);
             _activeExport = session;
             var result = await session.RunAsync(range, ReadStreams(), crop, selection);
             _activeExport = null;
@@ -943,7 +943,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             ViewModel =
             {
                 ErrorText = trimmed ? "The trim is safe. The share copy failed."
-                    : mode == SaveMode.ShareOnly ? "Could not save the compressed video." : "Could not save the trim.",
+                    : mode == SaveMode.ShareOnly ? "Could not save the main file." : "Could not save the trim.",
                 Log = log,
             },
         };

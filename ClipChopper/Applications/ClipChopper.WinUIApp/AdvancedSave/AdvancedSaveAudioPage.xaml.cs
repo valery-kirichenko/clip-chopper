@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using ClipChopper.Configuration;
+using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Playback;
 using Microsoft.UI.Xaml;
@@ -18,27 +19,20 @@ public sealed partial class AdvancedSaveAudioPage : Page
     internal void SetTracks(AdvancedSaveDraft draft, ObservableCollection<AudioTrack> tracks)
     {
         Tracks.ItemsSource = tracks;
-        var audio = draft.Settings.Audio;
-        CopyTracks.IsChecked = audio.Mode == AudioMode.Copy;
-        MixTracks.IsChecked = audio.Mode == AudioMode.Mix;
-        ChooseTracks.IsChecked = audio.Mode == AudioMode.Selected;
         var loadingTracks = false;
         SelectInitialTracks();
-        ApplyMode(audio.Mode);
-
-        CopyTracks.Checked += (_, _) => ApplyMode(AudioMode.Copy);
-        MixTracks.Checked += (_, _) => ApplyMode(AudioMode.Mix);
-        ChooseTracks.Checked += (_, _) => ApplyMode(AudioMode.Selected);
-        Tracks.Items.VectorChanged += (_, _) =>
-        {
-            SelectInitialTracks();
-            ReadSelection(draft.Settings.Audio.Mode);
-        };
+        ShowMode();
+        draft.Changed += (_, _) => ShowMode();
+        CopyTracks.Checked += (_, _) => ChooseMode(AudioMode.Copy);
+        MixTracks.Checked += (_, _) => ChooseMode(AudioMode.Mix);
+        ChooseTracks.Checked += (_, _) => ChooseMode(AudioMode.Selected);
+        Tracks.Items.VectorChanged += (_, _) => SelectInitialTracks();
         Tracks.SelectionChanged += (_, _) =>
         {
-            if (!loadingTracks)
+            if (!loadingTracks && draft.ActiveAudioMode != AudioMode.Copy)
             {
-                ReadSelection(draft.Settings.Audio.Mode);
+                draft.SetAudio(new AudioSelection(draft.ActiveAudioMode, SelectedIndices()));
+                UpdateSelectAll();
             }
         };
 
@@ -47,26 +41,38 @@ public sealed partial class AdvancedSaveAudioPage : Page
             loadingTracks = true;
             Tracks.SelectAll();
             loadingTracks = false;
-        }
-
-        void ReadSelection(AudioMode mode)
-        {
-            var indices = Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
-            draft.SetAudio(new AudioSelection(mode, indices));
+            draft.SetTrackSelection(SelectedIndices());
             UpdateSelectAll();
         }
 
-        void ApplyMode(AudioMode mode)
+        int[] SelectedIndices() => Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
+
+        void ChooseMode(AudioMode mode)
         {
-            TrackSelection.Visibility = mode == AudioMode.Copy ? Visibility.Collapsed : Visibility.Visible;
+            if (mode != draft.ActiveAudioMode)
+            {
+                draft.SetAudio(new AudioSelection(mode, draft.Settings.Audio.StreamIndices));
+            }
+        }
+
+        void ShowMode()
+        {
+            var mode = draft.ActiveAudioMode;
+            var hasAudio = Tracks.Items.Count > 0;
+            CopyTracks.IsChecked = mode == AudioMode.Copy;
+            MixTracks.IsChecked = mode == AudioMode.Mix;
+            ChooseTracks.IsChecked = mode == AudioMode.Selected;
+            MixTracks.IsEnabled = ChooseTracks.IsEnabled = hasAudio;
+            AudioNote.Text = hasAudio ? "An extra trim keeps all audio tracks." : "This recording has no audio tracks.";
+            TrackSelection.Visibility = hasAudio && mode != AudioMode.Copy ? Visibility.Visible : Visibility.Collapsed;
             SelectionHint.Visibility = TrackSelection.Visibility;
+            var format = new ContainerRules(draft.Settings.ShareExtension).MixFormat;
             SelectionHint.Text = mode switch
             {
-                AudioMode.Mix => "Clear all for silence. As a default, this mode mixes all tracks.",
-                AudioMode.Selected => "Clear all for silence. As a default, this mode saves a silent copy.",
+                AudioMode.Mix => $"Mix to {format}. Clear all for silence. As a default, mix all tracks.",
+                AudioMode.Selected => "Clear all for silence. As a default, save without audio.",
                 _ => string.Empty,
             };
-            ReadSelection(mode);
         }
     }
 

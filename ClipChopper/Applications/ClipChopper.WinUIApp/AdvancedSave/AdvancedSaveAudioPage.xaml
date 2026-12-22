@@ -16,7 +16,7 @@
             </StackPanel>
             <TextBlock x:Name="SelectionHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
-        <TextBlock Text="Only the share copy changes. The trim keeps all tracks."
+        <TextBlock x:Name="AudioNote"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

@@ -149,7 +149,7 @@ public sealed class ShareSaveTests
         advanced.SelectOption(mix);
         advanced.Capture("audio-restored");
         Assert.Equal([true, false, true], separate);
-        Assert.Contains("Selected audio tracks: 2", separatePreview);
+        Assert.Contains("2 selected audio tracks", separatePreview);
         Assert.Equal(separate, advanced.SelectedTracks(3));
         advanced.SelectTab("Preview");
         Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
@@ -385,6 +385,83 @@ public sealed class ShareSaveTests
         using var output = Probe(trim);
         var streams = output.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+    }
+
+    [UiTheory]
+    [InlineData("Keep only selected tracks...", false)]
+    [InlineData("Keep only selected tracks...", true)]
+    [InlineData("Mix selected tracks into one", false)]
+    public void CopiedVideoUsesTheChosenAudio(string mode, bool mute)
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+        var advanced = app.OpenAdvancedSave();
+        advanced.SelectTab("Audio");
+        Assert.True(advanced.IsOptionSelected("Keep as is"));
+        Assert.False(advanced.ShowsTracks);
+        advanced.SelectOption(mode);
+        if (mute)
+        {
+            advanced.ToggleAllTracks();
+        }
+        else if (mode == "Keep only selected tracks...")
+        {
+            advanced.SelectTrack(index: 1, count: 2);
+        }
+
+        advanced.SelectTab("Preview");
+        var options = advanced.WaitForText("ShareOptions");
+        Assert.Contains("Copy video", options);
+        Assert.Contains(mute ? "No audio" : mode == "Mix selected tracks into one" ? "Mix to AAC" : "1 selected audio track", options);
+        var path = Save(app, settings);
+
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
+        Assert.Equal(FirstVideoPacketHash(clip.ClipPath, StartMs), FirstVideoPacketHash(path, 0));
+        using var output = Probe(path);
+        Assert.Equal(mute ? 1 : 2, output.RootElement.GetProperty("streams").GetArrayLength());
+        if (!mute)
+        {
+            AssertAudioTones(path, 0, mode == "Mix selected tracks into one" ? [440, 880] : [880]);
+        }
+    }
+
+    [UiFact]
+    public void CopiedVideoDefaultOmitsTrackNumbersAndSilentSourcesHideTheList()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using (var app = clip.OpenInAppWithSettings(settings.Path))
+        {
+            var advanced = app.OpenAdvancedSave();
+            advanced.SelectTab("Audio");
+            advanced.SelectOption("Keep only selected tracks...");
+            advanced.SelectTrack(index: 1, count: 2);
+            advanced.SaveAsDefault();
+            Assert.True(app.CloseMainWindow());
+        }
+
+        string silent;
+        using (var restarted = clip.OpenInAppWithSettings(settings.Path))
+        {
+            silent = Save(restarted, settings);
+            using var output = Probe(silent);
+            Assert.Equal(1, output.RootElement.GetProperty("streams").GetArrayLength());
+            Assert.True(restarted.CloseMainWindow());
+        }
+
+        using var player = clip.OpenInAppWithSettings(settings.Path, false, new AppLaunchOptions { OpenFile = silent });
+        player.Page.WaitUntilOpened(UiTiming.Timeout);
+        var page = player.OpenAdvancedSave();
+        page.SelectTab("Audio");
+        Assert.False(page.ShowsTracks);
+        Assert.False(page.HasControl("MixTracks"));
+        Assert.Contains("no audio tracks", page.WaitForText("AudioNote"));
+        Assert.True(page.HasControl("CopyTracks"));
+        page.SelectOption("Keep as is");
+        page.SelectTab("Preview");
+        Assert.Equal($"Trimmed {Path.GetFileName(silent)}", page.WaitForText("TrimName"));
     }
 
     private static void WriteCpuProfile(TestSettingsFolder settings)

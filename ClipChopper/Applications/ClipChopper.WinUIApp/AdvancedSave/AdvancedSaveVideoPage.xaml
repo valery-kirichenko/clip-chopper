@@ -59,7 +59,7 @@
             <TextBlock Text="FFmpeg video options" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
             <TextBlock x:Name="VideoOptions" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
         </StackPanel>
-        <TextBlock Text="For Re-encode, choose the files to save on the Output tab. Keep as is saves only the trim. Crop applies to each file you save."
+        <TextBlock Text="Choose tracks on Audio and files on Output. Crop applies to each file you save."
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
     </StackPanel>
 </Page>

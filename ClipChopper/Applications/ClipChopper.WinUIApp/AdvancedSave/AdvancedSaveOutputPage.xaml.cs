@@ -6,6 +6,7 @@ using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
 using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
@@ -138,6 +139,9 @@ public sealed partial class AdvancedSaveOutputPage : Page
     internal void ShowShareMode(AdvancedSaveSettings settings)
     {
         var mode = settings.Mode;
+        var audioOnly = !settings.Video.Reencode && mode != SaveMode.Trim;
+        SeparateFile.Content = audioOnly ? "Also save a trim with all audio" : "Write the compressed file separately";
+        AutomationProperties.SetName(ShareType, audioOnly ? "Main file type" : "Compressed file type");
         SeparateFile.IsEnabled = mode != SaveMode.Trim;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
         FileTypes.IsEnabled = mode != SaveMode.ShareOnly;
@@ -147,9 +151,11 @@ public sealed partial class AdvancedSaveOutputPage : Page
         ShareHint.Text = mode switch
         {
             SaveMode.Trim when IsCropping => "Save only the cropped trim. Crop requires H.264 (NVIDIA).",
+            _ when audioOnly && IsCropping => $"Crop requires H.264 (NVIDIA). Apply the audio choice to the {format}.",
+            _ when audioOnly => $"Copy video to {format} with the selected audio. Video may start at the preceding keyframe.",
             SaveMode.ShareOnly when IsCropping => $"Save only a cropped {format} from the original marks.",
             SaveMode.TrimAndShare when IsCropping => $"Apply the same crop to the trim and the {format} from the original marks.",
-            SaveMode.Trim => "Keep as is saves only the trim. Choose Re-encode on the Video tab to compress the video.",
+            SaveMode.Trim => "Save only the trim. Choose tracks on Audio or re-encode on Video to change the output.",
             SaveMode.ShareOnly => $"Save only {file} from the original marks.",
             SaveMode.TrimAndShare => $"Save the trim and {file}. The {format} starts at the marked frame.",
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
