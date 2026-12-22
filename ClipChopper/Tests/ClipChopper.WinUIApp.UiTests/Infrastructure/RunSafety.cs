@@ -1,28 +1,9 @@
 using System.Diagnostics;
-using System.Diagnostics.Eventing.Reader;
-using System.Reflection;
 using ClipChopper.Editing;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Platform;
-using Xunit.Sdk;
-
-[assembly: ClipChopper.WinUIApp.UiTests.Infrastructure.TestBoundary]
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
-
-public sealed class TestBoundaryAttribute : BeforeAfterTestAttribute
-{
-    public override void Before(MethodInfo methodUnderTest)
-    {
-        RunSafety.Test = $"{methodUnderTest.DeclaringType?.Name}.{methodUnderTest.Name}";
-        RunSafety.ThrowIfStopped();
-    }
-
-    public override void After(MethodInfo methodUnderTest)
-    {
-        RunSafety.FinishTest();
-    }
-}
 
 internal static class RunSafety
 {
@@ -87,76 +68,6 @@ internal static class RunSafety
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Trace.WriteLine(error);
-        }
-    }
-}
-
-internal sealed class EventCursor(string log, DateTime start)
-{
-    private long? _last;
-
-    public void Check(RunGuard guard)
-    {
-        // A filtered query scans the entire log on every launch. Stop at the previous head instead.
-        using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName) { ReverseDirection = true }) { BatchSize = 1 };
-        var previous = _last;
-        var first = true;
-        while (true)
-        {
-            using var entry = reader.ReadEvent();
-            if (entry == null || entry.RecordId == previous)
-            {
-                return;
-            }
-            if (first)
-            {
-                _last = entry.RecordId;
-                first = false;
-            }
-            if (entry.TimeCreated < start)
-            {
-                return;
-            }
-
-            var image = entry.Id == 1002 ? entry.Properties.FirstOrDefault()?.Value as string : null;
-            guard.Observe(entry.ProviderName, entry.Id, entry.Level, image, entry.RecordId);
-        }
-    }
-}
-
-internal sealed class RunGuard
-{
-    private string? _failure;
-
-    public void Observe(string? provider, int id, byte? level, string? image, long? recordId)
-    {
-        if (provider == "nvlddmkm" && level is 1 or 2 ||
-            provider == "Application Hang" && id == 1002 && string.Equals(image, "explorer.exe", StringComparison.OrdinalIgnoreCase))
-        {
-            Stop($"{provider} {id} (record {recordId}).");
-        }
-    }
-
-    public void Stop(string reason) => _failure ??= reason;
-
-    public async Task<ExportResult> WaitForSaveAsync(Task<ExportResult> save, TimeSpan timeout)
-    {
-        try
-        {
-            return await save.WaitAsync(timeout);
-        }
-        catch (TimeoutException)
-        {
-            Stop($"The export did not finish within {timeout}.");
-            throw;
-        }
-    }
-
-    public void Check()
-    {
-        if (_failure != null)
-        {
-            throw new InvalidOperationException($"Test run stopped. {_failure}");
         }
     }
 }

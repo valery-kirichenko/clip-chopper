@@ -44,16 +44,31 @@ public sealed class TestClipFixture : IDisposable
     }
 
     internal TestClipFixture(bool twoAudioTracks)
-        : this(FFmpegPath, twoAudioTracks)
+        : this(twoAudioTracks, extension: ".mp4")
     {
     }
 
     internal TestClipFixture(bool twoAudioTracks, string extension)
-        : this(FFmpegPath, twoAudioTracks, extension)
+        : this(FFmpegPath, twoAudioTracks, extension, cameraData: false)
     {
     }
 
-    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks = false, string extension = ".mp4", string audioCodec = "aac", bool cameraData = false)
+    internal TestClipFixture(string? ffmpegPath)
+        : this(ffmpegPath, twoAudioTracks: false, extension: ".mp4", cameraData: false)
+    {
+    }
+
+    internal TestClipFixture(string ffmpegPath, string extension, string audioCodec)
+        : this(ffmpegPath, twoAudioTracks: false, extension, audioCodec, cameraData: false)
+    {
+    }
+
+    internal TestClipFixture(string? ffmpegPath, bool twoAudioTracks, string extension, bool cameraData)
+        : this(ffmpegPath, twoAudioTracks, extension, audioCodec: "aac", cameraData)
+    {
+    }
+
+    private TestClipFixture(string? ffmpegPath, bool twoAudioTracks, string extension, string audioCodec, bool cameraData)
     {
         if (ffmpegPath == null)
         {

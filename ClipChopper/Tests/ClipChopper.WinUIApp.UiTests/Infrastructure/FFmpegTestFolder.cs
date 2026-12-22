@@ -23,7 +23,10 @@ internal sealed class FFmpegTestFolder : IDisposable
 
     public string Bin => Path.Combine(_root.FullName, Settings.UserFolder);
 
-    public void Configure(string relativeFolder, string testedVersion, string downloadUrl = "https://example.org/releases/latest")
+    public void Configure(string relativeFolder, string testedVersion) =>
+        Configure(relativeFolder, testedVersion, "https://example.org/releases/latest");
+
+    public void Configure(string relativeFolder, string testedVersion, string downloadUrl)
     {
         var settings = new
         {
