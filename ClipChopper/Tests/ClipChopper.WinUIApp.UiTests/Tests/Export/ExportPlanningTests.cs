@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
@@ -44,6 +45,58 @@ public sealed class ExportPlanningTests : IDisposable
         _streams = new ClipStreams([0], _tracks, [], []);
         _export = new ClipExport(_source, _settings, false, _encoders, _log);
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+    }
+
+    [Fact]
+    public async Task SingleMainFileUsesItsOwnNameAndTheSelectedContainer()
+    {
+        var settings = _settings with
+        {
+            Share = new ShareSettings(SeparateFile: false),
+            ShareExtension = VideoExtension.Mkv,
+            TrimName = new OutputName("Trim", false),
+            ShareName = new OutputName("Highlights", false),
+        };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+
+        var preview = await export.PreviewAsync(_range, _streams, null);
+
+        Assert.Null(preview.TrimPath);
+        Assert.Equal("Highlights.mkv", export.SuggestedName);
+        Assert.Equal(export.SuggestedName, Path.GetFileName(preview.SharePath));
+        Assert.False(preview.UsedCreationTime);
+    }
+
+    [Fact]
+    public async Task SaveRechecksEditedNamesAndRecordsOnlyThePublishedPaths()
+    {
+        await RunSafety.WaitForEncodersAsync(_encoders);
+        var settings = _settings with
+        {
+            OutputExtension = VideoExtension.Mp4,
+            TrimName = new OutputName("Round", false),
+            ShareName = new OutputName("round", false),
+            Naming = _settings.Naming with { Suffix = DuplicateSuffix.Underscore },
+        };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+        var preview = await export.PreviewAsync(_range, _streams, null);
+        Assert.Equal("Round.mp4", export.SuggestedName);
+        Assert.NotNull(preview.TrimPath);
+        Assert.Equal(export.SuggestedName, Path.GetFileName(preview.TrimPath));
+        Assert.Equal("round_1.mp4", Path.GetFileName(preview.SharePath));
+        File.WriteAllText(preview.TrimPath, CompetingSave.Contents);
+
+        var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, progress: null));
+
+        Assert.Null(saved.Error);
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(preview.TrimPath));
+        Assert.Equal("Round_1.mp4", Path.GetFileName(saved.TrimPath));
+        Assert.Equal("round_2.mp4", Path.GetFileName(saved.SharePath));
+        Assert.NotNull(settings.HistoryDirectory);
+        var entries = SavedOutput.Read(settings.HistoryDirectory);
+        Assert.Equal(2, entries.Length);
+        Assert.Equal(saved.TrimPath, Assert.Single(entries, item => item.Kind == "trim").Output);
+        Assert.Equal(saved.SharePath, Assert.Single(entries, item => item.Kind == "share").Output);
     }
 
     [Fact]

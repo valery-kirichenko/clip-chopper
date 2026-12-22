@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
-using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Encoding;
 using ClipChopper.Editing.Planning;
@@ -61,9 +60,10 @@ public sealed class ClipExport
     {
         get
         {
-            var naming = _settings.Naming;
-            var template = Mode == SaveMode.ShareOnly ? naming.ShareTemplate : naming.TrimTemplate;
-            return OutputName.Render(template, _source.Name, _source.File.CreationTime).FileName(InitialType, naming.Suffix, index: 0);
+            var name = Mode == SaveMode.ShareOnly
+                ? _settings.ResolveShareName(_source.File)
+                : _settings.ResolveTrimName(_source.File);
+            return name.FileName(InitialType, _settings.Naming.Suffix);
         }
     }
 

@@ -38,9 +38,8 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         }
 
         var fallback = false;
-        PlannedFile Automatic(string template, VideoExtension type, string token, string? other)
+        PlannedFile Automatic(OutputName name, VideoExtension type, string token, string? other)
         {
-            var name = OutputName.Render(template, source.Name, source.File.CreationTime);
             fallback |= name.UsedCreationTime;
             return PlannedFile.Automatic(folder, name, type, naming.Suffix, token, other);
         }
@@ -49,8 +48,8 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         if (selection == null)
         {
             first = shareOnly
-                ? Automatic(naming.ShareTemplate, settings.ShareExtension, firstToken, other: null)
-                : Automatic(naming.TrimTemplate, trimType, firstToken, other: null);
+                ? Automatic(settings.ResolveShareName(source.File), settings.ShareExtension, firstToken, other: null)
+                : Automatic(settings.ResolveTrimName(source.File), trimType, firstToken, other: null);
         }
         else
         {
@@ -67,7 +66,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         }
 
         var second = mode == SaveMode.TrimAndShare
-            ? Automatic(naming.ShareTemplate, settings.ShareExtension, secondToken, first.FullPath)
+            ? Automatic(settings.ResolveShareName(source.File), settings.ShareExtension, secondToken, first.FullPath)
             : null;
         return new OutputPlan(first, second, fallback) { FolderToCreate = folderToCreate };
     }
