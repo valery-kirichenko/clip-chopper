@@ -236,7 +236,7 @@ public sealed class QuickSaveTests
         Assert.Contains("folder is invalid", draft.WaitForText("PreviewStatus"));
         draft.Capture("invalid-preview");
         draft.SelectTab("Output");
-        draft.UseSourceFolder();
+        draft.SelectFolder("Source folder");
         Assert.True(draft.HasControl("SaveDefault"));
         Assert.True(draft.HasControl("SaveOnce"));
         draft.SaveAsDefault();
@@ -260,7 +260,7 @@ public sealed class QuickSaveTests
             output.SelectTab("Output");
             output.SelectOption("MKV");
             app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
-            Retry.WhileFalse(() => output.HasControl("UseSourceFolder"), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+            output.WaitForRecentFolder(folder.Path);
             output.SaveAsDefault();
             var page = app.OpenSettings();
             page.Select("SavingTab");
@@ -279,7 +279,7 @@ public sealed class QuickSaveTests
 
         var advanced = restarted.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.UseSourceFolder();
+        advanced.SelectFolder("Source folder");
         advanced.SaveAsDefault();
         advanced.Close();
         var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving;
@@ -409,6 +409,39 @@ public sealed class QuickSaveTests
         Assert.Equal(timeline, page.SeekSlider.BoundingRectangle);
         Assert.Equal(selection, page.SelectionLabel.Name);
         Assert.Null(app.Window.FindFirstDescendant(factory => factory.ByAutomationId("ExportBar")));
+    }
+
+    [UiFact]
+    public void BrowseCancellationKeepsTheDraftAndRecentFoldersStaySeparateFromQuickSave()
+    {
+        using var settings = new TestSettingsFolder();
+        using var folder = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var output = app.OpenAdvancedSave();
+        output.SelectTab("Output");
+        output.SelectFolder("Source folder / Clips");
+        app.OpenOutputFolderPicker(output).Cancel();
+        output.SelectTab("Preview");
+        var source = Path.GetDirectoryName(clip.ClipPath)!;
+        var clips = Path.Combine(source, "Clips");
+        Assert.Equal(clips, output.WaitForText("PreviewFolder"));
+        Assert.False(Directory.Exists(clips));
+        output.SelectTab("Output");
+        app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
+        output.WaitForRecentFolder(folder.Path);
+        output.Save();
+        var name = $"Trimmed {clip.FileName}";
+        WaitForSave(app, Path.Combine(folder.Path, name));
+
+        var next = app.OpenAdvancedSave();
+        next.SelectTab("Output");
+        next.SelectFolder($"Recent · {folder.Path}");
+        next.SelectTab("Preview");
+        Assert.Equal(folder.Path, next.WaitForText("PreviewFolder"));
+        next.Cancel();
+        SaveAndWait(app, Path.Combine(source, name));
+        Assert.False(File.Exists(SavedOutput.HistoryPath(settings.Path)));
     }
 
     private static void SaveAndWait(ClipChopperApp app, string output)

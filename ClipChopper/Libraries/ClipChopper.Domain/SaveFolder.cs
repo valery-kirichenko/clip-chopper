@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace ClipChopper.Domain;
 
@@ -14,6 +16,22 @@ public readonly record struct SaveFolder
     public static SaveFolder Videos { get; } = new(nameof(Videos));
     public static SaveFolder VideosClips { get; } = new(nameof(VideosClips));
     public static SaveFolder Desktop { get; } = new(nameof(Desktop));
+
+    public static IReadOnlyList<SaveFolder> Common { get; } = [Source, SourceClips, Videos, VideosClips, Desktop];
+
+    public bool IsCommon => Common.Contains(this);
+
+    public bool Equals(SaveFolder other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    public override int GetHashCode() => Value == null ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    public string Label => Value switch
+    {
+        null => "Source folder",
+        nameof(SourceClips) => "Source folder / Clips",
+        nameof(VideosClips) => "Videos / Clips",
+        _ => Value,
+    };
 
     public bool CreatesClips => this == SourceClips || this == VideosClips;
 

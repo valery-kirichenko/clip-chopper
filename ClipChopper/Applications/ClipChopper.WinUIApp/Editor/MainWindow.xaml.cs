@@ -861,6 +861,10 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             }
 
             _advancedSaveWindow?.InvalidatePreview();
+            if (Path.GetDirectoryName(result.TrimPath ?? result.SharePath) is { } folder)
+            {
+                _preferences.RecentFolders.Remember(folder);
+            }
             if (result.Cancelled)
             {
                 ExportStatus.ShowCancellation(_clip.Source == video ? null : video.Name, result.TrimPath);

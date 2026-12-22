@@ -18,7 +18,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
         InitializeComponent();
     }
 
-    internal void SetOutput(AdvancedSaveDraft draft, WindowId owner)
+    internal void SetOutput(AdvancedSaveDraft draft, WindowId owner, RecentSaveFolders recent)
     {
         var settings = draft.Settings;
         FileTypes.Items.Add("Same as source");
@@ -65,6 +65,17 @@ public sealed partial class AdvancedSaveOutputPage : Page
             ShowOutput(draft);
         };
 
+        ShowFolders(settings.OutputFolder, recent);
+        FolderChoices.DropDownOpened += (_, _) => ShowFolders(draft.Settings.OutputFolder, recent);
+        FolderChoices.SelectionChanged += (_, _) =>
+        {
+            if (FolderChoices.SelectedItem is ComboBoxItem { Tag: SaveFolder folder } && folder != draft.Settings.OutputFolder)
+            {
+                FolderError.Visibility = Visibility.Collapsed;
+                draft.SetOutputFolder(folder);
+                ShowOutput(draft);
+            }
+        };
         ChooseFolder.Click += async (_, _) =>
         {
             ChooseFolder.IsEnabled = false;
@@ -86,16 +97,39 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
             if (path != null && IsLoaded)
             {
-                draft.SetOutputFolder(SaveFolder.FromPath(path));
-                ShowOutput(draft);
+                var selected = recent.Remember(path);
+                ShowFolders(selected, recent);
             }
         };
-        UseSourceFolder.Click += (_, _) =>
+    }
+
+    private void ShowFolders(SaveFolder? selected, RecentSaveFolders recent)
+    {
+        FolderChoices.Items.Clear();
+        foreach (var folder in SaveFolder.Common)
         {
-            FolderError.Visibility = Visibility.Collapsed;
-            draft.SetOutputFolder(SaveFolder.Source);
-            ShowOutput(draft);
-        };
+            AddFolder(folder, folder.Label);
+        }
+
+        if (selected is { IsCommon: false } custom && !recent.Contains(custom))
+        {
+            AddFolder(custom, custom.Label);
+        }
+
+        foreach (var folder in recent.Paths)
+        {
+            AddFolder(folder, $"Recent · {folder.Label}");
+        }
+
+        void AddFolder(SaveFolder folder, string label)
+        {
+            var item = new ComboBoxItem { Content = label, Tag = folder };
+            FolderChoices.Items.Add(item);
+            if (selected == folder)
+            {
+                FolderChoices.SelectedItem = item;
+            }
+        }
     }
 
     internal void ShowShareMode(AdvancedSaveSettings settings)
@@ -127,7 +161,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
     {
         var settings = draft.Settings;
         ShowShareMode(settings);
-        OutputFolder.Text = SavingSummary.Folder(settings);
-        UseSourceFolder.IsEnabled = settings.OutputFolder != SaveFolder.Source;
+        ToolTipService.SetToolTip(FolderChoices, SavingSummary.Folder(settings));
     }
 }

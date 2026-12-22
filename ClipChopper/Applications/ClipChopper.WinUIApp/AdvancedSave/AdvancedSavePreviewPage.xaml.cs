@@ -80,6 +80,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
     private void Display(ExportPreview preview)
     {
         var range = preview.Range;
+        PreviewFolder.Text = Path.GetDirectoryName(preview.TrimPath ?? preview.SharePath);
         PreviewRange.Text = $"{range.Start:g} – {range.Stop:g}   ·   {(range.Stop - range.Start).TotalSeconds:0.###} s";
         TrimCard.Visibility = preview.TrimPath == null ? Visibility.Collapsed : Visibility.Visible;
         if (preview.TrimPath is { } trim)
