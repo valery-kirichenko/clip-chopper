@@ -109,6 +109,8 @@ public sealed class ClipExport
         return OutputPlan.Create(_source, _settings, Mode, pickedFile, _firstToken, _secondToken);
     }
 
+    private sealed record CheckedStreams(IMediaAnalysis Media, int[] Trim, ShareInput? Share);
+
     private async Task<CheckedStreams> InspectAsync(OutputPlan plan, ClipStreams streams, CancellationToken cancellationToken)
     {
         var media = await FFProbe.AnalyseAsync(_source.File.FullName, cancellationToken: cancellationToken);
