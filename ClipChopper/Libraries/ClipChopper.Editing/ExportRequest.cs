@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ClipChopper.Domain;
+using FFMpegCore;
+
+namespace ClipChopper.Editing;
+
+internal sealed class ExportRequest
+{
+    private readonly AdvancedSaveSettings _settings;
+    private readonly ClipStreams _streams;
+    private readonly PlannedFile? _share;
+
+    internal ExportRequest(
+        string source,
+        AdvancedSaveSettings settings,
+        EncodingRange range,
+        ClipStreams streams,
+        CropRegion? crop,
+        OutputPlan files
+    )
+    {
+        Source = source;
+        Range = range;
+        Crop = crop;
+        Trim = settings.Mode == SaveMode.ShareOnly ? null : files.First;
+        _share = settings.Mode == SaveMode.ShareOnly ? files.First : files.Second;
+        UsedCreationTime = files.UsedCreationTime;
+        var audio = settings.Audio;
+        _settings = settings with
+        {
+            Video = settings.Video with { },
+            Audio = audio.StreamIndices is { } indices
+                ? audio with { StreamIndices = Array.AsReadOnly(indices.ToArray()) }
+                : audio,
+        };
+        _streams = new ClipStreams(
+            streams.Video.ToArray(),
+            streams.Audio.ToArray(),
+            streams.Subtitles.ToArray(),
+            streams.Data.ToArray()
+        );
+    }
+
+    internal string Source { get; }
+    internal EncodingRange Range { get; }
+    internal CropRegion? Crop { get; }
+    internal PlannedFile? Trim { get; }
+    internal bool UsedCreationTime { get; }
+    internal SaveMode Mode => _settings.Mode;
+    internal VideoSettings Video => _settings.Video with { };
+    internal AudioSelection Audio => _settings.Audio;
+    internal string? HistoryDirectory => _settings.HistoryDirectory;
+
+    internal bool MatchesMutableInputs(AdvancedSaveSettings settings, ClipStreams streams) =>
+        _settings.Video == settings.Video &&
+        (Audio.StreamIndices is { } indices
+            ? settings.Audio.StreamIndices != null && indices.SequenceEqual(settings.Audio.StreamIndices)
+            : settings.Audio.StreamIndices == null) &&
+        _streams.Video.SequenceEqual(streams.Video) &&
+        _streams.Audio.SequenceEqual(streams.Audio) &&
+        _streams.Subtitles.SequenceEqual(streams.Subtitles) &&
+        _streams.Data.SequenceEqual(streams.Data);
+
+    internal ExportPlan Resolve(IMediaAnalysis media, IReadOnlySet<string> audioEncoders)
+    {
+        var trim = Trim == null ? [] : _streams.ForTrim(Trim.Extension, media, Crop != null);
+        var share = _share == null
+            ? null
+            : new PlannedShare(_share, ShareInput.FromRecording(media, _settings, _share.Extension, audioEncoders));
+        return new ExportPlan(this, media, Array.AsReadOnly(trim), share);
+    }
+}
+
+internal sealed record PlannedShare(PlannedFile File, ShareInput Input);
+
+internal sealed record ExportPlan(
+    ExportRequest Request,
+    IMediaAnalysis Media,
+    IReadOnlyList<int> TrimStreams,
+    PlannedShare? Share
+);
