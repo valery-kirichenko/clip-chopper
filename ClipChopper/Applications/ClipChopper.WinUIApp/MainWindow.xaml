@@ -282,7 +282,6 @@
                                     Maximum="{Binding Player.Config.Audio.VolumeMax, Mode=OneWay}"
                                     Value="{Binding Player.Audio.Volume, Mode=TwoWay}"
                                     TickFrequency="100" TickPlacement="Outside"
-                                    PointerWheelChanged="VolumeSlider_PointerWheelChanged"
                                     Width="150" Margin="8,0,0,0">
                                 <Slider.Resources>
                                     <ResourceDictionary>
