@@ -1,8 +1,9 @@
+using ClipChopper.Compression.Arguments;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using Xunit;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.Arguments;
 
 public sealed class VideoArgumentsTests
 {

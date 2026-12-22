@@ -1,7 +1,8 @@
+using ClipChopper.Compression.Arguments;
 using ClipChopper.Domain.Selection;
 using Xunit;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.Arguments;
 
 public sealed class AudioArgumentsTests
 {

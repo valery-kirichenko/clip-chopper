@@ -5,7 +5,7 @@ using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Selection;
 
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.Arguments;
 
 public static class VideoArguments
 {

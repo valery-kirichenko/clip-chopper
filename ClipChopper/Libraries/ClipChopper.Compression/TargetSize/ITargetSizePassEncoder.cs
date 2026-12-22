@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.TargetSize;
 
 public interface ITargetSizePassEncoder<TFile> where TFile : class, IEncodedFile
 {

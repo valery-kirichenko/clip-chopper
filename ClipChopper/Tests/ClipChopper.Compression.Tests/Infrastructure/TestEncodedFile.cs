@@ -1,3 +1,5 @@
+using ClipChopper.Compression.TargetSize;
+
 namespace ClipChopper.Compression.Tests.Infrastructure;
 
 internal sealed class TestEncodedFile(long sizeBytes) : IEncodedFile

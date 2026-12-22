@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.TargetSize;
 
 internal sealed class TargetSizeAttempts<TFile> : IDisposable where TFile : class, IEncodedFile
 {

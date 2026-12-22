@@ -2,7 +2,7 @@ using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
 using Xunit;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.Output;
 
 public sealed class OutputNameTests
 {
