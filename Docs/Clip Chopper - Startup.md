@@ -108,7 +108,7 @@ Keep the stop on failure. Do not upload these files automatically.
 [startup]: ../ClipChopper/Libraries/ClipChopper.FFmpegSetup/FFmpegStartup.cs
 [lookup]: ../ClipChopper/Libraries/ClipChopper.FFmpegSetup/FFmpegInstallation.cs
 [setup]: Clip%20Chopper%20-%20Setup%20and%20Saving.md#ffmpeg
-[tests]: ../ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/Tests/LaunchModeTests.cs
+[tests]: ../ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/Tests/Startup/LaunchModeTests.cs
 [logs]: Clip%20Chopper%20-%20Setup%20and%20Saving.md#save-errors-and-crash-reports
 [firefox]: https://support.mozilla.org/en-US/kb/diagnose-firefox-issues-using-troubleshoot-mode
 [code]: https://code.visualstudio.com/docs/configure/command-line

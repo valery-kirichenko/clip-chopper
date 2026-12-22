@@ -36,5 +36,5 @@ The [downloader](../ClipChopper.FFmpegSetup/FFmpegRelease.cs) uses the latest st
 
 For a local override, close the app and edit the relevant section. For example, `{"UserSettings":{"Files":{"SortKind":"Descending"}}}` reverses the order. Restart the app.
 
-For a new key, update the section type, its validator and the [tests](../../Tests/ClipChopper.WinUIApp.UiTests/Tests/SettingsValidationTests.cs). Keep fixed identifiers in [AppConstants](AppConstants.cs) and shared paths in [SettingsPaths](SettingsPaths.cs).
+For a new key, update the section type, its validator and the [tests](../../Tests/ClipChopper.WinUIApp.UiTests/Tests/Settings/SettingsValidationTests.cs). Keep fixed identifiers in [AppConstants](AppConstants.cs) and shared paths in [SettingsPaths](SettingsPaths.cs).
 The [build properties](../../Directory.Build.props) pin the development download. Changing the tested version label leaves that download unchanged.
