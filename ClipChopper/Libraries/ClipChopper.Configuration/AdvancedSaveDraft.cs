@@ -64,6 +64,12 @@ public sealed class AdvancedSaveDraft
 
     public void SetShareExtension(VideoExtension extension) => Update(_draft with { ShareExtension = extension });
 
+    public void SetTrimName(string? stem) =>
+        Update(_draft with { TrimName = stem == null ? null : new OutputName(stem, false) });
+
+    public void SetShareName(string? stem) =>
+        Update(_draft with { ShareName = stem == null ? null : new OutputName(stem, false) });
+
     public void SetOutputFolder(SaveFolder folder) => Update(_draft with { OutputFolder = folder });
 
     private AudioSelection WithTracks(IEnumerable<int> indices)

@@ -1,3 +1,4 @@
+using System.IO;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
@@ -13,6 +14,15 @@ public sealed record AdvancedSaveSettings
     public bool ApplyAudioWhenCopyingVideo { get; init; }
     public required ShareSettings Share { get; init; }
     public required NamingSettings Naming { get; init; }
+
+    public OutputName? TrimName { get; init; }
+    public OutputName? ShareName { get; init; }
+
+    public OutputName ResolveTrimName(FileInfo source) =>
+        TrimName ?? OutputName.Render(Naming.TrimTemplate, source.Name, source.CreationTime);
+
+    public OutputName ResolveShareName(FileInfo source) =>
+        ShareName ?? OutputName.Render(Naming.ShareTemplate, source.Name, source.CreationTime);
 
     /// <summary>
     /// The trim keeps the source type unless the user chooses another type.

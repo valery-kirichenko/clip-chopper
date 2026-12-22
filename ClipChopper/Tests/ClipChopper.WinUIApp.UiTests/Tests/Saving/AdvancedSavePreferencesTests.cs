@@ -20,6 +20,46 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void OneTimeNamesFollowTheirOwnOutputAndNeverBecomeDefaults()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
+        var source = new FileInfo(Path.Combine(_folder.Path, "Replay.mkv"));
+        draft.SetTrimName("Local edit");
+        var naming = new NamingSettings("Cut <FILENAME>", "Send <FILENAME>", DuplicateSuffix.Underscore);
+
+        Assert.True(preferences.TrySaveNaming(naming));
+        Assert.Equal("Local edit", draft.Settings.ResolveTrimName(source).Stem);
+        Assert.Equal("Send Replay", draft.Settings.ResolveShareName(source).Stem);
+        draft.SetShareName("Highlights");
+        draft.SetShareExtension(VideoExtension.Mov);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+
+        var reloaded = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        foreach (var settings in new[] { preferences.Settings, reloaded.Settings })
+        {
+            Assert.Equal("Cut Replay", settings.ResolveTrimName(source).Stem);
+            Assert.Equal("Send Replay", settings.ResolveShareName(source).Stem);
+        }
+        draft.SetTrimName(null);
+        Assert.Equal("Cut Replay", draft.Settings.ResolveTrimName(source).Stem);
+        Assert.Equal("Highlights", draft.Settings.ResolveShareName(source).Stem);
+    }
+
+    [Theory]
+    [InlineData("<FILENAME>")]
+    [InlineData("CON")]
+    [InlineData("../clip")]
+    [InlineData(" ")]
+    public void InvalidLiteralLeavesTheLastNameIntact(string stem)
+    {
+        var draft = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
+        draft.SetShareName("Replay");
+        Assert.Throws<ArgumentException>(() => draft.SetShareName(stem));
+        Assert.Equal("Replay", draft.Settings.ShareName?.Stem);
+    }
+
+    [Fact]
     public void LoadingTracksDoesNotApplyAStoredMixToCopiedVideo()
     {
         var app = _file.LoadAsUser() with { AudioSettings = new AudioSettings(AudioMode.Mix) };
