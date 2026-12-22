@@ -27,6 +27,7 @@ internal sealed class ExportRequest
         Trim = settings.Mode == SaveMode.ShareOnly ? null : files.First;
         _share = settings.Mode == SaveMode.ShareOnly ? files.First : files.Second;
         UsedCreationTime = files.UsedCreationTime;
+        FolderToCreate = files.FolderToCreate;
         var audio = settings.Audio;
         _settings = settings with
         {
@@ -48,6 +49,7 @@ internal sealed class ExportRequest
     internal CropRegion? Crop { get; }
     internal PlannedFile? Trim { get; }
     internal bool UsedCreationTime { get; }
+    internal string? FolderToCreate { get; }
     internal SaveMode Mode => _settings.Mode;
     internal VideoSettings Video => _settings.Video with { };
     internal AudioSelection Audio => _settings.Audio;

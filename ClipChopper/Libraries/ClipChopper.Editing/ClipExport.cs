@@ -177,7 +177,7 @@ public sealed class ClipExport
             cancellationToken.ThrowIfCancellationRequested();
             if (request.Trim is { } trimFile)
             {
-                using var output = new PendingOutput(trimFile);
+                using var output = new PendingOutput(trimFile, request.FolderToCreate);
                 await ClipTrimmer.TrimAsync(
                     request.Source,
                     output.TemporaryPath,
@@ -211,7 +211,7 @@ public sealed class ClipExport
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = video.Encoder };
             }
 
-            using var copy = new PendingOutput(share.File);
+            using var copy = new PendingOutput(share.File, request.Trim == null ? request.FolderToCreate : null);
             await ShareEncoder.EncodeAsync(
                 request.Source,
                 copy.TemporaryPath,
