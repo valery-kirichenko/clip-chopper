@@ -10,10 +10,28 @@ internal sealed class PendingOutput : IDisposable
     private bool _published;
     private bool _disposed;
 
-    public PendingOutput(PlannedFile file)
+    public PendingOutput(PlannedFile file, string? folderToCreate)
     {
         _file = file;
-        using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
+        try
+        {
+            if (folderToCreate != null)
+            {
+                // The parent can disappear while FFprobe reads the recording.
+                if (!Directory.Exists(Path.GetDirectoryName(folderToCreate)))
+                {
+                    throw new DirectoryNotFoundException($"The parent of {folderToCreate} is unavailable. Choose another save folder.");
+                }
+                Directory.CreateDirectory(folderToCreate);
+            }
+
+            using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            var folder = Path.GetDirectoryName(file.FullPath);
+            throw new UnauthorizedAccessException($"Cannot write to {folder}. Choose another folder in Advanced Save.", error);
+        }
     }
 
     public string TemporaryPath => _file.TemporaryPath;

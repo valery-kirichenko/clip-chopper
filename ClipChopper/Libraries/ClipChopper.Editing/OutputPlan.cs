@@ -6,6 +6,8 @@ namespace ClipChopper.Editing;
 
 internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool UsedCreationTime)
 {
+    public string? FolderToCreate { get; private init; }
+
     public static OutputPlan Create(VideoFile source, AdvancedSaveSettings settings, SaveMode mode,
         PickedFile? selection, string firstToken, string secondToken)
     {
@@ -19,12 +21,18 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         var trimType = settings.OutputExtension ?? source.Extension;
         var pickedPath = selection?.Path;
         var folder = pickedPath != null
-            ? Path.GetDirectoryName(pickedPath)
+            ? Path.GetDirectoryName(pickedPath) ?? throw new DirectoryNotFoundException("Choose a file in an existing folder.")
             : settings.OutputFolder?.Resolve(source.File.DirectoryName)
                 ?? throw new InvalidOperationException("The saved folder is invalid. Choose another folder in Advanced Save.");
-        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+        string? folderToCreate = null;
+        if (!Directory.Exists(folder))
         {
-            throw new DirectoryNotFoundException("Choose an existing output folder in Advanced Save.");
+            if (pickedPath != null || settings.OutputFolder is not { CreatesClips: true } ||
+                File.Exists(folder) || !Directory.Exists(Path.GetDirectoryName(folder)))
+            {
+                throw new DirectoryNotFoundException($"The save folder is unavailable: {folder}. Choose another folder in Advanced Save.");
+            }
+            folderToCreate = folder;
         }
 
         var fallback = false;
@@ -59,6 +67,6 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         var second = mode == SaveMode.TrimAndShare
             ? Automatic(naming.ShareTemplate, settings.ShareExtension, secondToken, first.FullPath)
             : null;
-        return new OutputPlan(first, second, fallback);
+        return new OutputPlan(first, second, fallback) { FolderToCreate = folderToCreate };
     }
 }
