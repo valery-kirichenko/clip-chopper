@@ -83,18 +83,32 @@ public sealed class OperationLog : IDisposable
         }
     }
 
-    public void Started(Operation stage, Guid? save = null) => Write(stage, "started", save);
+    public void Started(Operation stage) => Started(stage, save: null);
 
-    public void Succeeded(Operation stage, Guid? save = null) => Write(stage, "succeeded", save);
+    public void Started(Operation stage, Guid? save) => Write(stage, "started", save);
 
-    public void Cancelled(Operation stage, Guid? save = null) => Write(stage, "cancelled", save);
+    public void Succeeded(Operation stage) => Succeeded(stage, save: null);
 
-    public void Failed(Operation stage, FailureReason reason, Guid? save = null, Exception? error = null)
+    public void Succeeded(Operation stage, Guid? save) => Write(stage, "succeeded", save);
+
+    public void Cancelled(Operation stage) => Cancelled(stage, save: null);
+
+    public void Cancelled(Operation stage, Guid? save) => Write(stage, "cancelled", save);
+
+    public void Failed(Operation stage, FailureReason reason) => Failed(stage, reason, save: null, error: null);
+
+    public void Failed(Operation stage, FailureReason reason, Exception? error) => Failed(stage, reason, save: null, error);
+
+    public void Failed(Operation stage, FailureReason reason, Guid save) => Failed(stage, reason, save, error: null);
+
+    public void Failed(Operation stage, FailureReason reason, Guid? save, Exception? error)
     {
-        Write(stage, "failed", save, reason, error);
+        Write(stage, "failed", save, reason, error, exitCode: null);
     }
 
-    public void Failed(Operation stage, Exception error, Guid? save = null, int? exitCode = null)
+    public void Failed(Operation stage, Exception error) => Failed(stage, error, save: null, exitCode: null);
+
+    public void Failed(Operation stage, Exception error, Guid? save, int? exitCode)
     {
         var reason = error switch
         {
@@ -112,13 +126,16 @@ public sealed class OperationLog : IDisposable
         Write(stage, "failed", save, reason, error, exitCode);
     }
 
+    private void Write(Operation stage, string outcome, Guid? save) =>
+        Write(stage, outcome, save, reason: null, error: null, exitCode: null);
+
     private void Write(
         Operation stage,
         string outcome,
         Guid? save,
-        FailureReason? reason = null,
-        Exception? error = null,
-        int? exitCode = null
+        FailureReason? reason,
+        Exception? error,
+        int? exitCode
     )
     {
         if (_logger == null)
