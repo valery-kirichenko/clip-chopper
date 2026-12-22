@@ -45,7 +45,7 @@ public sealed class ClipExport
 
     public SaveMode Mode => _settings.Mode;
 
-    public bool RequiresCropEncoder => _crop && Mode != SaveMode.ShareOnly;
+    public bool RequiresCropEncoder => _crop && (!_settings.Video.Reencode || Mode != SaveMode.ShareOnly);
 
     private VideoExtension InitialType => Mode == SaveMode.ShareOnly
         ? _settings.ShareExtension
@@ -69,7 +69,7 @@ public sealed class ClipExport
 
     public async Task<VideoEncoder?> UnavailableEncoderAsync()
     {
-        if (!_crop && Mode == SaveMode.Trim)
+        if (!_crop && !_settings.Video.Reencode && (Mode == SaveMode.Trim || _settings.Audio.Mode != AudioMode.Mix))
         {
             return null;
         }
@@ -80,7 +80,7 @@ public sealed class ClipExport
             return EditorDefaults.CropEncoder;
         }
 
-        return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder.Name) ? _settings.Video.Encoder : null;
+        return _settings.Video.Reencode && !available.Contains(_settings.Video.Encoder.Name) ? _settings.Video.Encoder : null;
     }
 
     private ExportRequest Capture(EncodingRange range, ClipStreams streams, CropRegion? crop, PickedFile? pickedFile)
@@ -126,7 +126,7 @@ public sealed class ClipExport
 
         var details = ExportDetails.Describe(plan);
         return new ExportPreview(
-            request.Mode,
+            plan.Share == null ? SaveMode.Trim : request.Mode,
             request.Range,
             request.Video,
             request.Audio,
@@ -199,7 +199,7 @@ public sealed class ClipExport
 
             // The encoder list can change during the probe or the trim.
             var video = request.Video;
-            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(video.Encoder.Name))
+            if (video.Reencode && !(await _encoders.Current.WaitAsync(cancellationToken)).Contains(video.Encoder.Name))
             {
                 _log.Failed(stage, FailureReason.EncoderUnavailable, save);
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = video.Encoder };

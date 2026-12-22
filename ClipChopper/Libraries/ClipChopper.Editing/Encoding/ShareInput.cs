@@ -13,20 +13,27 @@ internal sealed record ShareInput(int VideoIndex, long? VideoBitrate, VideoExten
 {
     internal static ShareInput FromRecording(
         IMediaAnalysis media,
-        AdvancedSaveSettings settings,
+        VideoSettings profile,
+        AudioSelection audio,
         VideoExtension container,
         IReadOnlySet<string> audioEncoders
     )
     {
         var video = media.PrimaryVideoStream ?? throw new InvalidOperationException("The source has no video stream.");
         var rules = new ContainerRules(container);
-        rules.CheckEncoder(settings.Video.Encoder);
-        if (!settings.Video.IsValid())
+        if (profile.Reencode)
         {
-            throw new InvalidOperationException("Choose a valid video profile on the Video tab.");
+            rules.CheckEncoder(profile.Encoder);
+            if (!profile.IsValid())
+            {
+                throw new InvalidOperationException("Choose a valid video profile on the Video tab.");
+            }
+        }
+        else if (rules.VideoCopyError(video.CodecName) is { } error)
+        {
+            throw new InvalidOperationException($"{error} Choose another file type or re-encode the video.");
         }
 
-        var audio = settings.Audio;
         var indices = media.AudioStreams.Select(stream => stream.Index).ToArray();
         var options = AudioArguments.Build(audio, indices, container);
         var selected = media.AudioStreams.Where(stream => audio.Includes(stream.Index));

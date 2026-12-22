@@ -180,6 +180,36 @@ public sealed class ContainerExportTests : IDisposable
     }
 
     [Fact]
+    public async Task ExtraTrimWithCameraDataIsDistinctFromTheMainVideo()
+    {
+        using var clip = new TestClipFixture(TestClipFixture.FFmpegPath, twoAudioTracks: true, extension: ".mov", cameraData: true);
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, []);
+        var settings = _settings with
+        {
+            Video = _settings.Video with { Reencode = false },
+            ApplyAudioWhenCopyingVideo = true,
+            Audio = new AudioSelection(AudioMode.Selected, [1, 2]),
+            Share = new ShareSettings(SeparateFile: true),
+            ShareExtension = VideoExtension.Mov,
+        };
+        var export = Export(clip.ClipPath, settings, check);
+        var streams = _streams with { Data = [new DataTrack(3, true), new DataTrack(4, false)] };
+
+        var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, streams, null, null, progress: null));
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.TrimPath);
+        Assert.NotNull(result.SharePath);
+        using var trim = Probe(result.TrimPath);
+        using var main = Probe(result.SharePath);
+        Assert.Contains(trim.RootElement.GetProperty("streams").EnumerateArray(), IsTelemetry);
+        Assert.DoesNotContain(main.RootElement.GetProperty("streams").EnumerateArray(), IsTelemetry);
+
+        static bool IsTelemetry(System.Text.Json.JsonElement stream) =>
+            stream.GetProperty("codec_tag_string").GetString() == "gpmd";
+    }
+
+    [Fact]
     public async Task TrimRejectsAContainerThatWouldLoseCameraData()
     {
         // Arrange.

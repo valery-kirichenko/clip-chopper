@@ -50,15 +50,8 @@ public sealed class EncoderCheck : IDisposable
         }
     }
 
-    private Task<IReadOnlySet<string>> Start()
-    {
-        if (_candidates.Count == 0)
-        {
-            return Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
-        }
-
-        return Task.Run(CheckAsync);
-    }
+    // Audio mixing needs the encoder list even when there are no video encoders to test.
+    private Task<IReadOnlySet<string>> Start() => Task.Run(CheckAsync);
 
     private async Task<IReadOnlySet<string>> CheckAsync()
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Encoding;
@@ -54,7 +55,13 @@ internal sealed class ExportRequest
     internal bool UsedCreationTime { get; }
     internal string? FolderToCreate { get; }
     internal SaveMode Mode => _settings.Mode;
-    internal VideoSettings Video => _settings.Video with { };
+    internal VideoSettings Video => Crop != null && !_settings.Video.Reencode && _share != null
+        ? new VideoSettings(true, EditorDefaults.CropEncoder)
+        {
+            Preset = EditorDefaults.CropPreset,
+            BitrateKbps = EditorDefaults.CropBitrateKbps,
+        }
+        : _settings.Video with { };
     internal AudioSelection Audio => _settings.Audio;
     internal string? HistoryDirectory => _settings.HistoryDirectory;
 
@@ -74,9 +81,33 @@ internal sealed class ExportRequest
             ? _streams with { Audio = media.AudioStreams.Select(track => track.Index).ToArray() }
             : _streams;
         var trim = Trim == null ? [] : trimStreams.ForTrim(Trim.Extension, media, Crop != null);
-        var share = _share == null
+        var share = _share == null || DuplicatesTrim(media, trim)
             ? null
-            : new PlannedShare(_share, ShareInput.FromRecording(media, _settings, _share.Extension, audioEncoders));
+            : new PlannedShare(_share, ShareInput.FromRecording(media, Video, Audio, _share.Extension, audioEncoders));
         return new ExportPlan(this, media, Array.AsReadOnly(trim), share);
+    }
+
+    private bool DuplicatesTrim(IMediaAnalysis media, int[] trim)
+    {
+        if (Trim == null || _settings.Video.Reencode || Trim.Extension != _share?.Extension ||
+            media.PrimaryVideoStream is not { } video)
+        {
+            return false;
+        }
+
+        // The extra trim can also carry subtitles, other video streams or camera data.
+        var audio = media.AudioStreams.Select(track => track.Index);
+        if (!trim.SequenceEqual(audio.Prepend(video.Index)))
+        {
+            return false;
+        }
+
+        if (media.AudioStreams.Count == 0)
+        {
+            return Audio.StreamIndices is not { Count: > 0 };
+        }
+
+        return Audio.Mode == AudioMode.Selected && Audio.StreamIndices != null &&
+            Audio.StreamIndices.ToHashSet().SetEquals(audio);
     }
 }
