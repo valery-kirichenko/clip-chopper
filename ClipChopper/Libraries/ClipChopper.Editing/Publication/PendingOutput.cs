@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using ClipChopper.Domain;
+using Microsoft.Win32.SafeHandles;
 
 namespace ClipChopper.Editing.Publication;
 
@@ -8,10 +8,11 @@ internal sealed class PendingOutput : IDisposable
 {
     private readonly PlannedFile _file;
     private readonly FileId? _reservation;
+    private SafeFileHandle? _retained;
     private bool _published;
     private bool _disposed;
 
-    public PendingOutput(PlannedFile file, string? folderToCreate)
+    public PendingOutput(PlannedFile file, string? folderToCreate, bool verifyIdentity)
     {
         _file = file;
         try
@@ -27,7 +28,7 @@ internal sealed class PendingOutput : IDisposable
             }
 
             using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
-            _reservation = FileId.TryRead(reservation.SafeFileHandle);
+            _reservation = verifyIdentity ? FileId.Read(reservation.SafeFileHandle) : FileId.TryRead(reservation.SafeFileHandle);
         }
         catch (UnauthorizedAccessException error)
         {
@@ -38,8 +39,32 @@ internal sealed class PendingOutput : IDisposable
 
     public string TemporaryPath => _file.TemporaryPath;
 
+    public long ProtectContents()
+    {
+        // Keep the measured bytes stable until publication, even while a later pass runs.
+        _retained = File.OpenHandle(TemporaryPath, share: FileShare.Read | FileShare.Delete);
+        if (FileId.Read(_retained) != _reservation)
+        {
+            throw new IOException("Another file replaced the temporary export.");
+        }
+        return RandomAccess.GetLength(_retained);
+    }
+
+    public void VerifyIdentity()
+    {
+        if (_reservation is { } expected)
+        {
+            using var handle = File.OpenHandle(TemporaryPath, share: FileShare.ReadWrite | FileShare.Delete);
+            if (FileId.Read(handle) != expected)
+            {
+                throw new IOException("Another file replaced the temporary export.");
+            }
+        }
+    }
+
     public string Publish()
     {
+        VerifyIdentity();
         // Only a path confirmed in the picker can replace an existing file.
         if (_file.Selection != null)
         {
@@ -73,9 +98,9 @@ internal sealed class PendingOutput : IDisposable
         }
 
         _disposed = true;
+        _retained?.Dispose();
         if (!_published)
         {
-            // If identity or deletion is unavailable, preserve the original save error.
             _reservation?.DeleteIfUnchanged(TemporaryPath);
         }
     }

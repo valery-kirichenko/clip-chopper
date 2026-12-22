@@ -1,63 +1,37 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using ClipChopper.Compression.Arguments;
-using ClipChopper.Domain;
-using ClipChopper.Domain.Selection;
-using FFMpegCore;
+using ClipChopper.Compression.TargetSize;
+using ClipChopper.Editing.Planning;
+using ClipChopper.Editing.Publication;
 
 namespace ClipChopper.Editing.Encoding;
 
-internal static class ShareEncoder
+internal sealed class ShareEncoder
 {
-    public static async Task EncodeAsync(
-        string source,
-        string destination,
-        VideoSettings profile,
-        ShareInput input,
-        IProgress<ExportProgress>? progress,
-        EncodingRange range,
-        CropRegion? crop,
-        CancellationToken cancellationToken
-    )
+    private readonly ShareFileEncoder _fileEncoder;
+    private readonly TargetSizeEncoder<ProtectedOutput>? _sizeEncoder;
+
+    public ShareEncoder(ExportRequest request, PlannedShare share, IProgress<ExportProgress>? progress)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        progress?.Report(new ExportProgress(ExportStage.Encoding, null));
-        var arguments = Build(source, destination, input, profile, range, crop);
-        if (progress != null)
+        _fileEncoder = new ShareFileEncoder(request, share, progress);
+        if (share.Budget is { } budget)
         {
-            arguments = arguments.NotifyOnPercentageProgress(
-                value => progress.Report(new ExportProgress(ExportStage.Encoding, value)),
-                range.Stop - range.Start
-            );
+            _sizeEncoder = new TargetSizeEncoder<ProtectedOutput>(budget, _fileEncoder);
         }
-        await arguments.ProcessAsynchronously(throwOnError: true, cancellationToken: cancellationToken);
     }
 
-    internal static FFMpegArgumentProcessor Build(
-        string source,
-        string destination,
-        ShareInput input,
-        VideoSettings profile,
-        EncodingRange range,
-        CropRegion? crop
-    )
+    public async Task<PublishedShare> PublishAsync(CancellationToken cancellationToken)
     {
-        var videoOptions = VideoArguments.Build(profile, input.VideoBitrate, crop, input.Container);
-        return FFMpegArguments
-            .FromFileInput(source, verifyExists: false, options =>
-            {
-                if (crop is { IsBt2020: true })
-                {
-                    ClipTrimmer.ConfigureOpenCl(options);
-                }
-                options.WithStartTime(range.Start).WithStopTime(range.Stop);
-            })
-            .OutputToFile(destination, true, options => options
-                .WithCustomArgument($"-map 0:{input.VideoIndex}")
-                .WithCustomArgument(videoOptions)
-                .WithCustomArgument(input.AudioOptions)
-            );
+        if (_sizeEncoder == null)
+        {
+            using var output = await _fileEncoder.EncodeAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new PublishedShare(output.Publish(), null);
+        }
+
+        using var encoded = await _sizeEncoder.EncodeAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new PublishedShare(encoded.File.Publish(), encoded.Size);
     }
 }

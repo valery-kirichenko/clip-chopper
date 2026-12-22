@@ -57,7 +57,7 @@ internal static class ExportDetails
             }
             if (!video.Reencode || bitrate is > 0)
             {
-                var command = ShareEncoder.Build(
+                var command = ShareFileEncoder.Build(
                     request.Source,
                     share.File.TemporaryPath,
                     input,

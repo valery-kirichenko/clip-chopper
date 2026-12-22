@@ -20,7 +20,10 @@ namespace ClipChopper.Editing;
 
 public enum ExportStage { Trimming, Encoding }
 
-public readonly record struct ExportProgress(ExportStage Stage, double? Percent);
+public readonly record struct ExportProgress(ExportStage Stage, double? Percent)
+{
+    public int Attempt { get; init; } = 1;
+}
 
 public sealed class ClipExport
 {
@@ -83,7 +86,7 @@ public sealed class ClipExport
         return _settings.Video.Reencode && !available.Contains(_settings.Video.Encoder.Name) ? _settings.Video.Encoder : null;
     }
 
-    private ExportRequest Capture(EncodingRange range, ClipStreams streams, CropRegion? crop, PickedFile? pickedFile)
+    private ExportRequest Capture(EncodingRange range, ClipStreams streams, CropRegion? crop, PickedFile? pickedFile, bool targetSize)
     {
         if (range.Stop <= range.Start)
         {
@@ -100,8 +103,19 @@ public sealed class ClipExport
             throw new InvalidOperationException("Choose a crop area before saving.");
         }
 
-        var files = OutputPlan.Create(_source, _settings, Mode, pickedFile, _firstToken, _secondToken);
-        return new ExportRequest(_source.File.FullName, _settings, range, streams, _crop ? crop : null, files);
+        var settings = _settings;
+        if (targetSize)
+        {
+            if (!settings.Video.Reencode)
+            {
+                throw new InvalidOperationException("Enable video re-encoding to use a target size.");
+            }
+
+            settings = settings with { Video = settings.Video with { Height = null, FrameRate = null, BitrateKbps = null } };
+        }
+
+        var files = OutputPlan.Create(_source, settings, Mode, pickedFile, _firstToken, _secondToken);
+        return new ExportRequest(_source.File.FullName, settings, range, streams, _crop ? crop : null, files);
     }
 
     private async Task<ExportPlan> PlanAsync(ExportRequest request, CancellationToken cancellationToken)
@@ -112,7 +126,7 @@ public sealed class ClipExport
 
     public async Task<ExportPreview> PreviewAsync(EncodingRange range, ClipStreams streams, CropRegion? crop)
     {
-        var request = Capture(range, streams, crop, null);
+        var request = Capture(range, streams, crop, null, targetSize: false);
         if (await UnavailableEncoderAsync() is { } missing)
         {
             throw new InvalidOperationException($"The encoder {missing.Name} is unavailable. Check the Video tab.");
@@ -143,13 +157,37 @@ public sealed class ClipExport
         );
     }
 
-    public async Task<ExportResult> SaveAsync(
+    public Task<ExportResult> SaveAsync(
         EncodingRange range,
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
         IProgress<ExportProgress>? progress,
         CancellationToken cancellationToken = default)
+        => SaveCoreAsync(range, streams, crop, pickedFile, null, progress, cancellationToken);
+
+    /// <summary>
+    /// Re-encode the main file at the source frame rate and cropped dimensions.
+    /// The limit is in decimal MB. Check TargetSize on the result for an overshoot.
+    /// </summary>
+    public Task<ExportResult> SaveToSizeAsync(
+        EncodingRange range,
+        ClipStreams streams,
+        CropRegion? crop,
+        PickedFile? pickedFile,
+        decimal megabytes,
+        IProgress<ExportProgress>? progress,
+        CancellationToken cancellationToken = default)
+        => SaveCoreAsync(range, streams, crop, pickedFile, megabytes, progress, cancellationToken);
+
+    private async Task<ExportResult> SaveCoreAsync(
+        EncodingRange range,
+        ClipStreams streams,
+        CropRegion? crop,
+        PickedFile? pickedFile,
+        decimal? megabytes,
+        IProgress<ExportProgress>? progress,
+        CancellationToken cancellationToken)
     {
         string? trim = null;
         string? historyWarning = null;
@@ -159,7 +197,7 @@ public sealed class ClipExport
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var request = Capture(range, streams, crop, pickedFile);
+            var request = Capture(range, streams, crop, pickedFile, targetSize: megabytes != null);
 
             if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
@@ -169,9 +207,16 @@ public sealed class ClipExport
 
             var plan = await PlanAsync(request, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            var main = plan.Share;
+            if (megabytes is decimal limit && main != null)
+            {
+                main = main.ForTargetSize(limit, request, plan.Media);
+            }
+
+            var encoder = main == null ? null : new ShareEncoder(request, main, progress);
             if (request.Trim is { } trimFile)
             {
-                using var output = new PendingOutput(trimFile, request.FolderToCreate);
+                using var output = new PendingOutput(trimFile, request.FolderToCreate, verifyIdentity: megabytes != null);
                 await ClipTrimmer.TrimAsync(
                     request.Source,
                     output.TemporaryPath,
@@ -182,11 +227,13 @@ public sealed class ClipExport
                     request.Crop,
                     cancellationToken
                 );
-                trim = Publish(request, output, share: false);
+                cancellationToken.ThrowIfCancellationRequested();
+                trim = output.Publish();
+                RecordHistory(request, trim, share: false);
                 _log.Succeeded(stage, save);
             }
 
-            if (plan.Share is not { } share)
+            if (encoder == null)
             {
                 return new ExportResult(trim, null, historyWarning);
             }
@@ -205,20 +252,10 @@ public sealed class ClipExport
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = video.Encoder };
             }
 
-            using var copy = new PendingOutput(share.File, request.Trim == null ? request.FolderToCreate : null);
-            await ShareEncoder.EncodeAsync(
-                request.Source,
-                copy.TemporaryPath,
-                video,
-                share.Input,
-                progress,
-                request.Range,
-                request.Crop,
-                cancellationToken
-            );
-            var copyPath = Publish(request, copy, share: true);
+            var copy = await encoder.PublishAsync(cancellationToken);
+            RecordHistory(request, copy.Path, share: true);
             _log.Succeeded(stage, save);
-            return new ExportResult(trim, copyPath, historyWarning);
+            return new ExportResult(trim, copy.Path, historyWarning) { TargetSize = copy.Size };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -242,17 +279,13 @@ public sealed class ClipExport
             return new ExportResult(trim, null, historyWarning) { Error = log };
         }
 
-        string Publish(ExportRequest request, PendingOutput output, bool share)
+        void RecordHistory(ExportRequest request, string path, bool share)
         {
-            // Once the move starts, keep the finished file and complete its history entry.
-            cancellationToken.ThrowIfCancellationRequested();
-            var path = output.Publish();
+            // Once publication succeeds, complete the history entry even after cancellation.
             if (request.HistoryDirectory is { } folder)
             {
                 historyWarning = SaveHistory.Append(folder, request.Source, request.Range, path, share) ?? historyWarning;
             }
-
-            return path;
         }
     }
 }
