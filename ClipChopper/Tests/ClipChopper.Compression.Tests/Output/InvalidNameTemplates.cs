@@ -12,7 +12,7 @@ public sealed class InvalidNameTemplates : IEnumerable<object[]>
     {
         foreach (var template in new[]
         {
-            "", "  ", "<UNKNOWN>", "<FILENAME", "<START:>", "<START:%>", "<START:HH:mm>", "<START:yyyy/MM/dd>",
+            string.Empty, "  ", "<UNKNOWN>", "<FILENAME", "<START:>", "<START:%>", "<START:HH:mm>", "<START:yyyy/MM/dd>",
             "<START:'NUL'>", "<START:''>", @"..\clip", "dir/clip", "a*b", "a|b", "clip\n1",
             "Nul", "con.log", "AUX .txt", "COM2.tar.gz", "lpt³", "CONOUT$",
         })

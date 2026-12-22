@@ -68,11 +68,11 @@ public static class VideoArguments
             filters.Add($"scale=-2:{height}");
         }
 
-        var filter = filters.Count == 0 ? "" : $" -vf {string.Join(",", filters)}";
+        var filter = filters.Count == 0 ? string.Empty : $" -vf {string.Join(",", filters)}";
         var encoder = settings.Encoder;
         var useTag = (container == VideoExtension.Mp4 || container == VideoExtension.Mov)
             && encoder.Codec == VideoCodec.Hevc;
-        var tag = useTag ? " -tag:v hvc1" : "";
+        var tag = useTag ? " -tag:v hvc1" : string.Empty;
         return $"-c:v {encoder.Name}{tag} {encoder.PresetOption} {settings.Preset}{filter} -b:v {bitrate}";
     }
 }

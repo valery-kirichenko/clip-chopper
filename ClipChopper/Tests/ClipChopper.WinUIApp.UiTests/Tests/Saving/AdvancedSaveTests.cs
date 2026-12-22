@@ -208,7 +208,7 @@ public sealed class AdvancedSaveTests
         {
             var advanced = app.OpenAdvancedSave();
             advanced.SelectVideoValue("Resolution", "901");
-            advanced.SelectVideoValue("FrameRate", "");
+            advanced.SelectVideoValue("FrameRate", string.Empty);
             advanced.SelectVideoValue("Bitrate", invalid);
             Assert.Contains("even", advanced.WaitForText("ResolutionError"));
             Assert.Contains("frame rate", advanced.WaitForText("FrameRateError"));

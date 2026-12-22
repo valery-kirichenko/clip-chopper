@@ -64,14 +64,14 @@ internal sealed class OutputNameEditor(TextBox box, Button reset, TextBlock erro
         _refreshing = true;
         try
         {
-            box.Text = _source == null ? "" : _trim
+            box.Text = _source == null ? string.Empty : _trim
                 ? settings.ResolveTrimName(_source).Stem
                 : settings.ResolveShareName(_source).Stem;
             ShowError(null);
         }
         catch (ArgumentException invalid)
         {
-            box.Text = "";
+            box.Text = string.Empty;
             ShowError(invalid.Message);
         }
         finally
@@ -105,7 +105,7 @@ internal sealed class OutputNameEditor(TextBox box, Button reset, TextBlock erro
 
     private void ShowError(string? message)
     {
-        error.Text = message ?? "";
+        error.Text = message ?? string.Empty;
         error.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
         if (HasError != (message != null))
         {
