@@ -85,14 +85,14 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
             if (path != null && IsLoaded)
             {
-                draft.SetOutputFolder(path);
+                draft.SetOutputFolder(SaveFolder.FromPath(path));
                 ShowOutput(draft);
             }
         };
         UseSourceFolder.Click += (_, _) =>
         {
             FolderError.Visibility = Visibility.Collapsed;
-            draft.SetOutputFolder(null);
+            draft.SetOutputFolder(SaveFolder.Source);
             ShowOutput(draft);
         };
     }
@@ -127,6 +127,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
         var settings = draft.Settings;
         ShowShareMode(settings);
         OutputFolder.Text = SavingSummary.Folder(settings);
-        UseSourceFolder.IsEnabled = settings.OutputFolder != null;
+        UseSourceFolder.IsEnabled = settings.OutputFolder != SaveFolder.Source;
     }
 }

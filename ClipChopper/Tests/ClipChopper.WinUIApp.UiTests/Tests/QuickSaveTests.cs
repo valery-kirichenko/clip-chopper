@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClipChopper.Configuration;
+using ClipChopper.Domain;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using FlaUI.Core.Tools;
@@ -217,6 +218,35 @@ public sealed class QuickSaveTests
     }
 
     [UiFact]
+    public void InvalidDestinationNeedsAnExplicitRepair()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        File.WriteAllText(settings.FilePath, """{"UserSettings":{"Saving":{"OutputFolder":"clips"}}}""");
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var page = app.OpenSettings();
+        page.Select("SavingTab");
+        page.Capture("invalid-settings");
+        var draft = app.OpenAdvancedSave();
+        draft.SelectTab("Output");
+        draft.Capture("invalid-output");
+        Assert.False(draft.HasControl("SaveDefault"));
+        Assert.False(draft.HasControl("SaveOnce"));
+        draft.SelectTab("Preview");
+        Assert.Contains("folder is invalid", draft.WaitForText("PreviewStatus"));
+        draft.Capture("invalid-preview");
+        draft.SelectTab("Output");
+        draft.UseSourceFolder();
+        Assert.True(draft.HasControl("SaveDefault"));
+        Assert.True(draft.HasControl("SaveOnce"));
+        draft.SaveAsDefault();
+        draft.SelectTab("Preview");
+        Assert.Equal($"Trimmed {clip.FileName}", draft.WaitForText("TrimName"));
+        Assert.Equal(SaveFolder.Source, new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving.OutputFolder);
+        draft.Capture("repaired-preview");
+    }
+
+    [UiFact]
     public void OutputFolderSurvivesRestartAndCanReturnToTheSource()
     {
         using var settings = new TestSettingsFolder();
@@ -253,7 +283,7 @@ public sealed class QuickSaveTests
         advanced.SaveAsDefault();
         advanced.Close();
         var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving;
-        Assert.Null(saved.OutputFolder);
+        Assert.Equal(SaveFolder.Source, saved.OutputFolder);
         Assert.Equal(Path.GetExtension(name), saved.OutputExtension?.Suffix);
         var source = Path.GetDirectoryName(clip.ClipPath) ?? throw new InvalidOperationException("Missing source folder.");
         var besideSource = Path.Combine(source, name);

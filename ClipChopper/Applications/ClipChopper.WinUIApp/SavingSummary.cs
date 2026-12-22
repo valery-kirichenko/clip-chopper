@@ -5,7 +5,9 @@ namespace ClipChopper.WinUIApp;
 
 internal static class SavingSummary
 {
-    internal static string Folder(AdvancedSaveSettings settings) => settings.OutputFolder ?? "Same folder as the source video";
+    internal static string Folder(AdvancedSaveSettings settings) => settings.OutputFolder is { } folder
+        ? folder.Value ?? "Same folder as the source video"
+        : "Choose a save folder.";
 
     internal static string Profile(AdvancedSaveSettings settings)
     {

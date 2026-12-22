@@ -25,7 +25,7 @@ public sealed class ContainerExportTests : IDisposable
         var defaults = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings;
         _settings = defaults with
         {
-            OutputFolder = _output.Path,
+            OutputFolder = SaveFolder.FromPath(_output.Path),
             Share = new ShareSettings(SeparateFile: false),
             Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "ultrafast", BitrateKbps = 1000 },
         };

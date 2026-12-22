@@ -38,7 +38,7 @@ public sealed class CropSaveTests
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var user = new TestSettingsFolder();
-        var settings = _settings with { OutputFolder = folder.Path, HistoryDirectory = user.Path };
+        var settings = _settings with { OutputFolder = SaveFolder.FromPath(folder.Path), HistoryDirectory = user.Path };
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(source, settings, true, encoders, log);
         var previous = GlobalFFOptions.Current;
@@ -107,7 +107,7 @@ public sealed class CropSaveTests
         var settings = _settings with
         {
             Share = new ShareSettings(SeparateFile: true),
-            OutputFolder = folder.Path,
+            OutputFolder = SaveFolder.FromPath(folder.Path),
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
@@ -143,7 +143,7 @@ public sealed class CropSaveTests
                 using var folder = new TestSettingsFolder();
                 var settings = defaults with
                 {
-                    OutputFolder = folder.Path,
+                    OutputFolder = SaveFolder.FromPath(folder.Path),
                     Video = withShare ? _settings.Video with { FrameRate = 24 } : defaults.Video,
                 };
                 using var log = new OperationLog(settingsDirectory: null);
