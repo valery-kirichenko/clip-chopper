@@ -89,7 +89,7 @@ public sealed class ClipExport
         return Mode != SaveMode.Trim && !available.Contains(_settings.Video.Encoder.Name) ? _settings.Video.Encoder : null;
     }
 
-    private OutputPlan Plan(EncodingRange range, CropRegion? crop, PickedFile? pickedFile)
+    private ExportRequest Capture(EncodingRange range, ClipStreams streams, CropRegion? crop, PickedFile? pickedFile)
     {
         if (range.Stop <= range.Start)
         {
@@ -106,48 +106,46 @@ public sealed class ClipExport
             throw new InvalidOperationException("Choose a crop area before saving.");
         }
 
-        return OutputPlan.Create(_source, _settings, Mode, pickedFile, _firstToken, _secondToken);
+        var files = OutputPlan.Create(_source, _settings, Mode, pickedFile, _firstToken, _secondToken);
+        return new ExportRequest(_source.File.FullName, _settings, range, streams, _crop ? crop : null, files);
     }
 
-    private sealed record CheckedStreams(IMediaAnalysis Media, int[] Trim, ShareInput? Share);
-
-    private async Task<CheckedStreams> InspectAsync(OutputPlan plan, ClipStreams streams, CancellationToken cancellationToken)
+    private async Task<ExportPlan> PlanAsync(ExportRequest request, CancellationToken cancellationToken)
     {
-        var media = await FFProbe.AnalyseAsync(_source.File.FullName, cancellationToken: cancellationToken);
-        var trim = Mode == SaveMode.ShareOnly ? [] : streams.ForTrim(plan.First.Extension, media, _crop);
-        var share = Mode == SaveMode.ShareOnly ? plan.First : plan.Second;
-        var input = share == null ? null : ShareInput.FromRecording(media, _settings, share.Extension, _encoders.AudioEncoders);
-        return new CheckedStreams(media, trim, input);
+        var media = await FFProbe.AnalyseAsync(request.Source, cancellationToken: cancellationToken);
+        return request.Resolve(media, _encoders.AudioEncoders);
     }
 
     public async Task<ExportPreview> PreviewAsync(EncodingRange range, ClipStreams streams, CropRegion? crop)
     {
-        crop = _crop ? crop : null;
-        var plan = Plan(range, crop, null);
+        var request = Capture(range, streams, crop, null);
         if (await UnavailableEncoderAsync() is { } missing)
         {
             throw new InvalidOperationException($"The encoder {missing.Name} is unavailable. Check the Video tab.");
         }
 
-        var input = await InspectAsync(plan, streams, CancellationToken.None);
-        var details = ExportDetails.Describe(_source, _settings, range, input.Media, input.Trim, input.Share, crop, plan);
-        var trim = Mode == SaveMode.ShareOnly ? null : plan.First;
-        var share = Mode == SaveMode.ShareOnly ? plan.First : plan.Second;
+        var plan = await PlanAsync(request, CancellationToken.None);
+        if (!request.MatchesMutableInputs(_settings, streams))
+        {
+            throw new InvalidOperationException("The selection changed. Refresh the preview.");
+        }
+
+        var details = ExportDetails.Describe(plan);
         return new ExportPreview(
-            Mode,
-            range,
-            _settings.Video,
-            _settings.Audio,
-            crop,
-            trim?.FullPath,
-            share?.FullPath,
+            request.Mode,
+            request.Range,
+            request.Video,
+            request.Audio,
+            request.Crop,
+            request.Trim?.FullPath,
+            plan.Share?.File.FullPath,
             details.TrimBytes,
             details.ShareBytes,
-            plan.UsedCreationTime,
+            request.UsedCreationTime,
             details.Commands,
             details.Warning,
-            input.Media.AudioStreams.Count,
-            share == null ? null : new ContainerRules(share.Extension).MixFormat
+            plan.Media.AudioStreams.Count,
+            plan.Share == null ? null : new ContainerRules(plan.Share.File.Extension).MixFormat
         );
     }
 
@@ -167,8 +165,7 @@ public sealed class ClipExport
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            crop = _crop ? crop : null;
-            var plan = Plan(range, crop, pickedFile);
+            var request = Capture(range, streams, crop, pickedFile);
 
             if (await UnavailableEncoderAsync().WaitAsync(cancellationToken) is { } missing)
             {
@@ -176,46 +173,56 @@ public sealed class ClipExport
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = missing };
             }
 
-            var input = await InspectAsync(plan, streams, cancellationToken);
+            var plan = await PlanAsync(request, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            using var output = new PendingOutput(plan.First);
-            if (Mode == SaveMode.ShareOnly)
+            if (request.Trim is { } trimFile)
             {
-                await EncodeAsync(output, input.Share!);
-                var outputPath = Publish(output, share: true);
+                using var output = new PendingOutput(trimFile);
+                await ClipTrimmer.TrimAsync(
+                    request.Source,
+                    output.TemporaryPath,
+                    request.Range.Start,
+                    request.Range.Stop,
+                    plan.TrimStreams,
+                    progress,
+                    request.Crop,
+                    cancellationToken
+                );
+                trim = Publish(request, output, share: false);
                 _log.Succeeded(stage, save);
-                return new ExportResult(trim, outputPath, historyWarning);
             }
 
-            await ClipTrimmer.TrimAsync(
-                _source.File.FullName,
-                output.TemporaryPath,
-                range.Start,
-                range.Stop,
-                input.Trim,
-                progress,
-                crop,
-                cancellationToken
-            );
-            trim = Publish(output, share: false);
-            _log.Succeeded(stage, save);
-            if (plan.Second == null)
+            if (plan.Share is not { } share)
             {
                 return new ExportResult(trim, null, historyWarning);
             }
 
-            stage = Operation.ShareCopy;
-            _log.Started(stage, save);
-            // A re-check can finish while FFmpeg writes the trim.
-            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(_settings.Video.Encoder.Name))
+            if (trim != null)
             {
-                _log.Failed(stage, FailureReason.EncoderUnavailable, save);
-                return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = _settings.Video.Encoder };
+                stage = Operation.ShareCopy;
+                _log.Started(stage, save);
             }
 
-            using var copy = new PendingOutput(plan.Second);
-            await EncodeAsync(copy, input.Share!);
-            var copyPath = Publish(copy, share: true);
+            // The encoder list can change during the probe or the trim.
+            var video = request.Video;
+            if (!(await _encoders.Current.WaitAsync(cancellationToken)).Contains(video.Encoder.Name))
+            {
+                _log.Failed(stage, FailureReason.EncoderUnavailable, save);
+                return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = video.Encoder };
+            }
+
+            using var copy = new PendingOutput(share.File);
+            await ShareEncoder.EncodeAsync(
+                request.Source,
+                copy.TemporaryPath,
+                video,
+                share.Input,
+                progress,
+                request.Range,
+                request.Crop,
+                cancellationToken
+            );
+            var copyPath = Publish(request, copy, share: true);
             _log.Succeeded(stage, save);
             return new ExportResult(trim, copyPath, historyWarning);
         }
@@ -241,31 +248,17 @@ public sealed class ClipExport
             return new ExportResult(trim, null, historyWarning) { Error = log };
         }
 
-        string Publish(PendingOutput output, bool share)
+        string Publish(ExportRequest request, PendingOutput output, bool share)
         {
             // Once the move starts, keep the finished file and complete its history entry.
             cancellationToken.ThrowIfCancellationRequested();
             var path = output.Publish();
-            if (_settings.HistoryDirectory is { } folder)
+            if (request.HistoryDirectory is { } folder)
             {
-                historyWarning = SaveHistory.Append(folder, _source.File.FullName, range, path, share) ?? historyWarning;
+                historyWarning = SaveHistory.Append(folder, request.Source, request.Range, path, share) ?? historyWarning;
             }
 
             return path;
-        }
-
-        Task EncodeAsync(PendingOutput output, ShareInput input)
-        {
-            return ShareEncoder.EncodeAsync(
-                _source.File.FullName,
-                output.TemporaryPath,
-                _settings.Video,
-                input,
-                progress,
-                range,
-                crop,
-                cancellationToken
-            );
         }
     }
 }
