@@ -176,7 +176,7 @@ public sealed class QuickSaveTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.SelectOption("MKV");
+        advanced.SelectVideoValue("FileTypes", "MKV");
         advanced.SelectTab("Preview");
         const string once = "Quick.mkv";
         Assert.Equal(once, advanced.WaitForText("TrimName"));
@@ -207,7 +207,7 @@ public sealed class QuickSaveTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.SelectOption("MKV");
+        advanced.SelectVideoValue("FileTypes", "MKV");
         app.OpenPicker(PickerButton.SaveClip).SaveAs(picked);
         WaitForSave(app, picked);
         Assert.Equal(picked, Assert.Single(Directory.GetFiles(destination.Path)));
@@ -258,7 +258,7 @@ public sealed class QuickSaveTests
         {
             var output = app.OpenAdvancedSave();
             output.SelectTab("Output");
-            output.SelectOption("MKV");
+            output.SelectVideoValue("FileTypes", "MKV");
             app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
             output.WaitForRecentFolder(folder.Path);
             output.SaveAsDefault();

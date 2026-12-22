@@ -200,6 +200,11 @@ public sealed class AdvancedSavePage
 
     public void ToggleSeparateFile() => VideoControl("SeparateFile").Patterns.Toggle.Pattern.Toggle();
 
+    public bool ShowsControl(string id) =>
+        Window.FindFirstDescendant(factory => factory.ByAutomationId(id)) is { IsOffscreen: false };
+
+    public string TrimHint => VideoControl("TrimHint").Name;
+
     public string ShareHint => VideoControl("ShareHint").Name;
 
     public string VideoOptions => VideoControl("VideoOptions").Name;
