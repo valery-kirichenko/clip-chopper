@@ -29,21 +29,11 @@ public sealed record UpdateResult(UpdateStatus Status)
 
 public sealed class UpdateChecker
 {
-    private sealed record State
-    {
-        public DateTimeOffset LastAttempt { get; init; }
-        public DateTimeOffset RetryAt { get; init; }
-        public ReleaseInfo? Latest { get; init; }
-        public string? NotifiedStable { get; init; }
-        public string? NotifiedPreview { get; init; }
-        public ReleaseChannel Channel { get; init; }
-    }
-
     private readonly GitHubReleases _releases;
     private readonly TimeProvider _clock;
     private readonly string? _path;
     private readonly SemVersion? _installed;
-    private State _state = new();
+    private UpdateCheckState _state = new();
 
     public UpdateChecker(GitHubReleases releases, TimeProvider clock, string? directory, string? version)
     {
@@ -183,20 +173,20 @@ public sealed class UpdateChecker
         return new UpdateResult(comparison < 0 ? UpdateStatus.NewerBuild : UpdateStatus.Current);
     }
 
-    private static State ReadState(Stream file)
+    private static UpdateCheckState ReadState(Stream file)
     {
         try
         {
             if (file.Length is > 0 and <= 16384)
             {
-                return JsonSerializer.Deserialize<State>(file) ?? new State();
+                return JsonSerializer.Deserialize<UpdateCheckState>(file) ?? new UpdateCheckState();
             }
         }
         catch (JsonException)
         {
             // A missing or unreadable cache does not affect the user's preferences.
         }
-        return new State();
+        return new UpdateCheckState();
     }
 
     private void WriteState()
