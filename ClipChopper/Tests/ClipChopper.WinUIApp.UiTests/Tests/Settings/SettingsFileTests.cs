@@ -53,7 +53,7 @@ public sealed class SettingsFileTests : IDisposable
 
         var profile = new AdvancedSavePreferences(loaded, _file);
         var draft = profile.CreateDraft();
-        draft.SetAudio(new AudioSelection(AudioMode.Selected, []));
+        draft.SetAudioMode(AudioMode.Selected);
         Assert.True(profile.TrySaveAsDefault(draft));
         var restarted = new SettingsFile(_folder.Path).LoadAsUser();
         Assert.Equal(AudioMode.Selected, restarted.AudioSettings.Mode);
