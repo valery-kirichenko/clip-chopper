@@ -52,59 +52,13 @@ internal static class ExportPublication
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            return await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, picked, progress));
+            return await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(range, streams, null, picked, progress, CancellationToken.None)
+            );
         }
         finally
         {
             GlobalFFOptions.Configure(previous);
         }
     }
-}
-
-internal sealed class CompetingSave(string path) : IProgress<ExportProgress>
-{
-    public const string Contents = "Concurrent clip";
-    private bool _written;
-
-    public void Report(ExportProgress value)
-    {
-        if (_written || value.Stage != ExportStage.Trimming)
-        {
-            return;
-        }
-        _written = true;
-        if (File.Exists(path))
-        {
-            File.Move(path, path + ".bak");
-        }
-        File.WriteAllText(path, Contents);
-    }
-}
-
-internal sealed class InterruptShareCopy(string folder, bool lockCopy) : IProgress<ExportProgress>, IDisposable
-{
-    private FileStream? _lock;
-
-    public bool Interrupted { get; private set; }
-
-    public void Report(ExportProgress value)
-    {
-        if (Interrupted || value.Stage != ExportStage.Encoding)
-        {
-            return;
-        }
-
-        var copy = Directory.EnumerateFiles(folder, "*.mp4").Single();
-        if (lockCopy)
-        {
-            _lock = File.OpenRead(copy);
-        }
-        else
-        {
-            File.Delete(copy);
-        }
-        Interrupted = true;
-    }
-
-    public void Dispose() => _lock?.Dispose();
 }

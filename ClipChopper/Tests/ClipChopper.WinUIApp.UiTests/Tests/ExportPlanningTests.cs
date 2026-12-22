@@ -69,7 +69,7 @@ public sealed class ExportPlanningTests : IDisposable
         Assert.Equal(2, Assert.Single(preview.Audio.StreamIndices));
 
         // Act.
-        var pending = _export.SaveAsync(_range, _streams, null, null);
+        var pending = _export.SaveAsync(_range, _streams, null, null, progress: null, cancellationToken: CancellationToken.None);
         _settings.Video.Height = 360;
         _selected[0] = 1;
         _tracks[1] = 1;
@@ -98,7 +98,9 @@ public sealed class ExportPlanningTests : IDisposable
 
         // Act.
         preview.Video.Height = 360;
-        var saved = await RunSafety.WaitForSaveAsync(_export.SaveAsync(_range, _streams, null, null));
+        var saved = await RunSafety.WaitForSaveAsync(
+            _export.SaveAsync(_range, _streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+        );
 
         // Assert.
         Assert.Null(saved.Error);

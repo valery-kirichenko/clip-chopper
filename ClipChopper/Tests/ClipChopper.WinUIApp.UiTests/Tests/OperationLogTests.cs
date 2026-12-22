@@ -22,7 +22,7 @@ public sealed class OperationLogTests
         var error = new UnauthorizedAccessException("ffmpeg -i C:\\private\\video.mp4\r\nfake event");
         var save = Guid.NewGuid();
 
-        log.Failed(Operation.ShareCopy, error, save);
+        log.Failed(Operation.ShareCopy, error, save, exitCode: null);
 
         var line = Assert.Single(File.ReadAllLines(Path.Combine(folder.Path, "logs", "operations.log")));
         Assert.Matches(@"^\d{4}-\d\d-\d\dT[\d:.]+Z Error version=[\d.]+ ", line);
@@ -77,7 +77,7 @@ public sealed class OperationLogTests
         var expected = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var result = await export.SaveAsync(range, streams, null, null);
+            var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
             Assert.Equal(expected.Message, result.Error);
         }
 

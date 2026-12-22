@@ -16,18 +16,6 @@ public enum ExportStage { Trimming, Encoding }
 
 public readonly record struct ExportProgress(ExportStage Stage, double? Percent);
 
-public sealed record ExportResult(string? TrimPath, string? SharePath, string? HistoryWarning)
-{
-    public string? Error { get; init; }
-    public VideoEncoder? UnavailableEncoder { get; init; }
-    public bool Cancelled { get; init; }
-}
-
-public sealed record ExportPreview(
-    SaveMode Mode, EncodingRange Range, VideoSettings Video, AudioSelection Audio, CropRegion? Crop,
-    string? TrimPath, string? SharePath, long? TrimBytes, long? ShareBytes,
-    bool UsedCreationTime, string Commands, string? Warning, int AudioTrackCount, string? MixFormat);
-
 public sealed class ClipExport
 {
     private readonly VideoFile _source;
@@ -154,8 +142,8 @@ public sealed class ClipExport
         ClipStreams streams,
         CropRegion? crop,
         PickedFile? pickedFile,
-        IProgress<ExportProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        IProgress<ExportProgress>? progress,
+        CancellationToken cancellationToken)
     {
         string? trim = null;
         string? historyWarning = null;

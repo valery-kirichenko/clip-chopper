@@ -57,7 +57,7 @@ public sealed class SaveFolderTests
         try
         {
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
-            var result = await export.SaveAsync(range, streams, null, null);
+            var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
 
             Assert.Contains("folder", failure.Message);
             Assert.Equal(failure.Message, result.Error);

@@ -392,7 +392,10 @@ public sealed class ShareSaveTests
         File.WriteAllText(settings.FilePath, """{"VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast"}}""");
     }
 
-    private static string Save(ClipChopperApp app, TestSettingsFolder settings, string fileName = "my clip.mp4")
+    private static string Save(ClipChopperApp app, TestSettingsFolder settings) =>
+        Save(app, settings, "my clip.mp4");
+
+    private static string Save(ClipChopperApp app, TestSettingsFolder settings, string fileName)
     {
         var trim = Path.Combine(settings.Path, fileName);
         app.OpenPicker(PickerButton.SaveClip).SaveAs(trim);
