@@ -2,10 +2,11 @@
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Text;
+using NLog;
 using NLog.Config;
 using NLog.LayoutRenderers;
 
-namespace NLog.Extension;
+namespace ClipChopper.Logging.NLog.Extensions;
 
 /// <summary>
 /// Renders exception starting from new line with short type exception name followed by message
