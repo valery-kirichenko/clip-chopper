@@ -90,16 +90,16 @@ public sealed class FFmpegInstallationTests
         var attempts = new List<string>();
 
         var first = FFmpegStartup.Start(paths, elevated: false, attempts.Add, log);
-        Assert.Equal(selected, Assert.IsType<FFmpegStartup.Ready>(first).Folder);
+        Assert.Equal(selected, Assert.IsType<FFmpegReady>(first).Folder);
 
         File.Delete(Path.Combine(selected, AppConstants.FFprobeExecutable));
         var fallback = FFmpegStartup.Start(paths, elevated: false, attempts.Add, log);
-        Assert.Equal(folder.Bin, Assert.IsType<FFmpegStartup.Ready>(fallback).Folder);
+        Assert.Equal(folder.Bin, Assert.IsType<FFmpegReady>(fallback).Folder);
         Assert.Equal([selected, folder.Bin], attempts);
 
         File.Delete(Path.Combine(folder.Bin, AppConstants.FFprobeExecutable));
         var missing = FFmpegStartup.Start(paths, elevated: false, attempts.Add, log);
-        Assert.Equal(folder.Bin, Assert.IsType<FFmpegStartup.Setup>(missing).Folder);
+        Assert.Equal(folder.Bin, Assert.IsType<FFmpegSetupRequired>(missing).Folder);
         Assert.Equal(selected, folder.Settings.ExistingFolder);
     }
 
@@ -116,7 +116,7 @@ public sealed class FFmpegInstallationTests
         var result = FFmpegStartup.Start(new SettingsPaths(root, root), elevated: false, _ => started = true, log);
 
         Assert.False(started);
-        var setup = Assert.IsType<FFmpegStartup.Setup>(result);
+        var setup = Assert.IsType<FFmpegSetupRequired>(result);
         Assert.Equal(FFmpegRecovery.Install, setup.Recovery);
         Assert.Equal(folder.Bin, setup.Folder);
     }
@@ -145,7 +145,7 @@ public sealed class FFmpegInstallationTests
             log
         );
 
-        var setup = Assert.IsType<FFmpegStartup.Setup>(result);
+        var setup = Assert.IsType<FFmpegSetupRequired>(result);
         Assert.Equal(trusted, setup.Settings);
         Assert.False(setup.CanInstall);
         var developer = SettingsPaths.GetFFmpegDirectory(AppContext.BaseDirectory);

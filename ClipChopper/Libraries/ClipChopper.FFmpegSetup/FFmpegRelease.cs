@@ -19,9 +19,6 @@ internal sealed record FFmpegRelease(Version Version, long Size, string Digest)
     private const string DigestPrefix = "sha256:";
     private const string InvalidRelease = "Could not read the FFmpeg release. Try again or install it manually.";
 
-    private sealed record Metadata([property: JsonPropertyName("tag_name")] string? Tag, bool? Draft, bool? Prerelease, Asset?[]? Assets);
-    private sealed record Asset(string? Name, long Size, string? Digest);
-
     public string FolderName => BuildName(Version);
 
     // Only use URLs for the known repository. Never follow a URL from the release JSON.
@@ -40,10 +37,10 @@ internal sealed record FFmpegRelease(Version Version, long Size, string Digest)
         limit.CancelAfter(client.Timeout);
         await response.Content.LoadIntoBufferAsync(MaxMetadataBytes, limit.Token).ConfigureAwait(false);
 
-        Metadata? release;
+        FFmpegReleaseMetadata? release;
         try
         {
-            release = await response.Content.ReadFromJsonAsync<Metadata>(token).ConfigureAwait(false);
+            release = await response.Content.ReadFromJsonAsync<FFmpegReleaseMetadata>(token).ConfigureAwait(false);
         }
         catch (JsonException error)
         {
@@ -70,3 +67,12 @@ internal sealed record FFmpegRelease(Version Version, long Size, string Digest)
         return new FFmpegRelease(version, asset.Size, digest[DigestPrefix.Length..]);
     }
 }
+
+file sealed record FFmpegReleaseMetadata(
+    [property: JsonPropertyName("tag_name")] string? Tag,
+    bool? Draft,
+    bool? Prerelease,
+    FFmpegReleaseAsset?[]? Assets
+);
+
+file sealed record FFmpegReleaseAsset(string? Name, long Size, string? Digest);
