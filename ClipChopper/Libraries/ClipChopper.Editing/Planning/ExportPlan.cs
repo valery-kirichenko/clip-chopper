@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using FFMpegCore;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Planning;
 
 internal sealed record ExportPlan(
     ExportRequest Request,

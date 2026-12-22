@@ -1,7 +1,7 @@
 using System;
 using ClipChopper.Configuration;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Playback;
 
 public sealed class EditorSession(EditorSettings settings, SettingsFile file)
 {

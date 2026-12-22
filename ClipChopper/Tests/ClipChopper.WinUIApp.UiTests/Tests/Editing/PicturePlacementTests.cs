@@ -1,4 +1,4 @@
-using ClipChopper.Editing;
+using ClipChopper.Editing.Geometry;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests.Editing;

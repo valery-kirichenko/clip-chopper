@@ -1,5 +1,9 @@
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Geometry;
+using ClipChopper.Editing.Playback;
+using ClipChopper.Editing.Publication;
 using ClipChopper.Configuration;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.AdvancedSave;

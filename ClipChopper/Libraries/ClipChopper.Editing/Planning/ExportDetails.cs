@@ -4,9 +4,10 @@ using System.IO;
 using System.Linq;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using ClipChopper.Editing.Encoding;
 using FFMpegCore;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Planning;
 
 internal sealed record ExportDetailsResult(long? TrimBytes, long? ShareBytes, string Commands, string? Warning);
 

@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Playback;
 
 public sealed class AudioTrackNames
 {

@@ -1,4 +1,4 @@
-using ClipChopper.Editing;
+using ClipChopper.Editing.Playback;
 using Xunit;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests.Playback;

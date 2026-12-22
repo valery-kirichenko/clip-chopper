@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Updates;
 
 public sealed record UpdateResult(UpdateStatus Status)
 {

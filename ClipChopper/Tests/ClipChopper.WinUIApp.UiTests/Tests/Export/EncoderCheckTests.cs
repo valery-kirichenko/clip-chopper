@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;

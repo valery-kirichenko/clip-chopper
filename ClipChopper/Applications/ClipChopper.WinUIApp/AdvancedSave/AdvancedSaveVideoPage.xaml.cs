@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 

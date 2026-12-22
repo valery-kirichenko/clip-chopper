@@ -6,7 +6,7 @@ using ClipChopper.Compression;
 using ClipChopper.Domain;
 using FFMpegCore;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Encoding;
 
 internal static class ShareEncoder
 {
