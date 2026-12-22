@@ -14,17 +14,6 @@ using Semver;
 
 namespace ClipChopper.Editing;
 
-public sealed record ReleaseInfo(string Version, string? ETag)
-{
-    [JsonIgnore]
-    public Uri Page => ProjectLinks.Release($"v{Version}");
-}
-
-public sealed class ReleaseRateLimitException(DateTimeOffset retryAt) : Exception("GitHub limited the update request.")
-{
-    public DateTimeOffset RetryAt { get; } = retryAt;
-}
-
 file sealed record ReleaseMetadata(
     [property: JsonPropertyName("tag_name")] string? Tag,
     [property: JsonPropertyName("draft")] bool? Draft,

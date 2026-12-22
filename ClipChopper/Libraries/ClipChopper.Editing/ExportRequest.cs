@@ -72,12 +72,3 @@ internal sealed class ExportRequest
         return new ExportPlan(this, media, Array.AsReadOnly(trim), share);
     }
 }
-
-internal sealed record PlannedShare(PlannedFile File, ShareInput Input);
-
-internal sealed record ExportPlan(
-    ExportRequest Request,
-    IMediaAnalysis Media,
-    IReadOnlyList<int> TrimStreams,
-    PlannedShare? Share
-);

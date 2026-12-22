@@ -21,12 +21,6 @@ public enum UpdateStatus
     StorageError,
 }
 
-public sealed record UpdateResult(UpdateStatus Status)
-{
-    public ReleaseInfo? Release { get; init; }
-    public DateTimeOffset? RetryAt { get; init; }
-}
-
 public sealed class UpdateChecker
 {
     private readonly GitHubReleases _releases;
