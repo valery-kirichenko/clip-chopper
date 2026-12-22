@@ -52,7 +52,9 @@ internal static class ExportPublication
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         try
         {
-            return await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, picked, progress));
+            return await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(range, streams, null, picked, progress, CancellationToken.None)
+            );
         }
         finally
         {

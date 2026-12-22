@@ -81,7 +81,9 @@ public sealed class EditingTests
             new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)),
             new ClipStreams([0], [], [], []),
             new CropRegion(0, 0, 50, 50, false),
-            pickedFile: null
+            pickedFile: null,
+            progress: null,
+            cancellationToken: CancellationToken.None
         );
 
         Assert.Contains("crop", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -110,7 +112,9 @@ public sealed class EditingTests
             new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)),
             new ClipStreams([0], [], [], []),
             null,
-            new PickedFile(extendedPath ? @"\\?\" + path : Path.ChangeExtension(path, ".MP4"))
+            new PickedFile(extendedPath ? @"\\?\" + path : Path.ChangeExtension(path, ".MP4")),
+            progress: null,
+            cancellationToken: CancellationToken.None
         );
 
         Assert.Contains("source", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -141,9 +145,23 @@ public sealed class EditingTests
 
         var marks = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
         var streams = new ClipStreams([0], [], [], []);
-        var invalidType = await export.SaveAsync(marks, streams, null, new PickedFile(Path.Combine(folder.Path, "clip.avi")));
+        var invalidType = await export.SaveAsync(
+            marks,
+            streams,
+            null,
+            new PickedFile(Path.Combine(folder.Path, "clip.avi")),
+            progress: null,
+            cancellationToken: CancellationToken.None
+        );
         Assert.Contains("supported", invalidType.Error);
-        var late = await export.SaveAsync(marks with { Stop = TimeSpan.FromSeconds(11) }, streams, null, null);
+        var late = await export.SaveAsync(
+            marks with { Stop = TimeSpan.FromSeconds(11) },
+            streams,
+            null,
+            null,
+            progress: null,
+            cancellationToken: CancellationToken.None
+        );
         Assert.Contains("marks", late.Error, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(Directory.GetFiles(folder.Path));
     }
@@ -172,7 +190,7 @@ public sealed class EditingTests
         var streams = new ClipStreams([0], [], [], []);
 
         var failure = await Assert.ThrowsAsync<ArgumentException>(() => export.PreviewAsync(range, streams, null));
-        var result = await export.SaveAsync(range, streams, null, null);
+        var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
         Assert.Equal(failure.Message, result.Error);
         Assert.Null(result.TrimPath);
         Assert.Empty(Directory.GetFiles(folder.Path));
@@ -194,7 +212,7 @@ public sealed class EditingTests
         var streams = new ClipStreams([0], [], [], []);
 
         var failure = await Assert.ThrowsAsync<DirectoryNotFoundException>(() => export.PreviewAsync(range, streams, null));
-        var result = await export.SaveAsync(range, streams, null, null);
+        var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
         Assert.Equal(failure.Message, result.Error);
         Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
     }
