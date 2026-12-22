@@ -6,14 +6,6 @@ public readonly record struct VideoPoint(double X, double Y);
 
 public readonly record struct PictureBounds(double X, double Y, double Width, double Height);
 
-public readonly record struct CropSelection(VideoPoint Start, VideoPoint End)
-{
-    public double X => Math.Min(Start.X, End.X);
-    public double Y => Math.Min(Start.Y, End.Y);
-    public double Width => Math.Abs(Start.X - End.X);
-    public double Height => Math.Abs(Start.Y - End.Y);
-}
-
 /// <summary>
 /// Centers the video picture in the player area with bars on two sides.
 /// Maps pointer positions to video pixels and video pixels back to the area.
