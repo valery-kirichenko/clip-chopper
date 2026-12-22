@@ -24,6 +24,7 @@ public sealed class ExportPlanningTests : IDisposable
     private readonly int[] _tracks = [1, 2];
     private readonly AdvancedSaveSettings _settings;
     private readonly ClipStreams _streams;
+    private readonly VideoFile _source;
     private readonly ClipExport _export;
 
     public ExportPlanningTests()
@@ -39,8 +40,9 @@ public sealed class ExportPlanningTests : IDisposable
         };
         var source = VideoFile.FromFile(new FileInfo(_clip.ClipPath));
         Assert.NotNull(source);
+        _source = source;
         _streams = new ClipStreams([0], _tracks, [], []);
-        _export = new ClipExport(source, _settings, false, _encoders, _log);
+        _export = new ClipExport(_source, _settings, false, _encoders, _log);
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
     }
 
@@ -90,6 +92,79 @@ public sealed class ExportPlanningTests : IDisposable
         Assert.Equal(Height, output.RootElement.GetProperty("streams")[0].GetProperty("height").GetInt32());
         Assert.Equal(Height, preview.Video.Height);
         Assert.Equal(2, Assert.Single(preview.Audio.StreamIndices));
+    }
+
+    [Fact]
+    public async Task ExtraTrimKeepsBothSourceTracksWhenTheEditorListsOnlyTheSelectedTrack()
+    {
+        // Arrange.
+        const int offsetMs = 500;
+        const int startMs = TestClipFixture.StartMs + offsetMs;
+        var range = new EncodingRange(
+            TimeSpan.FromMilliseconds(startMs),
+            TimeSpan.FromMilliseconds(TestClipFixture.EndMs),
+            _range.Duration
+        );
+        var streams = _streams with { Audio = _selected };
+        var settings = _settings with
+        {
+            Naming = _settings.Naming with { TrimTemplate = "<FILENAME>", ShareTemplate = "<FILENAME>" },
+        };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+
+        // Act.
+        var preview = await export.PreviewAsync(range, streams, null);
+        var saved = await RunSafety.WaitForSaveAsync(
+            export.SaveAsync(range, streams, null, null, progress: null)
+        );
+
+        // Assert.
+        Assert.Null(saved.Error);
+        Assert.NotNull(saved.TrimPath);
+        Assert.NotNull(saved.SharePath);
+        Assert.Equal(preview.TrimPath, saved.TrimPath);
+        Assert.Equal(preview.SharePath, saved.SharePath);
+        var stem = Path.GetFileNameWithoutExtension(_clip.ClipPath);
+        Assert.Equal($"{stem} (1).mp4", Path.GetFileName(saved.TrimPath));
+        Assert.Equal($"{stem} (2).mp4", Path.GetFileName(saved.SharePath));
+        var commands = preview.Commands.Split(Environment.NewLine);
+        Assert.Equal(2, commands.Length);
+        Assert.Contains("-map 0:1", commands[0]);
+        Assert.Contains("-map 0:2", commands[0]);
+        Assert.DoesNotContain("-map 0:1", commands[1]);
+        Assert.Contains("-map 0:2", commands[1]);
+        ClipProbe.AssertAudioTones(saved.TrimPath, 0, 440);
+        ClipProbe.AssertAudioTones(saved.TrimPath, 1, 880);
+        ClipProbe.AssertAudioTones(saved.SharePath, 0, 880);
+        // The copied keyframe precedes the MP4 edit list start. A seek to zero skips it.
+        var keyframe = ClipProbe.FirstVideoPacketHash(_clip.ClipPath, startMs);
+        Assert.Equal(keyframe, ClipProbe.FirstVideoPacketHash(saved.TrimPath, -offsetMs));
+        using var main = ClipProbe.Probe(saved.SharePath);
+        var tracks = main.RootElement.GetProperty("streams");
+        Assert.Equal(2, tracks.GetArrayLength());
+        ClipProbe.AssertMarkedDuration(tracks[0], MainWindowPage.FrameToleranceMs, startMs);
+    }
+
+    [Fact]
+    public async Task TrimAloneKeepsTheEditorTracksAndIgnoresTheShareProfile()
+    {
+        // Arrange.
+        var settings = _settings with { Video = _settings.Video with { Reencode = false } };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+        var streams = _streams with { Audio = [1] };
+
+        // Act.
+        var saved = await RunSafety.WaitForSaveAsync(
+            export.SaveAsync(_range, streams, null, null, progress: null)
+        );
+
+        // Assert.
+        Assert.Null(saved.Error);
+        Assert.Null(saved.SharePath);
+        Assert.NotNull(saved.TrimPath);
+        using var trim = ClipProbe.Probe(saved.TrimPath);
+        Assert.Equal(2, trim.RootElement.GetProperty("streams").GetArrayLength());
+        ClipProbe.AssertAudioTones(saved.TrimPath, 0, 440);
     }
 
     [Fact]
