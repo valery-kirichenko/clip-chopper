@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Playback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 

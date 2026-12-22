@@ -1,6 +1,6 @@
 using System;
 using ClipChopper.Domain;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Playback;
 using FlyleafLib.MediaPlayer;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;

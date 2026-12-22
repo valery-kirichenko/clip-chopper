@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using Semver;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Updates;
 
 file sealed record ReleaseMetadata(
     [property: JsonPropertyName("tag_name")] string? Tag,

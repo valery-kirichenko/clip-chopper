@@ -1,7 +1,7 @@
 using System.IO;
 using ClipChopper.Domain;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Publication;
 
 internal sealed record NumberedName(string Folder, OutputName Name, VideoExtension Extension, DuplicateSuffix Suffix)
 {

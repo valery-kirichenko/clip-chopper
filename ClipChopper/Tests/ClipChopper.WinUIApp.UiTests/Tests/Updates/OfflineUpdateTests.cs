@@ -1,6 +1,6 @@
 using System.Net.Http;
 using ClipChopper.Configuration;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Updates;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 

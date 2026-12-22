@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Geometry;
 
 public readonly record struct CropSelection(VideoPoint Start, VideoPoint End)
 {

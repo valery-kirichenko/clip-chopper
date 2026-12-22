@@ -3,6 +3,8 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Playback;
 using ClipChopper.WinUIApp.Windowing;
 using Microsoft.UI.Xaml;
 

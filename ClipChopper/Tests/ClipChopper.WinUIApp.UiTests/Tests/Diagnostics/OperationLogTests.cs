@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
 using ClipChopper.FFmpegSetup;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;

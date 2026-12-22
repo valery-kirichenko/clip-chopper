@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using ClipChopper.Domain;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Playback;
 
 public sealed class ClipOpenState
 {

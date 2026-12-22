@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using ClipChopper.Configuration;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Updates;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 

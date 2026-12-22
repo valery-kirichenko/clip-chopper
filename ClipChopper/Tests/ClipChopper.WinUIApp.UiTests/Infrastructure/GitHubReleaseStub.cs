@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Updates;
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 

@@ -1,6 +1,9 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Playback;
+using ClipChopper.Editing.Publication;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;

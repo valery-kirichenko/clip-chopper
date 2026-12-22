@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Updates;
 
 public sealed class ReleaseRateLimitException(DateTimeOffset retryAt) : Exception("GitHub limited the update request.")
 {

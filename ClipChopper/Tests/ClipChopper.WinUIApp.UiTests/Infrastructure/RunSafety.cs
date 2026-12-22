@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ClipChopper.Editing;
+using ClipChopper.Editing.Encoding;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Platform;
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Geometry;
 
 public readonly record struct VideoPoint(double X, double Y);
 

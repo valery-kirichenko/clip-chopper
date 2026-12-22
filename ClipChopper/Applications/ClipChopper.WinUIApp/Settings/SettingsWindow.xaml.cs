@@ -1,6 +1,7 @@
 using System;
 using ClipChopper.Configuration;
-using ClipChopper.Editing;
+using ClipChopper.Editing.Playback;
+using ClipChopper.Editing.Updates;
 using ClipChopper.WinUIApp.Updates;
 using ClipChopper.WinUIApp.Windowing;
 using Microsoft.UI.Xaml;

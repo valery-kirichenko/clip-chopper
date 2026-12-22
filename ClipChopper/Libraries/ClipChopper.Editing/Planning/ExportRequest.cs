@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ClipChopper.Domain;
+using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Publication;
 using FFMpegCore;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Planning;
 
 internal sealed class ExportRequest
 {

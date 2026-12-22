@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json;
 using ClipChopper.Configuration;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Publication;
 
 internal static class SaveHistory
 {

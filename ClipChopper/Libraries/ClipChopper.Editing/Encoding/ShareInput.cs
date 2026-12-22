@@ -5,7 +5,7 @@ using ClipChopper.Compression;
 using ClipChopper.Domain;
 using FFMpegCore;
 
-namespace ClipChopper.Editing;
+namespace ClipChopper.Editing.Encoding;
 
 internal sealed record ShareInput(int VideoIndex, long? VideoBitrate, VideoExtension Container, string AudioOptions)
 {
