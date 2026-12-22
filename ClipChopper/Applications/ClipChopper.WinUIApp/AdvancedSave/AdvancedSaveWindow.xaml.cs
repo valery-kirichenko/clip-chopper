@@ -73,10 +73,11 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveOnce.Click += (_, _) => SaveRequested?.Invoke(this);
         Cancel.Click += (_, _) => Close();
-        preferences.SavingChanged += InvalidatePreview;
+        OutputPage.NameValidityChanged += (_, _) => UpdateActions();
+        preferences.SavingChanged += SavingChanged;
         Closed += (_, _) =>
         {
-            preferences.SavingChanged -= InvalidatePreview;
+            preferences.SavingChanged -= SavingChanged;
             PreviewPage.Invalidate();
         };
     }
@@ -100,8 +101,15 @@ public sealed partial class AdvancedSaveWindow : Window
     {
         _source = source;
         _bitrate = null;
+        OutputPage.SetSource(Draft, source?.File);
         InvalidatePreview();
         UpdateVideo();
+    }
+
+    private void SavingChanged()
+    {
+        OutputPage.RefreshNames(Draft.Settings);
+        InvalidatePreview();
     }
 
     private void DraftChanged(object? sender, EventArgs args)
@@ -161,8 +169,14 @@ public sealed partial class AdvancedSaveWindow : Window
     private void ShowVideo(long? bitrate, string? error)
     {
         _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
-        PreviewTab.IsEnabled = _videoError == null;
-        SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null && Draft.Settings.OutputFolder != null;
+        UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        PreviewTab.IsEnabled = _videoError == null && !OutputPage.HasNameError;
+        SaveDefault.IsEnabled = _videoError == null && Draft.Settings.OutputFolder != null;
+        SaveOnce.IsEnabled = SaveDefault.IsEnabled && !OutputPage.HasNameError;
     }
 
     internal void InvalidatePreview()

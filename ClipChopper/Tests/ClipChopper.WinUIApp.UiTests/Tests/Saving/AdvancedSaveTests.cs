@@ -11,6 +11,14 @@ namespace ClipChopper.WinUIApp.UiTests.Tests.Saving;
 [Collection("UI")]
 public sealed class AdvancedSaveTests
 {
+    private const string TwoFileProfile = """
+        {
+          "VideoSettings":{"Reencode":true,"Encoder":"libx264","Preset":"ultrafast","BitrateKbps":2500},
+          "ShareSettings":{"SeparateFile":true},
+          "NamingSettings":{"TrimTemplate":"Cut <FILENAME>","ShareTemplate":"Send <FILENAME>"}
+        }
+        """;
+
     private readonly TestClipFixture _clip;
 
     public AdvancedSaveTests(TestClipFixture clip)
@@ -67,6 +75,70 @@ public sealed class AdvancedSaveTests
 
         Assert.Equal(advanced.Handle, app.OpenAdvancedSave().Handle);
         AssertBounds(advanced, manual);
+    }
+
+    [UiFact]
+    public void EditedNamesSurviveTemplateChangesUntilReset()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, TwoFileProfile);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        var saving = app.OpenSettings();
+        saving.Select("SavingTab");
+        var page = app.OpenAdvancedSave(saving);
+        page.SelectTab("Output");
+        page.SelectVideoValue("TrimStem", "One time");
+        saving.ShowNames();
+        saving.SetTemplate("TrimTemplate", "New trim");
+        saving.SetTemplate("ShareTemplate", "New copy");
+        saving.Invoke("SaveNames");
+
+        Retry.WhileFalse(() => page.SelectedVideoValue("ShareStem") == "New copy",
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.Equal("One time", page.SelectedVideoValue("TrimStem"));
+        page.ResetTrimName();
+        Assert.Equal("New trim", page.SelectedVideoValue("TrimStem"));
+    }
+
+    [UiFact]
+    public void EditedNamesFollowTheActiveOutputsAndResetOnSourceChange()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        var directory = Path.GetDirectoryName(clip.ClipPath)!;
+        File.Copy(clip.ClipPath, Path.Combine(directory, "next.mp4"));
+        File.WriteAllText(settings.FilePath, TwoFileProfile);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+        var page = app.OpenAdvancedSave();
+        page.SelectTab("Output");
+        Assert.Equal("Cut test-clip", page.SelectedVideoValue("TrimStem"));
+        page.SelectVideoValue("ShareStem", "Final round");
+        page.SelectVideoValue("TrimStem", "CON");
+        Assert.Contains("Windows", page.WaitForText("TrimNameError"));
+        Assert.False(page.CanPreview);
+        Assert.False(page.HasControl("SaveOnce"));
+        page.Capture("output-invalid");
+
+        page.ToggleSeparateFile();
+        Assert.True(page.CanPreview);
+        Assert.True(page.HasControl("SaveOnce"));
+        page.ToggleSeparateFile();
+        Assert.False(page.CanPreview);
+        page.ResetTrimName();
+        Assert.Equal("Cut test-clip", page.SelectedVideoValue("TrimStem"));
+        Assert.Equal("Final round", page.SelectedVideoValue("ShareStem"));
+        page.SelectVideoValue("TrimStem", "Full match");
+        page.Capture("output-edited");
+        page.SelectTab("Preview");
+        Assert.Equal("Full match.mp4", page.WaitForText("TrimName"));
+        Assert.Equal("Final round.mp4", page.WaitForText("ShareName"));
+
+        page.SelectTab("Output");
+        app.Page.SelectFile("next.mp4");
+        Retry.WhileFalse(() => page.SelectedVideoValue("ShareStem") == "Send next",
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.Equal("Cut next", page.SelectedVideoValue("TrimStem"));
     }
 
     [UiFact]

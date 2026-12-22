@@ -176,9 +176,11 @@ public sealed class QuickSaveTests
         using var app = clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
+        Assert.Equal("Quick", advanced.SelectedVideoValue("TrimStem"));
+        advanced.SelectVideoValue("TrimStem", "Highlights");
         advanced.SelectVideoValue("FileTypes", "MKV");
         advanced.SelectTab("Preview");
-        const string once = "Quick.mkv";
+        const string once = "Highlights.mkv";
         Assert.Equal(once, advanced.WaitForText("TrimName"));
         SaveAndWait(app, Path.Combine(directory, "Quick.mp4"));
         advanced.Save();
