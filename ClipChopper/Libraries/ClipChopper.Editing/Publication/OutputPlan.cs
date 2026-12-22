@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
 
 namespace ClipChopper.Editing.Publication;
 

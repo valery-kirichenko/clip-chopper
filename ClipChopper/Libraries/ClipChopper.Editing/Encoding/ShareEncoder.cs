@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 using FFMpegCore;
 
 namespace ClipChopper.Editing.Encoding;

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 using FFMpegCore;
 
 namespace ClipChopper.Editing;

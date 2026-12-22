@@ -1,6 +1,7 @@
 using System;
+using ClipChopper.Domain.Media;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Output;
 
 public enum DuplicateSuffix
 {

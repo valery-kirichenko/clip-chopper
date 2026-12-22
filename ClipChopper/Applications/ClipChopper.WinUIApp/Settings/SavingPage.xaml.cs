@@ -1,6 +1,7 @@
 using System;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
 using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

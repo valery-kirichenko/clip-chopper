@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.Configuration;
 

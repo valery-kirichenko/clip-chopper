@@ -1,5 +1,8 @@
 using System;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.Configuration;
 

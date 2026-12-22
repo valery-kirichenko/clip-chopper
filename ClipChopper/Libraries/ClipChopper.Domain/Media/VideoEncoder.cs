@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Media;
 
 /// <summary>One of the encoders the app can configure, with its codec and preset family.</summary>
 public sealed record VideoEncoder
