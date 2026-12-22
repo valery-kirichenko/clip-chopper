@@ -1,4 +1,5 @@
 ﻿using System;
+using ClipChopper.Logging.NLog;
 
 namespace ClipChopper.Logging;
 
