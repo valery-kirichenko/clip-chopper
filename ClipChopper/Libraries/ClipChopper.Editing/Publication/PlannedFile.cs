@@ -9,6 +9,7 @@ internal sealed record PlannedFile(string FullPath, VideoExtension Extension, st
 {
     private NumberedName? Numbering { get; init; }
     private int FirstIndex { get; init; }
+    public bool UsedCreationTime => Numbering?.Name.UsedCreationTime == true;
 
     public string Candidate(int offset) => Numbering is { } numbering
         ? numbering.PathAt(FirstIndex + offset)

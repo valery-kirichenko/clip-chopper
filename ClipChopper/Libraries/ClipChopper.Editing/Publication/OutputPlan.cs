@@ -6,9 +6,15 @@ using ClipChopper.Domain.Output;
 
 namespace ClipChopper.Editing.Publication;
 
-internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool UsedCreationTime)
+internal sealed record OutputPlan(PlannedFile First, VideoFile Source, string Folder, string SecondToken)
 {
     public string? FolderToCreate { get; private init; }
+
+    public PlannedFile MainFile(AdvancedSaveSettings settings) =>
+        settings.Mode == SaveMode.ShareOnly
+            ? First
+            : PlannedFile.Automatic(Folder, settings.ResolveShareName(Source.File), settings.ShareExtension,
+                settings.Naming.Suffix, SecondToken, First.FullPath);
 
     public static OutputPlan Create(VideoFile source, AdvancedSaveSettings settings, SaveMode mode,
         PickedFile? selection, string firstToken, string secondToken)
@@ -37,19 +43,12 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
             folderToCreate = folder;
         }
 
-        var fallback = false;
-        PlannedFile Automatic(OutputName name, VideoExtension type, string token, string? other)
-        {
-            fallback |= name.UsedCreationTime;
-            return PlannedFile.Automatic(folder, name, type, naming.Suffix, token, other);
-        }
-
         PlannedFile first;
         if (selection == null)
         {
-            first = shareOnly
-                ? Automatic(settings.ResolveShareName(source.File), settings.ShareExtension, firstToken, other: null)
-                : Automatic(settings.ResolveTrimName(source.File), trimType, firstToken, other: null);
+            var name = shareOnly ? settings.ResolveShareName(source.File) : settings.ResolveTrimName(source.File);
+            var type = shareOnly ? settings.ShareExtension : trimType;
+            first = PlannedFile.Automatic(folder, name, type, naming.Suffix, firstToken, other: null);
         }
         else
         {
@@ -65,9 +64,6 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
             first = PlannedFile.Picked(selection, extension, firstToken);
         }
 
-        var second = mode == SaveMode.TrimAndShare
-            ? Automatic(settings.ResolveShareName(source.File), settings.ShareExtension, secondToken, first.FullPath)
-            : null;
-        return new OutputPlan(first, second, fallback) { FolderToCreate = folderToCreate };
+        return new OutputPlan(first, source, folder, secondToken) { FolderToCreate = folderToCreate };
     }
 }

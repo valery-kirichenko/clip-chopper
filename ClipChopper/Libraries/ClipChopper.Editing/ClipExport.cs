@@ -149,7 +149,7 @@ public sealed class ClipExport
             plan.Share?.File.FullPath,
             details.TrimBytes,
             details.ShareBytes,
-            request.UsedCreationTime,
+            request.Trim?.UsedCreationTime == true || plan.Share?.File.UsedCreationTime == true,
             details.Commands,
             details.Warning,
             plan.Media.AudioStreams.Count,

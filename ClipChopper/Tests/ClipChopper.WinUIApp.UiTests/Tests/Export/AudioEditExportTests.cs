@@ -1,6 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
@@ -92,6 +93,7 @@ public sealed class AudioEditExportTests : IDisposable
         var settings = _settings with
         {
             Audio = new AudioSelection(AudioMode.Selected, [1, 2]),
+            ShareName = new OutputName(new string('x', 255), false),
             Share = new ShareSettings(SeparateFile: true),
         };
         var export = new ClipExport(_source, settings, false, _encoders, _log);

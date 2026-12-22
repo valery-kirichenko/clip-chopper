@@ -14,7 +14,7 @@ internal sealed class ExportRequest
 {
     private readonly AdvancedSaveSettings _settings;
     private readonly ClipStreams _streams;
-    private readonly PlannedFile? _share;
+    private readonly OutputPlan _files;
 
     internal ExportRequest(
         string source,
@@ -29,8 +29,7 @@ internal sealed class ExportRequest
         Range = range;
         Crop = crop;
         Trim = settings.Mode == SaveMode.ShareOnly ? null : files.First;
-        _share = settings.Mode == SaveMode.ShareOnly ? files.First : files.Second;
-        UsedCreationTime = files.UsedCreationTime;
+        _files = files;
         FolderToCreate = files.FolderToCreate;
         var audio = settings.Audio;
         _settings = settings with
@@ -52,10 +51,9 @@ internal sealed class ExportRequest
     internal EncodingRange Range { get; }
     internal CropRegion? Crop { get; }
     internal PlannedFile? Trim { get; }
-    internal bool UsedCreationTime { get; }
     internal string? FolderToCreate { get; }
     internal SaveMode Mode => _settings.Mode;
-    internal VideoSettings Video => Crop != null && !_settings.Video.Reencode && _share != null
+    internal VideoSettings Video => Crop != null && !_settings.Video.Reencode && Mode != SaveMode.Trim
         ? new VideoSettings(true, EditorDefaults.CropEncoder)
         {
             Preset = EditorDefaults.CropPreset,
@@ -77,37 +75,13 @@ internal sealed class ExportRequest
 
     internal ExportPlan Resolve(IMediaAnalysis media, IReadOnlySet<string> audioEncoders)
     {
-        var trimStreams = Mode == SaveMode.TrimAndShare
-            ? _streams with { Audio = media.AudioStreams.Select(track => track.Index).ToArray() }
-            : _streams;
-        var trim = Trim == null ? [] : trimStreams.ForTrim(Trim.Extension, media, Crop != null);
-        var share = _share == null || DuplicatesTrim(media, trim)
-            ? null
-            : new PlannedShare(_share, ShareInput.FromRecording(media, Video, Audio, _share.Extension, audioEncoders));
-        return new ExportPlan(this, media, Array.AsReadOnly(trim), share);
-    }
-
-    private bool DuplicatesTrim(IMediaAnalysis media, int[] trim)
-    {
-        if (Trim == null || _settings.Video.Reencode || Trim.Extension != _share?.Extension ||
-            media.PrimaryVideoStream is not { } video)
+        var trim = Trim == null ? null : PlannedTrim.Create(_settings, _streams, media, Trim.Extension, Crop != null);
+        PlannedShare? share = null;
+        if (Mode != SaveMode.Trim && trim?.DuplicatesMain != true)
         {
-            return false;
+            var file = _files.MainFile(_settings);
+            share = new PlannedShare(file, ShareInput.FromRecording(media, Video, Audio, file.Extension, audioEncoders));
         }
-
-        // The extra trim can also carry subtitles, other video streams or camera data.
-        var audio = media.AudioStreams.Select(track => track.Index);
-        if (!trim.SequenceEqual(audio.Prepend(video.Index)))
-        {
-            return false;
-        }
-
-        if (media.AudioStreams.Count == 0)
-        {
-            return Audio.StreamIndices is not { Count: > 0 };
-        }
-
-        return Audio.Mode == AudioMode.Selected && Audio.StreamIndices != null &&
-            Audio.StreamIndices.ToHashSet().SetEquals(audio);
+        return new ExportPlan(this, media, trim?.Streams ?? [], share);
     }
 }
