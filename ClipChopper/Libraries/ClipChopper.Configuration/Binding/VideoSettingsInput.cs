@@ -1,6 +1,6 @@
 using ClipChopper.Domain;
 
-namespace ClipChopper.Configuration;
+namespace ClipChopper.Configuration.Binding;
 
 internal sealed record VideoSettingsInput(bool Reencode, string? Encoder)
 {
