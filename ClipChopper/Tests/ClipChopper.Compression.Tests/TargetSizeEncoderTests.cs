@@ -84,6 +84,15 @@ public sealed class TargetSizeEncoderTests
     }
 
     [Fact]
+    public async Task ReusingTheRetainedOutputCannotReturnADisposedWinner()
+    {
+        using var file = new MemoryStream();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _encoder.EncodeAsync((pass, _) =>
+            Task.FromResult((file, pass.Number == 1 ? 120L : 95L))));
+        Assert.False(file.CanRead);
+    }
+
+    [Fact]
     public async Task FailedRetryDisposesTheEarlierFile()
     {
         using var first = new MemoryStream();
