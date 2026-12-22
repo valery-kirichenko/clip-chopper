@@ -44,6 +44,21 @@ public sealed class PickerDialog
         return result.Result ?? throw new TimeoutException("The picker did not show a file type.", result.LastException);
     }
 
+    public void ChooseFileType(string suffix)
+    {
+        var box = _window.FindFirstDescendant(factory => factory.ByAutomationId("FileTypeControlHost"))
+            ?? throw new InvalidOperationException("The picker did not show a file type selector.");
+        box.Patterns.ExpandCollapse.Pattern.Expand();
+        var item = Retry.WhileNull(
+            () => box.FindAllDescendants(factory => factory.ByControlType(ControlType.ListItem))
+                .FirstOrDefault(option => option.Name.Contains("*" + suffix, StringComparison.OrdinalIgnoreCase)),
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: false
+        ).Result ?? throw new TimeoutException($"The picker did not offer {suffix}.");
+        item.Patterns.SelectionItem.Pattern.Select();
+        Retry.WhileFalse(() => ReadFileType().Contains("*" + suffix, StringComparison.OrdinalIgnoreCase),
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+    }
+
     public void SaveAs(string path) => AcceptPath(path, "FileNameControlHost");
 
     public void SelectFolder(string path) => AcceptPath(path, FolderNameFieldId);

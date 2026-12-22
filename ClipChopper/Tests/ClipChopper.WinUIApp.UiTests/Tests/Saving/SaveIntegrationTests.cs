@@ -6,6 +6,7 @@ using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Planning;
 using ClipChopper.Editing.Publication;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.UiTests.Driver;
@@ -181,18 +182,18 @@ public sealed class SaveIntegrationTests
         {
             var context = new ClosedSynchronizationContext();
             var current = SynchronizationContext.Current;
-            Task<long?> read;
+            Task<RecordingOutputs> read;
             try
             {
                 SynchronizationContext.SetSynchronizationContext(context);
-                read = source.ReadVideoBitrateAsync();
+                read = source.ReadOutputsAsync();
             }
             finally
             {
                 SynchronizationContext.SetSynchronizationContext(current);
             }
 
-            Assert.True(await read > 0);
+            Assert.True((await read).VideoBitrate > 0);
             Assert.Equal(0, context.Posts);
         }
         finally
@@ -296,7 +297,7 @@ public sealed class SaveIntegrationTests
             Assert.Contains("libx264", preview.Commands);
             Assert.Contains("2500k", preview.Commands);
             var useSource = settings with { Video = settings.Video with { BitrateKbps = null }, OutputExtension = VideoExtension.Mkv };
-            Assert.True(await source.ReadVideoBitrateAsync() > 0);
+            Assert.True((await source.ReadOutputsAsync()).VideoBitrate > 0);
             var measured = await new ClipExport(source, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(measured.TrimBytes);
             Assert.NotNull(measured.ShareBytes);
@@ -305,7 +306,7 @@ public sealed class SaveIntegrationTests
             using var mkv = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
             var unmeasured = VideoFile.FromFile(new FileInfo(mkv.ClipPath));
             Assert.NotNull(unmeasured);
-            Assert.False(await unmeasured.ReadVideoBitrateAsync() > 0);
+            Assert.False((await unmeasured.ReadOutputsAsync()).VideoBitrate > 0);
             var unknown = await new ClipExport(unmeasured, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(unknown.TrimBytes);
             Assert.Null(unknown.ShareBytes);

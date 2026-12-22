@@ -358,6 +358,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     {
         _startup.Playback.UpdateVolumeStatus(Player, VolumeSlider);
         _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
+        _advancedSaveWindow?.SetStreams(ReadStreams());
         UpdateFragmentRange();
         _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
         RenderSelectionRectangle();
@@ -838,7 +839,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 }
 
                 selection = await PickSaveFileAsync(video, export);
-                if (selection == null || !CanUpdateSaveControls)
+                if (selection == null || !CanUpdateSaveControls || window?.CheckPickedFormat(selection.Path) == false)
                 {
                     App.Operations.Cancelled(Operation.Save);
                     return;
@@ -1033,6 +1034,10 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders, PreviewAsync);
             _advancedSaveWindow.SetSource(_clip.Source);
+            if (_clip.Range != null)
+            {
+                _advancedSaveWindow.SetStreams(ReadStreams());
+            }
             _advancedSaveWindow.SaveRequested += async window => await SaveAsync(saveAs: false, window);
             _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
             _advancedSaveWindow.Closed += (_, _) =>

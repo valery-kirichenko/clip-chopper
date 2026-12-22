@@ -194,6 +194,11 @@ public sealed class ContainerExportTests : IDisposable
         };
         var export = Export(clip.ClipPath, settings, check);
         var streams = _streams with { Data = [new DataTrack(3, true), new DataTrack(4, false)] };
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        var summary = (await source.ReadOutputsAsync()).Describe(settings, streams, crop: false);
+        Assert.Equal(2, summary.FileCount);
+        Assert.False(summary.Duplicate);
 
         var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, streams, null, null, progress: null));
 
