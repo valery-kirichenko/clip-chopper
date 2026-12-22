@@ -12,7 +12,7 @@ internal static class MainWindowFinder
     /// Waits for the main window of the process. A null desktop means the desktop of the test host.
     /// If the process exits first, it throws at once and names the exit code.
     /// </summary>
-    public static IntPtr WaitForHandle(Process process, CloseDesktopSafeHandle? desktop, TimeSpan timeout, TimeSpan pollInterval, IntPtr previous = default)
+    public static IntPtr WaitForHandle(Process process, CloseDesktopSafeHandle? desktop, TimeSpan timeout, TimeSpan pollInterval, IntPtr previous)
     {
         var found = Retry.WhileNull(() => FindHandle(process, desktop, previous), timeout, pollInterval);
         return found.Result ?? throw new TimeoutException("The app main window did not appear.");
