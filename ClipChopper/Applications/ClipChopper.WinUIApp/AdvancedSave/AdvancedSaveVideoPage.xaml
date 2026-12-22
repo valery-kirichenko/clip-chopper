@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="ClipChopper.WinUIApp.AdvancedSave.AdvancedSaveVideoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:CommunityToolkit.WinUI.Converters">
+
+    <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="ShowWhenChecked"/>
+        <Style x:Key="VideoError" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+        </Style>
+    </Page.Resources>
+
+    <StackPanel Spacing="16">
+        <TextBlock Text="Video quality" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+        <StackPanel Style="{StaticResource SaveCard}">
+            <RadioButton x:Name="CopyVideo" GroupName="Video" Content="Keep as is (faster)"/>
+            <RadioButton x:Name="Encode" GroupName="Video" Content="Re-encode (slower)..."/>
+            <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12"
+                  Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
+                <ComboBox x:Name="Encoder" Grid.ColumnSpan="2" Header="Encoder" HorizontalAlignment="Stretch"/>
+                <ComboBox x:Name="Preset" Grid.Column="2" Header="Preset" HorizontalAlignment="Stretch"/>
+                <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock x:Name="ResolutionLabel" Grid.ColumnSpan="2" Text="Height (px)" Margin="0,0,0,6"/>
+                    <TextBox x:Name="Resolution" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"/>
+                    <Button x:Name="ResolutionChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose height">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12"/>
+                    </Button>
+                    <TextBlock x:Name="ResolutionError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
+                <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock x:Name="FrameRateLabel" Grid.ColumnSpan="2" Text="Frame rate (fps)" Margin="0,0,0,6"/>
+                    <TextBox x:Name="FrameRate" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=FrameRateLabel}"/>
+                    <Button x:Name="FrameRateChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose frame rate">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12"/>
+                    </Button>
+                    <TextBlock x:Name="FrameRateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
+                <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock x:Name="BitrateLabel" Grid.ColumnSpan="2" Text="Bitrate (kbit/s)" Margin="0,0,0,6"/>
+                    <TextBox x:Name="Bitrate" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=BitrateLabel}"/>
+                    <Button x:Name="BitrateChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose bitrate">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12"/>
+                    </Button>
+                    <TextBlock x:Name="BitrateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
+                <TextBlock x:Name="PresetHint" Grid.Row="2" Grid.ColumnSpan="3" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </Grid>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="EncoderStatus" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button x:Name="RecheckEncoders" Grid.Column="1" Content="Re-check encoders"/>
+        </Grid>
+        <StackPanel Spacing="4">
+            <TextBlock Text="FFmpeg video options" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+            <TextBlock x:Name="VideoOptions" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock Text="For Re-encode, choose the files to save on the Output tab. Keep as is saves only the trim. Crop applies to each file you save."
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+    </StackPanel>
+</Page>

@@ -101,9 +101,9 @@ On abnormal exit the driver keeps available `crash.log` and
 Keep the stop on failure. Do not upload these files automatically.
 
 [app]: ../ClipChopper/Applications/ClipChopper.WinUIApp/App.xaml.cs
-[parser]: ../ClipChopper/Applications/ClipChopper.WinUIApp/Core/CommandLine/LaunchOptionsParser.cs
-[session]: ../ClipChopper/Applications/ClipChopper.WinUIApp/StartupSession.cs
-[controls]: ../ClipChopper/Applications/ClipChopper.WinUIApp/PlaybackControls.cs
+[parser]: ../ClipChopper/Applications/ClipChopper.WinUIApp/CommandLine/LaunchOptionsParser.cs
+[session]: ../ClipChopper/Applications/ClipChopper.WinUIApp/Startup/StartupSession.cs
+[controls]: ../ClipChopper/Applications/ClipChopper.WinUIApp/Editor/PlaybackControls.cs
 [driver]: ../ClipChopper/Tests/ClipChopper.WinUIApp.UiTests/Driver/UiTestMode.cs
 [startup]: ../ClipChopper/Libraries/ClipChopper.FFmpegSetup/FFmpegStartup.cs
 [lookup]: ../ClipChopper/Libraries/ClipChopper.FFmpegSetup/FFmpegInstallation.cs

@@ -31,10 +31,10 @@
 
   <ItemGroup>
     <!-- The driver uses the editor's public command line contract. -->
-    <Compile Include="$(AppSource)\Core\CommandLine\LaunchOptionNames.cs" LinkBase="CommandLine" />
-    <Compile Include="$(AppSource)\Core\CommandLine\LaunchOptions.cs" LinkBase="CommandLine" />
-    <Compile Include="$(AppSource)\Core\CommandLine\LaunchOptionsParser.cs" LinkBase="CommandLine" />
-    <Compile Include="$(AppSource)\Core\CommandLine\LaunchTheme.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\CommandLine\LaunchOptionNames.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\CommandLine\LaunchOptions.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\CommandLine\LaunchOptionsParser.cs" LinkBase="CommandLine" />
+    <Compile Include="$(AppSource)\CommandLine\LaunchTheme.cs" LinkBase="CommandLine" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="ClipChopper.WinUIApp.AdvancedSave.AdvancedSavePreviewPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Save preview" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
+            <Button x:Name="RefreshPreview" Grid.Column="1" Content="Refresh"/>
+        </Grid>
+        <TextBlock x:Name="PreviewStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        <StackPanel x:Name="Results" Spacing="10" Visibility="Collapsed">
+            <TextBlock x:Name="PreviewRange" TextWrapping="Wrap"/>
+            <StackPanel x:Name="TrimCard" Style="{StaticResource SaveCard}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="TrimLabel" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                    <TextBlock x:Name="TrimSize" Grid.Column="1"/>
+                </Grid>
+                <TextBlock x:Name="TrimName" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TrimOptions" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+            <StackPanel x:Name="ShareCard" Style="{StaticResource SaveCard}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Compressed video" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                    <TextBlock x:Name="ShareSize" Grid.Column="1"/>
+                </Grid>
+                <TextBlock x:Name="ShareName" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ShareOptions" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+            <TextBlock x:Name="PreviewNote" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <CheckBox x:Name="ShowCommands" Content="Show FFmpeg commands"/>
+            <StackPanel x:Name="CommandPanel" Spacing="6" Visibility="Collapsed">
+                <TextBlock Text="FFmpeg writes temporary files. Save renames each one on success." TextWrapping="Wrap"/>
+                <TextBlock x:Name="Commands" FontFamily="Consolas" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</Page>
