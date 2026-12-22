@@ -112,11 +112,15 @@ public sealed partial class AdvancedSavePreviewPage : Page
                 AudioMode.Mix when preview.Audio.StreamIndices == null => $"Mix to {preview.MixFormat}",
                 _ when preview.Audio.StreamIndices is not { Count: > 0 } => "No audio",
                 AudioMode.Mix => $"Mix to {preview.MixFormat} · Selected tracks: {preview.Audio.StreamIndices.Count}",
-                _ => $"Selected audio tracks: {preview.Audio.StreamIndices.Count}",
+                _ when preview.Audio.StreamIndices.Count == 1 => "1 selected audio track",
+                _ => $"{preview.Audio.StreamIndices.Count} selected audio tracks",
             };
             ShareName.Text = Path.GetFileName(share);
             ShareSize.Text = SizeLabel(preview.ShareBytes);
-            ShareOptions.Text = $"{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}";
+            ShareLabel.Text = video.Reencode ? "Compressed video" : "Main file";
+            ShareOptions.Text = video.Reencode
+                ? $"{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}"
+                : $"Copy video · {audio}";
         }
 
         var fallback = preview.UsedCreationTime ? "No timestamp in the name. Using the file creation time. " : "";

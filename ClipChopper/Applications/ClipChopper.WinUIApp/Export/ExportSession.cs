@@ -13,7 +13,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ClipChopper.WinUIApp.Export;
 
-internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IProgress<ExportProgress>
+internal sealed class ExportSession(ExportStatusBar bar, ClipExport export, bool copyVideo) : IProgress<ExportProgress>
 {
     private readonly ExportEstimate _estimate = new(export.Mode == SaveMode.ShareOnly ? ExportStage.Encoding : ExportStage.Trimming);
     private readonly Stopwatch _clock = new();
@@ -189,9 +189,13 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export) : IP
         _dialog?.ShowProgress(label, percent, time, cancelling);
     }
 
-    private static string DescribeStage(ExportStatus status)
+    private string DescribeStage(ExportStatus status)
     {
         var trim = status.Stage == ExportStage.Trimming;
+        if (!trim && copyVideo)
+        {
+            return status.IsFinishing ? "Finishing main file…" : "Copying video…";
+        }
         if (status.IsFinishing)
         {
             return trim ? "Finishing trim…" : "Finishing compressed video…";

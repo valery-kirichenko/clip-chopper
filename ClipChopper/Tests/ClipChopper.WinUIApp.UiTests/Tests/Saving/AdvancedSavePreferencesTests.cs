@@ -20,6 +20,27 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void SwitchingVideoCannotAddAnUnrequestedTrimWithTheExcludedAudio()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
+        draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
+        Assert.Equal(SaveMode.ShareOnly, draft.Settings.Mode);
+
+        draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        Assert.Equal(SaveMode.ShareOnly, draft.Settings.Mode);
+        draft.SetShare(new ShareSettings(SeparateFile: true));
+        draft.SetVideo(draft.Settings.Video with { Reencode = false });
+        Assert.Equal(SaveMode.TrimAndShare, draft.Settings.Mode);
+        Assert.True(preferences.TrySaveAsDefault(draft));
+
+        var restored = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
+        restored.SetAudio(new AudioSelection(AudioMode.Mix, [1]));
+        Assert.Equal(SaveMode.TrimAndShare, restored.Settings.Mode);
+        Assert.Equal([1], restored.Settings.Audio.StreamIndices);
+    }
+
+    [Fact]
     public void IncompatibleVideoCannotReplaceTheQuickSaveProfile()
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);

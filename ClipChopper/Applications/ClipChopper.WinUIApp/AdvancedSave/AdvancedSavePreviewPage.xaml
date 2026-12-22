@@ -23,7 +23,7 @@
             </StackPanel>
             <StackPanel x:Name="ShareCard" Style="{StaticResource SaveCard}">
                 <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Compressed video" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                    <TextBlock x:Name="ShareLabel" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
                     <TextBlock x:Name="ShareSize" Grid.Column="1"/>
                 </Grid>
                 <TextBlock x:Name="ShareName" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>

@@ -27,7 +27,9 @@ internal static class SavingSummary
             AudioMode.Selected => "no audio",
             _ => throw new ArgumentOutOfRangeException(nameof(settings)),
         };
-        var share = $"Compressed {settings.ShareExtension.Label} · {video.Encoder.DisplayName} · {video.Preset} · {size} · {rate} · {bitrate} · {audio}";
+        var share = video.Reencode
+            ? $"Compressed {settings.ShareExtension.Label} · {video.Encoder.DisplayName} · {video.Preset} · {size} · {rate} · {bitrate} · {audio}"
+            : $"{settings.ShareExtension.Label} · Copy video · {audio}";
         return settings.Mode == SaveMode.TrimAndShare ? $"{trim}\n{share}" : share;
     }
 }

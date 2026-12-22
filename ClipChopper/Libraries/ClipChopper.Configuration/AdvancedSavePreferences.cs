@@ -28,6 +28,7 @@ public sealed class AdvancedSavePreferences
             Video = app.VideoSettings,
             Presets = app.VideoPresets,
             Audio = AudioSelection.ForProfile(app.AudioSettings.Mode),
+            ApplyAudioWhenCopyingVideo = app.AudioSettings.ApplyWhenCopyingVideo,
             Share = app.ShareSettings,
             Naming = app.NamingSettings,
         };
@@ -51,6 +52,7 @@ public sealed class AdvancedSavePreferences
         {
             Video = settings.Video with { },
             Audio = AudioSelection.ForProfile(settings.Audio.Mode),
+            ApplyAudioWhenCopyingVideo = settings.ApplyAudioWhenCopyingVideo,
             Share = settings.Share,
             OutputFolder = settings.OutputFolder,
             OutputExtension = settings.OutputExtension,
