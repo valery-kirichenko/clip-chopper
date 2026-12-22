@@ -15,5 +15,13 @@ public sealed record AudioSelection(AudioMode Mode, IReadOnlyList<int>? StreamIn
 {
     public static AudioSelection ForProfile(AudioMode mode) => new(mode, mode == AudioMode.Selected ? [] : null);
 
+    public bool MatchesTracks(IReadOnlyCollection<int> available) => Mode switch
+    {
+        AudioMode.Copy => true,
+        AudioMode.Selected or AudioMode.Mix =>
+            StreamIndices == null || StreamIndices.All(index => index >= 0 && available.Contains(index)),
+        _ => false,
+    };
+
     public bool Includes(int index) => Mode == AudioMode.Copy || (StreamIndices?.Contains(index) ?? Mode == AudioMode.Mix);
 }

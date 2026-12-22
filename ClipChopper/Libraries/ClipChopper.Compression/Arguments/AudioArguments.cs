@@ -27,7 +27,7 @@ public static class AudioArguments
                     return "-an";
                 }
 
-                if (indices.Any(index => index < 0 || !audioStreams.Contains(index)))
+                if (!selection.MatchesTracks(audioStreams))
                 {
                     throw new InvalidOperationException("Choose audio tracks from the current file.");
                 }

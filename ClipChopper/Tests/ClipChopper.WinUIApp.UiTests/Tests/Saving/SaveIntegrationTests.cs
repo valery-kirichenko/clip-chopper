@@ -306,7 +306,9 @@ public sealed class SaveIntegrationTests
             using var mkv = new TestClipFixture(twoAudioTracks: true, extension: ".mkv");
             var unmeasured = VideoFile.FromFile(new FileInfo(mkv.ClipPath));
             Assert.NotNull(unmeasured);
-            Assert.False((await unmeasured.ReadOutputsAsync()).VideoBitrate > 0);
+            var missing = await unmeasured.ReadOutputsAsync();
+            Assert.False(missing.VideoBitrate > 0);
+            Assert.Null(missing.EstimateMainFile(useSource, range));
             var unknown = await new ClipExport(unmeasured, useSource, false, encoders, log).PreviewAsync(range, streams, null);
             Assert.NotNull(unknown.TrimBytes);
             Assert.Null(unknown.ShareBytes);

@@ -7,6 +7,8 @@ using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Planning;
+using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -121,6 +123,13 @@ public sealed partial class AdvancedSaveVideoPage : Page
             item.Click += (_, _) => box.Text = text;
             menu.Items.Add(item);
         }
+    }
+
+    internal void ShowEstimate(FileSizeEstimate? estimate)
+    {
+        var size = EstimatedSizeLabel.Format(estimate?.Bytes);
+        var warning = estimate?.Warning == null ? string.Empty : " · Audio estimate incomplete";
+        MainFileEstimate.Text = $"Main file · {size}{warning}";
     }
 
     internal string? ShowProfile(AdvancedSaveDraft draft, long? sourceBitrate, string? sourceError)

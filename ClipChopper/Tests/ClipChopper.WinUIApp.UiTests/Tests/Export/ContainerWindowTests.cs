@@ -107,6 +107,7 @@ public sealed class ContainerWindowTests
         page.SelectVideoValue("Encoder", "VP9 (CPU)");
         Assert.Contains("-c:v libvpx-vp9", page.VideoOptions);
         Assert.Contains("-cpu-used", page.VideoOptions);
+        Assert.Contains("Audio estimate incomplete", page.WaitForText("MainFileEstimate"));
         page.Capture("container-webm-video");
         page.SaveAsDefault();
         page.Cancel();
