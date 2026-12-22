@@ -4,7 +4,7 @@
 
 | Section | Keys and behavior |
 | --- | --- |
-| [NamingSettings](../ClipChopper.Domain/NamingSettings.cs) | `TrimTemplate` and `ShareTemplate` omit the extension. `Suffix` accepts `Parentheses` or `Underscore`. See [file names and preview](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#file-names-and-preview-from-version-22). |
+| [NamingSettings](../ClipChopper.Domain/Output/NamingSettings.cs) | `TrimTemplate` and `ShareTemplate` omit the extension. `Suffix` accepts `Parentheses` or `Underscore`. See [file names and preview](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#file-names-and-preview-from-version-22). |
 | [FFmpegSettings](FFmpegSettings.cs) | `ExistingFolder` stores the absolute path you choose. `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` opens the manual download page. |
 | [UserSettings.Files](FilesSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. |
 | [UserSettings.Editor](EditorSettings.cs) | `FilesPaneWidth` and `StartupVolume` apply on the next launch. `PreciseSeeking` selects Auto or Always for playback. |

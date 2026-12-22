@@ -2,8 +2,9 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+using ClipChopper.Domain.Media;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Output;
 
 public sealed partial record OutputName(string Stem, bool UsedCreationTime)
 {

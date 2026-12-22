@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.Compression;
 

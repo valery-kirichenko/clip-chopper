@@ -1,4 +1,6 @@
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
 using ClipChopper.Editing.Geometry;

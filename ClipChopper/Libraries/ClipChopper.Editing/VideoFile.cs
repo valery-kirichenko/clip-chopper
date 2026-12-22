@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 using FFMpegCore;
 
 namespace ClipChopper.Editing;

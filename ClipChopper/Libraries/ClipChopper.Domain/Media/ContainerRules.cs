@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Media;
 
 public readonly record struct ContainerRules(VideoExtension Container)
 {

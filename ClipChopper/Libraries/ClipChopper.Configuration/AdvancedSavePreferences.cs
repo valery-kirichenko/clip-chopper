@@ -1,5 +1,7 @@
 using System;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Output;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.Configuration;
 

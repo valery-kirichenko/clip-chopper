@@ -1,6 +1,6 @@
-using ClipChopper.Domain;
 using System.ComponentModel.DataAnnotations;
 using ClipChopper.Configuration;
+using ClipChopper.Domain.Media;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 

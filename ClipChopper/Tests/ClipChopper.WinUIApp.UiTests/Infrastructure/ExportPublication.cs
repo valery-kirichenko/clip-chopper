@@ -1,5 +1,7 @@
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
 using ClipChopper.Editing.Publication;

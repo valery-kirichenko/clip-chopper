@@ -1,4 +1,4 @@
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 
 namespace ClipChopper.Editing;
 

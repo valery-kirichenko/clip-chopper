@@ -1,3 +1,7 @@
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
+using ClipChopper.Domain.Selection;
+
 namespace ClipChopper.Domain;
 
 public sealed record AdvancedSaveSettings

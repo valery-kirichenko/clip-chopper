@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Selection;
 
 public sealed record CropRegion(double Width, double Height, double X, double Y, bool IsBt2020)
 {

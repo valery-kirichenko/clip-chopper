@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.Editing.Playback;
 

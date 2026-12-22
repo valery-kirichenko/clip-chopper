@@ -1,4 +1,4 @@
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Media;
 
 /// <summary>A video format, independent of the encoder or hardware that produced it.</summary>
 public enum VideoCodec

@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Encoding;
 using FFMpegCore;
 

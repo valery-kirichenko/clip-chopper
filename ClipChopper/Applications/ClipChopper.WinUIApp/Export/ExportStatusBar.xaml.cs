@@ -1,5 +1,5 @@
 using System.IO;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

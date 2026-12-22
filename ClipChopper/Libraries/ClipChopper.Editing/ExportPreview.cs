@@ -1,4 +1,5 @@
 using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.Editing;
 
