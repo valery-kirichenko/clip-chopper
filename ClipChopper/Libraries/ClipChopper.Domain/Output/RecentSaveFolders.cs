@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Output;
 
 public sealed class RecentSaveFolders
 {
