@@ -26,8 +26,8 @@ The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArgu
 
 ## Validation and writes
 
-- [FFmpeg rules](FFmpegSettingsValidator.cs) run through DataAnnotations. [Startup](../ClipChopper.FFmpegSetup/FFmpegStartup.cs) reads settings again on **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../ClipChopper.FFmpegSetup/FFmpegBinaries.cs) depends on the player bindings.
-- [User rules](UserSettingsValidator.cs) validate each group under [UserSettings](UserSettings.cs). An invalid value does not reset its neighbors. Writes use a temporary file and preserve other values.
+- [FFmpeg rules](Validation/FFmpegSettingsValidator.cs) run through DataAnnotations. [Startup](../ClipChopper.FFmpegSetup/FFmpegStartup.cs) reads settings again on **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../ClipChopper.FFmpegSetup/FFmpegBinaries.cs) depends on the player bindings.
+- [User rules](Validation/UserSettingsValidator.cs) validate each group under [UserSettings](UserSettings.cs). An invalid value does not reset its neighbors. Writes use a temporary file and preserve other values.
 - If the window bounds are invalid, the editor uses the default size.
 
 ## Change a setting
@@ -36,5 +36,5 @@ The [downloader](../ClipChopper.FFmpegSetup/FFmpegRelease.cs) uses the latest st
 
 For a local override, close the app and edit the relevant section. For example, `{"UserSettings":{"Files":{"SortKind":"Descending"}}}` reverses the order. Restart the app.
 
-For a new key, update the section type, its validator and the [tests](../../Tests/ClipChopper.WinUIApp.UiTests/Tests/SettingsValidationTests.cs). Keep fixed identifiers in [AppConstants](AppConstants.cs) and shared paths in [SettingsPaths](SettingsPaths.cs).
+For a new key, update the section type, its validator and the [tests](../../Tests/ClipChopper.WinUIApp.UiTests/Tests/Settings/SettingsValidationTests.cs). Keep fixed identifiers in [AppConstants](AppConstants.cs) and shared paths in [SettingsPaths](SettingsPaths.cs).
 The [build properties](../../Directory.Build.props) pin the development download. Changing the tested version label leaves that download unchanged.

@@ -37,7 +37,7 @@ public sealed class UpdateChecker
         SemVersion.TryParse(version, SemVersionStyles.Strict, out _installed);
     }
 
-    public async Task<UpdateResult?> CheckIfDueAsync(UpdateSettings settings, CancellationToken token)
+    public async Task<UpdateResult?> CheckIfDueAsync(UpdateSettings settings, CancellationToken token = default)
     {
         if (!settings.CheckDaily || _installed == null ||
             (_installed.IsPrerelease && settings.Channel == ReleaseChannel.Stable))
@@ -88,7 +88,7 @@ public sealed class UpdateChecker
         };
     }
 
-    public Task<UpdateResult> CheckNowAsync(ReleaseChannel channel, CancellationToken token)
+    public Task<UpdateResult> CheckNowAsync(ReleaseChannel channel, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if (_installed == null)

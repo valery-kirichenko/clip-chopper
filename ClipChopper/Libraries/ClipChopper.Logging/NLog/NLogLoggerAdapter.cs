@@ -1,7 +1,7 @@
 ﻿using System;
 using NLog;
 
-namespace ClipChopper.Logging;
+namespace ClipChopper.Logging.NLog;
 
 /// <summary>
 /// Additional abstraction to avoid direct link with logger library.

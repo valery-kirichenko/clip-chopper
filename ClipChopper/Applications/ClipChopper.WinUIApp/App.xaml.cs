@@ -1,4 +1,7 @@
 ﻿using ClipChopper.WinUIApp.CommandLine;
+using ClipChopper.WinUIApp.Editor;
+using ClipChopper.WinUIApp.Startup;
+using ClipChopper.WinUIApp.Windowing;
 using ClipChopper.Configuration;
 using ClipChopper.FFmpegSetup;
 using ClipChopper.Logging;

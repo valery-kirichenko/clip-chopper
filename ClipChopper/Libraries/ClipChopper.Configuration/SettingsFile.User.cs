@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text.Json.Nodes;
+using ClipChopper.Configuration.Validation;
 using ClipChopper.Domain;
 using Microsoft.Extensions.Configuration;
 

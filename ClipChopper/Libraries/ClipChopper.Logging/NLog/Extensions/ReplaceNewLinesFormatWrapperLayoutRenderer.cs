@@ -1,11 +1,12 @@
 ﻿using System;
 using System.Text;
+using NLog;
 using NLog.Config;
 using NLog.LayoutRenderers;
 using NLog.LayoutRenderers.Wrappers;
 using NLog.Layouts;
 
-namespace NLog.Extension;
+namespace ClipChopper.Logging.NLog.Extensions;
 
 /// <remarks>
 /// <see href="https://stackoverflow.com/questions/34333794/print-a-multi-line-message-with-nlog" />

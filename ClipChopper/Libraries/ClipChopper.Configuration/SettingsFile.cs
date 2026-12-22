@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipChopper.Configuration.Binding;
+using ClipChopper.Configuration.Validation;
 using ClipChopper.Domain;
 using Microsoft.Extensions.Configuration;
 
