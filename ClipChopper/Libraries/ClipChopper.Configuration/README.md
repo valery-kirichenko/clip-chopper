@@ -22,7 +22,7 @@ Advanced Save starts with all tracks checked. Switching modes keeps the selectio
 With the track list visible, clear all tracks for a silent share copy.
 The trim keeps all tracks. HEVC share copies use the `hvc1` tag.
 
-The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArguments.cs) for the share copy. The Output page sets the [files to save](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#share-copies-from-version-22).
+The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/Arguments/VideoArguments.cs) for the share copy. The Output page sets the [files to save](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#share-copies-from-version-22).
 
 ## Validation and writes
 

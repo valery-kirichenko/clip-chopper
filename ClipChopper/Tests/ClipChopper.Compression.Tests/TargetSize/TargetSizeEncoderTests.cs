@@ -2,10 +2,11 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using ClipChopper.Compression.TargetSize;
 using ClipChopper.Compression.Tests.Infrastructure;
 using Xunit;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.TargetSize;
 
 public sealed class TargetSizeEncoderTests
 {

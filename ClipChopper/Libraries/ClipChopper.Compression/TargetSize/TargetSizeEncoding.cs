@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.TargetSize;
 
 public sealed class TargetSizeEncoding<TFile> : IDisposable where TFile : class, IEncodedFile
 {

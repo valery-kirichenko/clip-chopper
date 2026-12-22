@@ -1,7 +1,8 @@
+using ClipChopper.Compression.TargetSize;
 using ClipChopper.Domain.Media;
 using Xunit;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.TargetSize;
 
 public sealed class TargetSizeBudgetTests
 {

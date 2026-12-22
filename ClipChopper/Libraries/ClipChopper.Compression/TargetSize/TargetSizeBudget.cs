@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using ClipChopper.Domain.Media;
 
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.TargetSize;
 
 public sealed record TargetSizeBudget(long LimitBytes, long MinimumBytes, int? VideoKbps)
 {

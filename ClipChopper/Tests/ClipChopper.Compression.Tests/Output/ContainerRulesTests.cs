@@ -1,9 +1,10 @@
+using ClipChopper.Compression.Arguments;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Selection;
 using Xunit;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.Output;
 
 public sealed class ContainerRulesTests
 {

@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace ClipChopper.Compression.Tests;
+namespace ClipChopper.Compression.Tests.Output;
 
 public sealed class InvalidNameTemplates : IEnumerable<object[]>
 {

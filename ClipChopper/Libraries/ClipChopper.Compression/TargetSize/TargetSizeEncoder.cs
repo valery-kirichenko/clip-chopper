@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.TargetSize;
 
 public sealed class TargetSizeEncoder<TFile> where TFile : class, IEncodedFile
 {

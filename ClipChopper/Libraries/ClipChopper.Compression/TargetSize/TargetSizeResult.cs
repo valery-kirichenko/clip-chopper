@@ -1,4 +1,4 @@
-namespace ClipChopper.Compression;
+namespace ClipChopper.Compression.TargetSize;
 
 public sealed record TargetSizeResult(long LimitBytes, long ActualBytes, int Attempt)
 {

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using ClipChopper.Compression;
+using ClipChopper.Compression.Arguments;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Selection;
 using FFMpegCore;
