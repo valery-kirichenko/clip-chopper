@@ -210,17 +210,6 @@ public sealed class ContainerExportTests : IDisposable
         Assert.Contains($"exit code {exitCode}.", result.Error);
     }
 
-    private sealed class RemoveTestSourceOnEncode(string path) : IProgress<ExportProgress>
-    {
-        public void Report(ExportProgress progress)
-        {
-            if (progress.Stage == ExportStage.Encoding)
-            {
-                File.Delete(path);
-            }
-        }
-    }
-
     [Fact]
     public async Task MissingSoftwareEncoderNeverFallsBackToAnotherCodec()
     {
@@ -259,5 +248,16 @@ public sealed class ContainerExportTests : IDisposable
         using var media = Probe(path);
         var streams = media.RootElement.GetProperty("streams").EnumerateArray();
         Assert.Equal(new[] { video }.Concat(audio), streams.Select(stream => stream.GetProperty("codec_name").GetString()));
+    }
+}
+
+file sealed class RemoveTestSourceOnEncode(string path) : IProgress<ExportProgress>
+{
+    public void Report(ExportProgress progress)
+    {
+        if (progress.Stage == ExportStage.Encoding)
+        {
+            File.Delete(path);
+        }
     }
 }

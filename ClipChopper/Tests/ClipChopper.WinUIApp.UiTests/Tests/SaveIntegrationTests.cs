@@ -321,13 +321,6 @@ public sealed class SaveIntegrationTests
         }
     }
 
-    private sealed class ExportLog : System.Collections.Concurrent.ConcurrentQueue<ExportProgress>, IProgress<ExportProgress>
-    {
-        public void Report(ExportProgress value) => Enqueue(value);
-    }
-
-    public enum HistoryProblem { Locked, ReadOnly, Incomplete, OtherFile, OldFormat }
-
     [Theory]
     [InlineData(HistoryProblem.Locked)]
     [InlineData(HistoryProblem.ReadOnly)]
@@ -481,4 +474,9 @@ public sealed class SaveIntegrationTests
         Assert.Equal("aac", mix.GetProperty("codec_name").GetString());
         AssertAudioTones(share, includeFirstTrack: true);
     }
+}
+
+file sealed class ExportLog : System.Collections.Concurrent.ConcurrentQueue<ExportProgress>, IProgress<ExportProgress>
+{
+    public void Report(ExportProgress value) => Enqueue(value);
 }
