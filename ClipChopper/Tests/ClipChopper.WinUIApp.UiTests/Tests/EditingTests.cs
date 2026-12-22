@@ -82,8 +82,7 @@ public sealed class EditingTests
             new ClipStreams([0], [], [], []),
             new CropRegion(0, 0, 50, 50, false),
             pickedFile: null,
-            progress: null,
-            cancellationToken: CancellationToken.None
+            progress: null
         );
 
         Assert.Contains("crop", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -113,8 +112,7 @@ public sealed class EditingTests
             new ClipStreams([0], [], [], []),
             null,
             new PickedFile(extendedPath ? @"\\?\" + path : Path.ChangeExtension(path, ".MP4")),
-            progress: null,
-            cancellationToken: CancellationToken.None
+            progress: null
         );
 
         Assert.Contains("source", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -150,8 +148,7 @@ public sealed class EditingTests
             streams,
             null,
             new PickedFile(Path.Combine(folder.Path, "clip.avi")),
-            progress: null,
-            cancellationToken: CancellationToken.None
+            progress: null
         );
         Assert.Contains("supported", invalidType.Error);
         var late = await export.SaveAsync(
@@ -159,8 +156,7 @@ public sealed class EditingTests
             streams,
             null,
             null,
-            progress: null,
-            cancellationToken: CancellationToken.None
+            progress: null
         );
         Assert.Contains("marks", late.Error, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(Directory.GetFiles(folder.Path));
@@ -190,7 +186,7 @@ public sealed class EditingTests
         var streams = new ClipStreams([0], [], [], []);
 
         var failure = await Assert.ThrowsAsync<ArgumentException>(() => export.PreviewAsync(range, streams, null));
-        var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+        var result = await export.SaveAsync(range, streams, null, null, progress: null);
         Assert.Equal(failure.Message, result.Error);
         Assert.Null(result.TrimPath);
         Assert.Empty(Directory.GetFiles(folder.Path));
@@ -212,7 +208,7 @@ public sealed class EditingTests
         var streams = new ClipStreams([0], [], [], []);
 
         var failure = await Assert.ThrowsAsync<DirectoryNotFoundException>(() => export.PreviewAsync(range, streams, null));
-        var result = await export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+        var result = await export.SaveAsync(range, streams, null, null, progress: null);
         Assert.Equal(failure.Message, result.Error);
         Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
     }

@@ -71,7 +71,7 @@ public sealed class SaveIntegrationTests
             using var log = new OperationLog(settingsDirectory: null);
             var automatic = new ClipExport(first, settings, false, encoders, log);
             var saved = await RunSafety.WaitForSaveAsync(
-                automatic.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                automatic.SaveAsync(range, streams, null, null, progress: null)
             );
             Assert.Null(saved.Error);
             Assert.Null(saved.HistoryWarning);
@@ -81,7 +81,7 @@ public sealed class SaveIntegrationTests
             var manual = new ClipExport(second, settings, false, encoders, log);
             var picked = new PickedFile(destination);
             var result = await RunSafety.WaitForSaveAsync(
-                manual.SaveAsync(range, streams, null, picked, progress: null, cancellationToken: CancellationToken.None)
+                manual.SaveAsync(range, streams, null, picked, progress: null)
             );
             Assert.Null(result.Error);
             Assert.Null(result.HistoryWarning);
@@ -146,7 +146,7 @@ public sealed class SaveIntegrationTests
             var streams = new ClipStreams([0], [1], [], []);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
             var result = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(range, streams, null, new PickedFile(trim), progress: null, cancellationToken: CancellationToken.None)
+                export.SaveAsync(range, streams, null, new PickedFile(trim), progress: null)
             );
             Assert.Equal(error.Message, result.Error);
             Assert.Contains("Mix", result.Error);
@@ -230,7 +230,7 @@ public sealed class SaveIntegrationTests
             Assert.Equal(draft.Settings.Video, restarted.Settings.Video);
             var export = new ClipExport(source, restarted.Settings, false, encoders, log);
             var saved = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                export.SaveAsync(range, streams, null, null, progress: null)
             );
             Assert.Null(saved.Error);
             Assert.NotNull(saved.SharePath);
@@ -311,7 +311,7 @@ public sealed class SaveIntegrationTests
 
             var progress = new ExportLog();
             var saved = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(range, streams, null, null, progress, CancellationToken.None)
+                export.SaveAsync(range, streams, null, null, progress)
             );
             Assert.Null(saved.Error);
             Assert.Contains(new ExportProgress(ExportStage.Encoding, null), progress);
@@ -362,7 +362,7 @@ public sealed class SaveIntegrationTests
             using var log = new OperationLog(settingsDirectory: null);
             var export = new ClipExport(source, settings, false, encoders, log);
             var first = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                export.SaveAsync(range, streams, null, null, progress: null)
             );
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
@@ -390,7 +390,7 @@ public sealed class SaveIntegrationTests
                     ? File.Open(history, FileMode.Open, FileAccess.Read, FileShare.None)
                     : null;
                 var blocked = await RunSafety.WaitForSaveAsync(
-                    export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                    export.SaveAsync(range, streams, null, null, progress: null)
                 );
                 Assert.Null(blocked.Error);
                 Assert.NotNull(blocked.HistoryWarning);
@@ -412,7 +412,7 @@ public sealed class SaveIntegrationTests
 
             var later = range with { Start = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromSeconds(7.5) };
             var last = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(later, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                export.SaveAsync(later, streams, null, null, progress: null)
             );
             Assert.Null(last.Error);
             Assert.Null(last.HistoryWarning);
@@ -456,8 +456,7 @@ public sealed class SaveIntegrationTests
                 new ClipStreams([0], [1, 2], [], []),
                 crop: null,
                 pickedFile: new PickedFile(trim),
-                progress: null,
-                cancellationToken: CancellationToken.None
+                progress: null
             );
             var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Null(result.UnavailableEncoder);

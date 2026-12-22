@@ -61,7 +61,7 @@ public sealed class ContainerExportTests : IDisposable
         var preview = await export.PreviewAsync(_range, _streams, null);
         Assert.Empty(Directory.GetFiles(_output.Path));
         var result = await RunSafety.WaitForSaveAsync(
-            export.SaveAsync(_range, _streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            export.SaveAsync(_range, _streams, null, null, progress: null)
         );
 
         // Assert.
@@ -94,7 +94,7 @@ public sealed class ContainerExportTests : IDisposable
         var trim = Export(result.SharePath, settings with { Video = settings.Video with { Reencode = false } }, check);
         var streams = new ClipStreams([0], Enumerable.Range(1, tracks.Length).ToArray(), [], []);
         var copied = await RunSafety.WaitForSaveAsync(
-            trim.SaveAsync(_range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            trim.SaveAsync(_range, streams, null, null, progress: null)
         );
         Assert.Null(copied.Error);
         Assert.NotNull(copied.TrimPath);
@@ -122,7 +122,7 @@ public sealed class ContainerExportTests : IDisposable
             var export = Export(clip.ClipPath, profile, check);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, null));
             var result = await RunSafety.WaitForSaveAsync(
-                export.SaveAsync(_range, _streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                export.SaveAsync(_range, _streams, null, null, progress: null)
             );
             Assert.Equal(error.Message, result.Error);
             Assert.Contains(suggestion, result.Error);
@@ -143,7 +143,7 @@ public sealed class ContainerExportTests : IDisposable
 
         // Act.
         var result = await RunSafety.WaitForSaveAsync(
-            export.SaveAsync(_range, _streams, null, new PickedFile(path), progress: null, cancellationToken: CancellationToken.None)
+            export.SaveAsync(_range, _streams, null, new PickedFile(path), progress: null)
         );
 
         // Assert.
@@ -165,7 +165,7 @@ public sealed class ContainerExportTests : IDisposable
 
         var preview = await export.PreviewAsync(_range, streams, null);
         var result = await RunSafety.WaitForSaveAsync(
-            export.SaveAsync(_range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            export.SaveAsync(_range, streams, null, null, progress: null)
         );
 
         Assert.Null(result.Error);
@@ -186,7 +186,7 @@ public sealed class ContainerExportTests : IDisposable
 
         // Act.
         var result = await RunSafety.WaitForSaveAsync(
-            export.SaveAsync(_range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            export.SaveAsync(_range, streams, null, null, progress: null)
         );
 
         // Assert.
@@ -208,7 +208,7 @@ public sealed class ContainerExportTests : IDisposable
         var progress = new RemoveTestSourceOnEncode(clip.ClipPath);
 
         var result = await RunSafety.WaitForSaveAsync(
-            export.SaveAsync(_range, _streams, null, null, progress, CancellationToken.None)
+            export.SaveAsync(_range, _streams, null, null, progress)
         );
 
         Assert.True(File.Exists(result.TrimPath));
@@ -235,7 +235,7 @@ public sealed class ContainerExportTests : IDisposable
 
         // Act.
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, null));
-        var result = await export.SaveAsync(_range, _streams, null, null, progress: null, cancellationToken: CancellationToken.None);
+        var result = await export.SaveAsync(_range, _streams, null, null, progress: null);
 
         // Assert.
         Assert.Contains(video.Encoder.Name, error.Message);

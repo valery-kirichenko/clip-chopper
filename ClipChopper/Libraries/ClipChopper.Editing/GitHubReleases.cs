@@ -25,7 +25,7 @@ public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
     private const int MaxMetadataBytes = 1024 * 1024;
     private const int MaxPages = 10;
 
-    public async Task<ReleaseInfo> GetLatestAsync(ReleaseInfo? cached, CancellationToken cancellationToken)
+    public async Task<ReleaseInfo> GetLatestAsync(ReleaseInfo? cached, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, ProjectLinks.LatestReleaseApi);
         if (cached != null && ParseTag($"v{cached.Version}") is { IsPrerelease: false } &&
@@ -55,7 +55,7 @@ public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
         return new ReleaseInfo(version.ToString(), response.Headers.ETag?.ToString());
     }
 
-    public async Task<ReleaseInfo> GetLatestIncludingPreReleasesAsync(CancellationToken cancellationToken)
+    public async Task<ReleaseInfo> GetLatestIncludingPreReleasesAsync(CancellationToken cancellationToken = default)
     {
         using var timeout = new CancellationTokenSource(http.Timeout, clock);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
