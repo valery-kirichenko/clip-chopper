@@ -1,4 +1,4 @@
-namespace ClipChopper.Configuration;
+namespace ClipChopper.Configuration.Binding;
 
 // The generated binder needs setters for nested values. Bind text first to isolate conversion failures.
 internal sealed class UserSettingsInput

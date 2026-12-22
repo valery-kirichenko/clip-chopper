@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace ClipChopper.Configuration;
+namespace ClipChopper.Configuration.Validation;
 
 internal sealed class FilesSettingsValidator : AbstractValidator<FilesSettings>
 {

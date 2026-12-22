@@ -26,8 +26,8 @@ The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/VideoArgu
 
 ## Validation and writes
 
-- [FFmpeg rules](FFmpegSettingsValidator.cs) run through DataAnnotations. [Startup](../ClipChopper.FFmpegSetup/FFmpegStartup.cs) reads settings again on **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../ClipChopper.FFmpegSetup/FFmpegBinaries.cs) depends on the player bindings.
-- [User rules](UserSettingsValidator.cs) validate each group under [UserSettings](UserSettings.cs). An invalid value does not reset its neighbors. Writes use a temporary file and preserve other values.
+- [FFmpeg rules](Validation/FFmpegSettingsValidator.cs) run through DataAnnotations. [Startup](../ClipChopper.FFmpegSetup/FFmpegStartup.cs) reads settings again on **Retry**. Administrator launches use the embedded FFmpeg values and skip the user folder. [DLL compatibility](../ClipChopper.FFmpegSetup/FFmpegBinaries.cs) depends on the player bindings.
+- [User rules](Validation/UserSettingsValidator.cs) validate each group under [UserSettings](UserSettings.cs). An invalid value does not reset its neighbors. Writes use a temporary file and preserve other values.
 - If the window bounds are invalid, the editor uses the default size.
 
 ## Change a setting

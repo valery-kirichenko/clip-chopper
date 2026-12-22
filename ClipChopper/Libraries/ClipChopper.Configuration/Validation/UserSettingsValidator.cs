@@ -1,7 +1,8 @@
 using System.Linq;
+using ClipChopper.Configuration.Binding;
 using FluentValidation;
 
-namespace ClipChopper.Configuration;
+namespace ClipChopper.Configuration.Validation;
 
 internal sealed class UserSettingsValidator : AbstractValidator<UserSettings>
 {

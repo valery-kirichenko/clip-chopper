@@ -1,7 +1,7 @@
 using System.Linq;
 using FluentValidation;
 
-namespace ClipChopper.Configuration;
+namespace ClipChopper.Configuration.Validation;
 
 internal sealed class EditorSettingsValidator : AbstractValidator<EditorSettings>
 {

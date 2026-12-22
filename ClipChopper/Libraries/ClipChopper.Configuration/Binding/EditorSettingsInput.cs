@@ -1,6 +1,6 @@
 using System;
 
-namespace ClipChopper.Configuration;
+namespace ClipChopper.Configuration.Binding;
 
 internal sealed class EditorSettingsInput
 {
