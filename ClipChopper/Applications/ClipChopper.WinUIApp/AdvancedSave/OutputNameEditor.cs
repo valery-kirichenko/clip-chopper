@@ -54,6 +54,13 @@ internal sealed class OutputNameEditor(TextBox box, Button reset, TextBlock erro
         Reset(draft);
     }
 
+    public void SetActive(bool active)
+    {
+        box.IsEnabled = active && _source != null;
+        reset.IsEnabled = active;
+        error.Visibility = active && HasError ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public void Refresh(AdvancedSaveSettings settings)
     {
         if (_edited)

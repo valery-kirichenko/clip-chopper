@@ -331,6 +331,87 @@ public sealed class ShareSaveTests
     }
 
     [UiFact]
+    public void PickedTrimFormatCanEliminateAnInvalidMainName()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+        var page = app.OpenAdvancedSave();
+        page.SelectTab("Audio");
+        page.SelectOption("Keep only selected tracks...");
+        page.SelectTab("Output");
+        page.SelectVideoValue("ShareStem", "CON");
+        page.ToggleSeparateFile();
+        page.SelectVideoValue("FileTypes", "MKV");
+        Assert.False(page.CanPreview);
+
+        var path = Path.Combine(settings.Path, "picked.mp4");
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".mp4");
+        picker.SaveAs(path);
+        Retry.WhileFalse(() => File.Exists(path) && app.Page.SaveButton.IsEnabled,
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
+        using var media = Probe(path);
+        Assert.Equal(3, media.RootElement.GetProperty("streams").GetArrayLength());
+    }
+
+    [UiFact]
+    public void OutputCountFollowsCopiedTracksAndContainerChanges()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(StartMs, EndMs);
+        var page = app.OpenAdvancedSave();
+        page.SelectTab("Audio");
+        page.SelectOption("Keep only selected tracks...");
+        page.SelectTab("Output");
+        page.SelectVideoValue("ShareStem", "CON");
+        Assert.False(page.CanPreview);
+        page.ToggleSeparateFile();
+
+        Assert.Contains("Only the trim", page.WaitForText("OutputNotice"));
+        Assert.Equal("Save trim", page.WaitForText("SaveOnce"));
+        Assert.True(page.CanPreview);
+        Assert.False(page.HasControl("ShareStem"));
+        page.Capture("output-duplicate");
+        var picked = Path.Combine(settings.Path, "edited.mkv");
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".mkv");
+        picker.SaveAs(picked);
+        Assert.Contains("main file name", page.WaitForText("SaveStatus"));
+        Assert.False(File.Exists(picked));
+        page.Capture("output-picker-format");
+        page.SelectTab("Preview");
+        Assert.NotEmpty(page.WaitForText("TrimName"));
+        Assert.False(page.ShowsControl("ShareName"));
+
+        page.SelectTab("Output");
+        page.SelectVideoValue("FileTypes", "MKV");
+        Assert.Equal("Save 2 files", page.WaitForText("SaveOnce"));
+        Assert.False(page.ShowsControl("OutputNotice"));
+        Assert.False(page.CanPreview);
+        Assert.Equal("CON", page.SelectedVideoValue("ShareStem"));
+        page.SelectVideoValue("ShareStem", "Round");
+        Assert.True(page.CanPreview);
+        page.Capture("output-distinct");
+        page.SelectVideoValue("FileTypes", "WebM");
+        Assert.Contains("MKV", page.WaitForText("OutputNotice"));
+        Assert.Equal("Save", page.WaitForText("SaveOnce"));
+        page.Capture("output-format");
+        page.SelectVideoValue("FileTypes", "Same as source");
+        page.SelectTab("Audio");
+        page.SelectTrack(index: 1, count: 2);
+        page.SelectTab("Output");
+        Assert.Equal("Save 2 files", page.WaitForText("SaveOnce"));
+        page.ToggleSeparateFile();
+        Assert.Equal("Save", page.WaitForText("SaveOnce"));
+        Assert.False(page.ShowsControl("OutputNotice"));
+    }
+
+    [UiFact]
     public void CropKeepsTheOutputChoiceAndAllowsBothFiles()
     {
         using var settings = new TestSettingsFolder();

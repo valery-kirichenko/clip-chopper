@@ -68,6 +68,14 @@ public readonly record struct ContainerRules(VideoExtension Container)
 
     public void CheckAudioCopy(string? codec, bool canMix)
     {
+        if (AudioCopyError(codec, canMix) is { } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+    }
+
+    public string? AudioCopyError(string? codec, bool canMix)
+    {
         var supported = codec switch
         {
             "opus" => Container != VideoExtension.Mov,
@@ -84,8 +92,9 @@ public readonly record struct ContainerRules(VideoExtension Container)
             var action = canMix
                 ? $"Choose another file type or select Mix to convert the audio to {MixFormat}."
                 : "Choose another trim file type.";
-            throw new InvalidOperationException($"Cannot copy {codec ?? "unknown"} audio to {Container.Label}. {action}");
+            return $"Cannot copy {codec ?? "unknown"} audio to {Container.Label}. {action}";
         }
+        return null;
     }
 
     public void CheckSubtitleCopy(string? codec)

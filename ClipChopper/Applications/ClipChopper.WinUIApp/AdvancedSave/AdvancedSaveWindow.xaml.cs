@@ -1,9 +1,13 @@
 using System;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
+using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
+using ClipChopper.Editing.Planning;
 using ClipChopper.Editing.Playback;
 using ClipChopper.WinUIApp.Windowing;
 using Microsoft.UI.Xaml;
@@ -13,7 +17,8 @@ namespace ClipChopper.WinUIApp.AdvancedSave;
 public sealed partial class AdvancedSaveWindow : Window
 {
     private VideoFile? _source;
-    private Task<long?>? _bitrate;
+    private Task<RecordingOutputs>? _outputs;
+    private ClipStreams? _streams;
     private string? _videoError;
 
     internal AdvancedSaveDraft Draft { get; }
@@ -56,7 +61,8 @@ public sealed partial class AdvancedSaveWindow : Window
         {
             Draft.Changed -= DraftChanged;
             _source = null;
-            _bitrate = null;
+            _outputs = null;
+            _streams = null;
         };
         SaveDefault.Click += (_, _) =>
         {
@@ -88,6 +94,27 @@ public sealed partial class AdvancedSaveWindow : Window
         SaveStatus.Visibility = Visibility.Visible;
     }
 
+    internal bool CheckPickedFormat(string path)
+    {
+        var settings = Draft.Settings;
+        if (settings.Mode != SaveMode.TrimAndShare || !OutputPage.HasInvalidMainName)
+        {
+            return true;
+        }
+
+        // A different trim format in Save as can bring the second file back.
+        if (VideoExtension.FromSuffix(Path.GetExtension(path)) is { } type &&
+            DescribeOutputs(settings with { OutputExtension = type }) is { Duplicate: true })
+        {
+            return true;
+        }
+        Pages.SelectedItem = OutputTab;
+        ShowStatus(OutputPage.HasNameError
+            ? "Correct the main file name before saving to this format."
+            : "Change the trim format here to edit the main file name.");
+        return false;
+    }
+
     internal string? CheckVideo()
     {
         if (_videoError != null)
@@ -100,7 +127,8 @@ public sealed partial class AdvancedSaveWindow : Window
     internal void SetSource(VideoFile? source)
     {
         _source = source;
-        _bitrate = null;
+        _outputs = null;
+        _streams = null;
         OutputPage.SetSource(Draft, source?.File);
         InvalidatePreview();
         UpdateVideo();
@@ -119,51 +147,48 @@ public sealed partial class AdvancedSaveWindow : Window
         UpdateVideo();
     }
 
+    internal void SetStreams(ClipStreams streams)
+    {
+        _streams = streams;
+        UpdateVideo();
+    }
+
     private void UpdateVideo()
     {
-        if (!Draft.Settings.Video.NeedsSourceBitrate())
+        if (_source != null && _outputs == null)
         {
-            _bitrate = null;
-            ShowVideo(null, null);
-            return;
-        }
-
-        if (_source == null)
-        {
-            ShowVideo(null, "Open a recording or enter a bitrate.");
-            return;
-        }
-
-        if (_bitrate == null)
-        {
-            _bitrate = _source.ReadVideoBitrateAsync();
+            _outputs = _source.ReadOutputsAsync();
             var queue = DispatcherQueue;
-            _ = _bitrate.ContinueWith(completed =>
+            _ = _outputs.ContinueWith(completed =>
             {
                 _ = completed.Exception;
                 queue.TryEnqueue(() =>
                 {
-                    if (completed == _bitrate)
+                    if (completed == _outputs)
                     {
-                        SaveStatus.Visibility = Visibility.Collapsed;
-                        ShowBitrate(completed);
+                        UpdateVideo();
                     }
                 });
             }, TaskScheduler.Default);
         }
-        ShowBitrate(_bitrate);
-    }
 
-    private void ShowBitrate(Task<long?> check)
-    {
-        if (!check.IsCompleted)
+        if (!Draft.Settings.Video.NeedsSourceBitrate())
+        {
+            ShowVideo(null, null);
+        }
+        else if (_outputs == null)
+        {
+            ShowVideo(null, "Open a recording or enter a bitrate.");
+        }
+        else if (!_outputs.IsCompleted)
         {
             ShowVideo(null, "Checking the source video bitrate…");
-            return;
         }
-
-        var bitrate = check.IsCompletedSuccessfully ? check.Result : null;
-        ShowVideo(bitrate, bitrate is > 0 ? null : "The source video bitrate is unknown. Enter a bitrate.");
+        else
+        {
+            var bitrate = _outputs.IsCompletedSuccessfully ? _outputs.Result.VideoBitrate : null;
+            ShowVideo(bitrate, bitrate is > 0 ? null : "The source video bitrate is unknown. Enter a bitrate.");
+        }
     }
 
     private void ShowVideo(long? bitrate, string? error)
@@ -172,8 +197,21 @@ public sealed partial class AdvancedSaveWindow : Window
         UpdateActions();
     }
 
+    private OutputSummary? DescribeOutputs(AdvancedSaveSettings settings) =>
+        _outputs is { IsCompletedSuccessfully: true } && _streams != null
+            ? _outputs.Result.Describe(settings, _streams, OutputPage.IsCropping)
+            : null;
+
     private void UpdateActions()
     {
+        var summary = DescribeOutputs(Draft.Settings);
+        OutputPage.ShowSummary(summary);
+        SaveOnce.Content = summary switch
+        {
+            { Duplicate: true } => "Save trim",
+            { FileCount: 2 } => "Save 2 files",
+            _ => "Save",
+        };
         PreviewTab.IsEnabled = _videoError == null && !OutputPage.HasNameError;
         SaveDefault.IsEnabled = _videoError == null && Draft.Settings.OutputFolder != null;
         SaveOnce.IsEnabled = SaveDefault.IsEnabled && !OutputPage.HasNameError;
@@ -192,5 +230,6 @@ public sealed partial class AdvancedSaveWindow : Window
         InvalidatePreview();
         OutputPage.IsCropping = enabled;
         OutputPage.ShowShareMode(Draft.Settings);
+        UpdateActions();
     }
 }

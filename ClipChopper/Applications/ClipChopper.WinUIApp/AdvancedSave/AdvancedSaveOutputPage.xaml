@@ -37,6 +37,7 @@
                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>
             <TextBlock x:Name="TrimHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
+        <TextBlock x:Name="OutputNotice" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
             <TextBlock Text="Save folder" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">

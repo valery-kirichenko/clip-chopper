@@ -6,6 +6,7 @@ using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
+using ClipChopper.Editing.Planning;
 using ClipChopper.Editing.Playback;
 using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI;
@@ -24,8 +25,11 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
     internal event EventHandler? NameValidityChanged;
 
+    private bool IsDuplicate { get; set; }
+    internal bool HasInvalidMainName => _shareName.HasError;
+
     internal bool HasNameError =>
-        (MainCard.Visibility == Visibility.Visible && _shareName.HasError) ||
+        (MainCard.Visibility == Visibility.Visible && !IsDuplicate && _shareName.HasError) ||
         (TrimCard.Visibility == Visibility.Visible && _trimName.HasError);
 
     internal bool IsCropping { get; set; }
@@ -136,7 +140,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
     private void OnNameValidityChanged(object? sender, EventArgs args)
     {
-        NameNote.Visibility = HasNameError ? Visibility.Collapsed : Visibility.Visible;
         NameValidityChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -175,7 +178,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
         MainCard.Visibility = mode == SaveMode.Trim ? Visibility.Collapsed : Visibility.Visible;
         TrimCard.Visibility = mode == SaveMode.ShareOnly ? Visibility.Collapsed : Visibility.Visible;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
-        NameNote.Visibility = HasNameError ? Visibility.Collapsed : Visibility.Visible;
 
         var trimVideo = IsCropping ? $"Crop and encode with {EditorDefaults.CropEncoder.DisplayName}" : "Copy video";
         var trimAudio = _tracks.Count == 0 ? "No audio" : "Keep all audio tracks";
@@ -202,6 +204,18 @@ public sealed partial class AdvancedSaveOutputPage : Page
             _ => "Keep selected audio tracks",
         };
         ShareHint.Text = $"{video} · {sound}";
+    }
+
+    internal void ShowSummary(OutputSummary? summary)
+    {
+        IsDuplicate = summary?.Duplicate == true;
+        _shareName.SetActive(!IsDuplicate);
+        var notice = IsDuplicate
+            ? "Only the trim will be saved. Both files have the same tracks and format."
+            : summary?.FormatError;
+        OutputNotice.Text = notice ?? string.Empty;
+        OutputNotice.Visibility = notice == null ? Visibility.Collapsed : Visibility.Visible;
+        NameNote.Visibility = HasNameError || notice != null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ShowOutput(AdvancedSaveDraft draft)

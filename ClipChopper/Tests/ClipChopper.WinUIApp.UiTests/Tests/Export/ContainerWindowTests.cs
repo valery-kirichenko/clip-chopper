@@ -61,6 +61,7 @@ public sealed class ContainerWindowTests
         Assert.Equal("MP4", page.SelectedVideoValue("ShareType"));
         page.SelectVideoValue("ShareType", "WebM");
         Assert.Contains("Opus", page.ShareHint);
+        Assert.Contains("MP4", page.WaitForText("OutputNotice"));
         page.Capture("container-webm-output");
 
         var original = File.ReadAllText(settings.FilePath);

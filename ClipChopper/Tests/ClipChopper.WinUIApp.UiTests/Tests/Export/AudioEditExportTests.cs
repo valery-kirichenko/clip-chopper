@@ -102,6 +102,9 @@ public sealed class AudioEditExportTests : IDisposable
         var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, progress: null));
 
         Assert.Null(result.Error);
+        var summary = (await _source.ReadOutputsAsync()).Describe(settings, _streams, crop: false);
+        Assert.True(summary.Duplicate);
+        Assert.Equal(1, summary.FileCount);
         Assert.Equal(SaveMode.Trim, preview.Mode);
         Assert.NotNull(result.TrimPath);
         Assert.Null(preview.SharePath);
@@ -123,6 +126,9 @@ public sealed class AudioEditExportTests : IDisposable
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, null));
         var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, progress: null));
 
+        var summary = (await _source.ReadOutputsAsync()).Describe(settings, _streams, crop: false);
+        Assert.Null(summary.FileCount);
+        Assert.Contains("MP4", summary.FormatError);
         Assert.Contains("Cannot copy h264 video to WebM", error.Message);
         Assert.Equal(error.Message, result.Error);
         Assert.Null(result.TrimPath);

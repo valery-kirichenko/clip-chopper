@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain.Media;
+using ClipChopper.Editing.Planning;
 using FFMpegCore;
 
 namespace ClipChopper.Editing;
@@ -21,13 +22,13 @@ public sealed class VideoFile
     public VideoExtension Extension { get; }
     public string Name => File.Name;
 
-    public Task<long?> ReadVideoBitrateAsync()
+    public Task<RecordingOutputs> ReadOutputsAsync()
     {
         // The probe can finish after the editor has shut down its dispatcher.
         return Task.Run(async () =>
         {
             var media = await FFProbe.AnalyseAsync(File.FullName).ConfigureAwait(false);
-            return media.PrimaryVideoStream?.BitRate;
+            return new RecordingOutputs(media, Extension);
         });
     }
 
