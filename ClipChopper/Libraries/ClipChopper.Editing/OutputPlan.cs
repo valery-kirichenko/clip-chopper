@@ -4,43 +4,6 @@ using ClipChopper.Domain;
 
 namespace ClipChopper.Editing;
 
-internal sealed record NumberedName(string Folder, OutputName Name, VideoExtension Extension, DuplicateSuffix Suffix)
-{
-    public string PathAt(int index) => Path.Combine(Folder, Name.FileName(Extension, Suffix, index));
-}
-
-internal sealed record PlannedFile(string FullPath, VideoExtension Extension, string TemporaryPath, PickedFile? Selection = null)
-{
-    private NumberedName? Numbering { get; init; }
-    private int FirstIndex { get; init; }
-
-    public string Candidate(int offset) => Numbering is { } numbering
-        ? numbering.PathAt(FirstIndex + offset)
-        : throw new InvalidOperationException("A picked file has no alternate name.");
-
-    public static PlannedFile Picked(PickedFile file, VideoExtension extension, string token) =>
-        new(file.Path, extension, Path.Combine(Path.GetDirectoryName(file.Path)!, token + extension.Suffix), file);
-
-    public static PlannedFile Automatic(string folder, OutputName name, VideoExtension extension,
-        DuplicateSuffix suffix, string token, string? other)
-    {
-        var numbering = new NumberedName(folder, name, extension, suffix);
-        var index = -1;
-        string path;
-        do
-        {
-            path = numbering.PathAt(++index);
-        }
-        while (File.Exists(path) || Directory.Exists(path) || string.Equals(path, other, StringComparison.OrdinalIgnoreCase));
-
-        return new PlannedFile(path, extension, Path.Combine(folder, token + extension.Suffix))
-        {
-            Numbering = numbering,
-            FirstIndex = index,
-        };
-    }
-}
-
 internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool UsedCreationTime)
 {
     public static OutputPlan Create(VideoFile source, AdvancedSaveSettings settings, SaveMode mode,
@@ -65,7 +28,7 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         }
 
         var fallback = false;
-        PlannedFile Automatic(string template, VideoExtension type, string token, string? other = null)
+        PlannedFile Automatic(string template, VideoExtension type, string token, string? other)
         {
             var name = OutputName.Render(template, source.Name, source.File.CreationTime);
             fallback |= name.UsedCreationTime;
@@ -76,8 +39,8 @@ internal sealed record OutputPlan(PlannedFile First, PlannedFile? Second, bool U
         if (selection == null)
         {
             first = shareOnly
-                ? Automatic(naming.ShareTemplate, settings.ShareExtension, firstToken)
-                : Automatic(naming.TrimTemplate, trimType, firstToken);
+                ? Automatic(naming.ShareTemplate, settings.ShareExtension, firstToken, other: null)
+                : Automatic(naming.TrimTemplate, trimType, firstToken, other: null);
         }
         else
         {

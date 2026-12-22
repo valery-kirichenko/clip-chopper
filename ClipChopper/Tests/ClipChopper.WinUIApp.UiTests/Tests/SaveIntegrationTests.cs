@@ -70,7 +70,9 @@ public sealed class SaveIntegrationTests
             var before = DateTime.UtcNow;
             using var log = new OperationLog(settingsDirectory: null);
             var automatic = new ClipExport(first, settings, false, encoders, log);
-            var saved = await RunSafety.WaitForSaveAsync(automatic.SaveAsync(range, streams, null, null));
+            var saved = await RunSafety.WaitForSaveAsync(
+                automatic.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            );
             Assert.Null(saved.Error);
             Assert.Null(saved.HistoryWarning);
             Assert.NotNull(saved.TrimPath);
@@ -78,7 +80,9 @@ public sealed class SaveIntegrationTests
             var destination = Path.Combine(other.Path, Path.GetFileName(saved.TrimPath));
             var manual = new ClipExport(second, settings, false, encoders, log);
             var picked = new PickedFile(destination);
-            var result = await RunSafety.WaitForSaveAsync(manual.SaveAsync(range, streams, null, picked));
+            var result = await RunSafety.WaitForSaveAsync(
+                manual.SaveAsync(range, streams, null, picked, progress: null, cancellationToken: CancellationToken.None)
+            );
             Assert.Null(result.Error);
             Assert.Null(result.HistoryWarning);
             Assert.Equal(destination, result.TrimPath);
@@ -141,7 +145,9 @@ public sealed class SaveIntegrationTests
             var range = new EncodingRange(TimeSpan.Zero, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
             var streams = new ClipStreams([0], [1], [], []);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(range, streams, null));
-            var result = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, new PickedFile(trim)));
+            var result = await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(range, streams, null, new PickedFile(trim), progress: null, cancellationToken: CancellationToken.None)
+            );
             Assert.Equal(error.Message, result.Error);
             Assert.Contains("Mix", result.Error);
             Assert.Null(result.TrimPath);
@@ -223,7 +229,9 @@ public sealed class SaveIntegrationTests
             var restarted = new AdvancedSavePreferences(file.LoadAsUser(), file);
             Assert.Equal(draft.Settings.Video, restarted.Settings.Video);
             var export = new ClipExport(source, restarted.Settings, false, encoders, log);
-            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
+            var saved = await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            );
             Assert.Null(saved.Error);
             Assert.NotNull(saved.SharePath);
             using var output = Probe(saved.SharePath);
@@ -302,7 +310,9 @@ public sealed class SaveIntegrationTests
             Assert.False(File.Exists(SavedOutput.HistoryPath(user.Path)));
 
             var progress = new ExportLog();
-            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null, progress));
+            var saved = await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(range, streams, null, null, progress, CancellationToken.None)
+            );
             Assert.Null(saved.Error);
             Assert.Contains(new ExportProgress(ExportStage.Encoding, null), progress);
             Assert.Equal(preview.TrimPath, saved.TrimPath);
@@ -351,7 +361,9 @@ public sealed class SaveIntegrationTests
         {
             using var log = new OperationLog(settingsDirectory: null);
             var export = new ClipExport(source, settings, false, encoders, log);
-            var first = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
+            var first = await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            );
             Assert.Null(first.Error);
             Assert.Null(first.HistoryWarning);
             var history = SavedOutput.HistoryPath(user.Path);
@@ -377,7 +389,9 @@ public sealed class SaveIntegrationTests
                 using var fileLock = problem == HistoryProblem.Locked
                     ? File.Open(history, FileMode.Open, FileAccess.Read, FileShare.None)
                     : null;
-                var blocked = await RunSafety.WaitForSaveAsync(export.SaveAsync(range, streams, null, null));
+                var blocked = await RunSafety.WaitForSaveAsync(
+                    export.SaveAsync(range, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+                );
                 Assert.Null(blocked.Error);
                 Assert.NotNull(blocked.HistoryWarning);
                 Assert.True(File.Exists(blocked.TrimPath));
@@ -397,7 +411,9 @@ public sealed class SaveIntegrationTests
             }
 
             var later = range with { Start = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromSeconds(7.5) };
-            var last = await RunSafety.WaitForSaveAsync(export.SaveAsync(later, streams, null, null));
+            var last = await RunSafety.WaitForSaveAsync(
+                export.SaveAsync(later, streams, null, null, progress: null, cancellationToken: CancellationToken.None)
+            );
             Assert.Null(last.Error);
             Assert.Null(last.HistoryWarning);
             Assert.NotEqual(first.TrimPath, last.TrimPath);
@@ -439,7 +455,9 @@ public sealed class SaveIntegrationTests
                 new EncodingRange(start, stop, TimeSpan.FromSeconds(10)),
                 new ClipStreams([0], [1, 2], [], []),
                 crop: null,
-                pickedFile: new PickedFile(trim)
+                pickedFile: new PickedFile(trim),
+                progress: null,
+                cancellationToken: CancellationToken.None
             );
             var result = await RunSafety.WaitForSaveAsync(save);
             Assert.Null(result.UnavailableEncoder);
