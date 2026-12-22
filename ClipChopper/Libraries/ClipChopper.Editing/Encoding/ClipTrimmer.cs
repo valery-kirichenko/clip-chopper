@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ClipChopper.Compression;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 using FFMpegCore;
 using FFMpegCore.Enums;
 

@@ -1,5 +1,5 @@
 using System;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Playback;
 using FlyleafLib.MediaPlayer;
 using Microsoft.UI.Xaml.Automation;

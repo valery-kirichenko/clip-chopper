@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Output;
 
 /// <summary>The default value selects the source directory. A missing result from FromSetting means invalid input.</summary>
 public readonly record struct SaveFolder

@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Selection;
 
 public enum MarkErrorKind
 {

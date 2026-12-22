@@ -1,6 +1,9 @@
 using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
+using ClipChopper.Domain.Selection;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
 

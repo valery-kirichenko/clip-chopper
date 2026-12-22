@@ -1,5 +1,6 @@
 using System;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 
 namespace ClipChopper.WinUIApp.Formatting;
 

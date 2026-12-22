@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

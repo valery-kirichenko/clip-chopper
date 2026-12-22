@@ -7,6 +7,9 @@ using System.Text.Json.Nodes;
 using ClipChopper.Configuration.Binding;
 using ClipChopper.Configuration.Validation;
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Output;
+using ClipChopper.Domain.Selection;
 using Microsoft.Extensions.Configuration;
 
 namespace ClipChopper.Configuration;

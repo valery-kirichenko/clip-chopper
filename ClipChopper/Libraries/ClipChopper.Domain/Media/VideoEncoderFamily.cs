@@ -1,4 +1,4 @@
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Media;
 
 internal enum VideoEncoderFamily
 {

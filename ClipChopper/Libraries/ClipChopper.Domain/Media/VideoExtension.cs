@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ClipChopper.Domain;
+namespace ClipChopper.Domain.Media;
 
 public readonly record struct VideoExtension
 {

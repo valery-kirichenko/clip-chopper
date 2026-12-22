@@ -1,4 +1,4 @@
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Playback;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;

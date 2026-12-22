@@ -1,4 +1,4 @@
-using ClipChopper.Domain;
+using ClipChopper.Domain.Selection;
 using Xunit;
 
 namespace ClipChopper.Compression.Tests;

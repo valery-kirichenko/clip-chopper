@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 
 namespace ClipChopper.Compression;
 

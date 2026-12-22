@@ -1,4 +1,5 @@
 using ClipChopper.Domain;
+using ClipChopper.Domain.Media;
 using Xunit;
 
 namespace ClipChopper.Compression.Tests;
