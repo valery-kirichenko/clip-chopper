@@ -35,14 +35,24 @@ public sealed class AdvancedSaveDraft
 
     public AudioMode ActiveAudioMode => _draft.Mode == SaveMode.Trim ? AudioMode.Copy : _draft.Audio.Mode;
 
-    public void SetAudio(AudioSelection audio) => Update(_draft with
-    {
-        Audio = audio,
-        ApplyAudioWhenCopyingVideo = audio.Mode != AudioMode.Copy,
-    });
+    public void LoadAudioTracks(IReadOnlyList<int> streamIndices) =>
+        Update(_draft with { Audio = _draft.Audio with { StreamIndices = streamIndices } });
 
-    public void SetTrackSelection(IReadOnlyList<int> indices) =>
-        Update(_draft with { Audio = _draft.Audio with { StreamIndices = indices } });
+    public void SetAudioMode(AudioMode mode)
+    {
+        if (mode != ActiveAudioMode)
+        {
+            ApplyAudioEdit(_draft.Audio with { Mode = mode });
+        }
+    }
+
+    public void SelectAudioTracks(IReadOnlyList<int> streamIndices)
+    {
+        if (ActiveAudioMode != AudioMode.Copy)
+        {
+            ApplyAudioEdit(_draft.Audio with { StreamIndices = streamIndices });
+        }
+    }
 
     public void SetShare(ShareSettings share)
     {
@@ -55,6 +65,12 @@ public sealed class AdvancedSaveDraft
     public void SetShareExtension(VideoExtension extension) => Update(_draft with { ShareExtension = extension });
 
     public void SetOutputFolder(SaveFolder folder) => Update(_draft with { OutputFolder = folder });
+
+    private void ApplyAudioEdit(AudioSelection audio) => Update(_draft with
+    {
+        Audio = audio,
+        ApplyAudioWhenCopyingVideo = audio.Mode != AudioMode.Copy,
+    });
 
     private void Update(AdvancedSaveSettings settings)
     {

@@ -20,11 +20,61 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void LoadingTracksDoesNotApplyAStoredMixToCopiedVideo()
+    {
+        var app = _file.LoadAsUser() with { AudioSettings = new AudioSettings(AudioMode.Mix) };
+        var draft = new AdvancedSavePreferences(app, _file).CreateDraft();
+        int[] source = [1, 3];
+        draft.LoadAudioTracks(source);
+        Assert.Equal(SaveMode.Trim, draft.Settings.Mode);
+        Assert.Equal(AudioMode.Copy, draft.ActiveAudioMode);
+
+        draft.SetAudioMode(AudioMode.Copy);
+        draft.SelectAudioTracks([]);
+        draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        Assert.Equal(AudioMode.Mix, draft.ActiveAudioMode);
+        Assert.Equal(source, draft.Settings.Audio.StreamIndices);
+
+        int[] selected = [3];
+        draft.SelectAudioTracks(selected);
+        draft.SetVideo(draft.Settings.Video with { Reencode = false });
+        Assert.Equal(AudioMode.Mix, draft.ActiveAudioMode);
+        Assert.Equal(selected, draft.Settings.Audio.StreamIndices);
+        Assert.Equal(SaveMode.ShareOnly, draft.Settings.Mode);
+    }
+
+    [Fact]
+    public void AudioModesShareTheSelectionUntilTheSourceChanges()
+    {
+        var draft = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
+        draft.LoadAudioTracks([1, 3]);
+        draft.SetAudioMode(AudioMode.Selected);
+        int[] selected = [3];
+        draft.SelectAudioTracks(selected);
+        draft.SetAudioMode(AudioMode.Copy);
+        draft.SetAudioMode(AudioMode.Mix);
+        Assert.Equal(AudioMode.Mix, draft.ActiveAudioMode);
+        Assert.Equal(selected, draft.Settings.Audio.StreamIndices);
+
+        draft.SelectAudioTracks([]);
+        draft.SetAudioMode(AudioMode.Copy);
+        draft.SetAudioMode(AudioMode.Selected);
+        Assert.Equal(AudioMode.Selected, draft.ActiveAudioMode);
+        Assert.Equal(Array.Empty<int>(), draft.Settings.Audio.StreamIndices);
+
+        int[] replacement = [2, 5];
+        draft.LoadAudioTracks(replacement);
+        Assert.Equal(AudioMode.Selected, draft.ActiveAudioMode);
+        Assert.Equal(replacement, draft.Settings.Audio.StreamIndices);
+    }
+
+    [Fact]
     public void SwitchingVideoCannotAddAnUnrequestedTrimWithTheExcludedAudio()
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
         var draft = preferences.CreateDraft();
-        draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
+        draft.SetAudioMode(AudioMode.Selected);
+        draft.SelectAudioTracks([2]);
         Assert.Equal(SaveMode.ShareOnly, draft.Settings.Mode);
 
         draft.SetVideo(draft.Settings.Video with { Reencode = true });
@@ -35,7 +85,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.True(preferences.TrySaveAsDefault(draft));
 
         var restored = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
-        restored.SetAudio(new AudioSelection(AudioMode.Mix, [1]));
+        restored.SetAudioMode(AudioMode.Mix);
+        restored.SelectAudioTracks([1]);
         Assert.Equal(SaveMode.TrimAndShare, restored.Settings.Mode);
         Assert.Equal([1], restored.Settings.Audio.StreamIndices);
     }
@@ -219,7 +270,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetOutputFolder(SaveFolder.FromPath(_folder.Path));
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
-        draft.SetAudio(new AudioSelection(AudioMode.Mix, [1, 3]));
+        draft.SetAudioMode(AudioMode.Mix);
+        draft.SelectAudioTracks([1, 3]);
 
         Assert.Equal(original, preferences.Settings);
         Assert.Equal(original, preferences.CreateDraft().Settings);
@@ -255,7 +307,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         draft.SetVideo(original.Video with { Reencode = !original.Video.Reencode });
         draft.SetOutputFolder(SaveFolder.FromPath(_folder.Path));
         draft.SetOutputExtension(VideoExtension.Mkv);
-        draft.SetAudio(new AudioSelection(AudioMode.Selected, []));
+        draft.SetAudioMode(AudioMode.Selected);
+        draft.SelectAudioTracks([]);
         draft.SetShare(original.Share with { SeparateFile = !original.Share.SeparateFile });
         using (File.OpenRead(_folder.FilePath))
         {
@@ -322,7 +375,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         var draft = preferences.CreateDraft();
         draft.SetOutputExtension(VideoExtension.Mkv);
         draft.SetOutputFolder(SaveFolder.FromPath(_folder.Path));
-        draft.SetAudio(new AudioSelection(AudioMode.Selected, [2]));
+        draft.SetAudioMode(AudioMode.Selected);
+        draft.SelectAudioTracks([2]);
         draft.SetVideo(draft.Settings.Video with { Reencode = true });
         draft.SetShareExtension(VideoExtension.Mov);
         draft.SetShare(new ShareSettings(SeparateFile: false));

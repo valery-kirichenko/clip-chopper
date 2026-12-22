@@ -23,15 +23,15 @@ public sealed partial class AdvancedSaveAudioPage : Page
         SelectInitialTracks();
         ShowMode();
         draft.Changed += (_, _) => ShowMode();
-        CopyTracks.Checked += (_, _) => ChooseMode(AudioMode.Copy);
-        MixTracks.Checked += (_, _) => ChooseMode(AudioMode.Mix);
-        ChooseTracks.Checked += (_, _) => ChooseMode(AudioMode.Selected);
+        CopyTracks.Checked += (_, _) => draft.SetAudioMode(AudioMode.Copy);
+        MixTracks.Checked += (_, _) => draft.SetAudioMode(AudioMode.Mix);
+        ChooseTracks.Checked += (_, _) => draft.SetAudioMode(AudioMode.Selected);
         Tracks.Items.VectorChanged += (_, _) => SelectInitialTracks();
         Tracks.SelectionChanged += (_, _) =>
         {
-            if (!loadingTracks && draft.ActiveAudioMode != AudioMode.Copy)
+            if (!loadingTracks)
             {
-                draft.SetAudio(new AudioSelection(draft.ActiveAudioMode, SelectedIndices()));
+                draft.SelectAudioTracks(SelectedIndices());
                 UpdateSelectAll();
             }
         };
@@ -41,19 +41,11 @@ public sealed partial class AdvancedSaveAudioPage : Page
             loadingTracks = true;
             Tracks.SelectAll();
             loadingTracks = false;
-            draft.SetTrackSelection(SelectedIndices());
+            draft.LoadAudioTracks(SelectedIndices());
             UpdateSelectAll();
         }
 
         int[] SelectedIndices() => Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
-
-        void ChooseMode(AudioMode mode)
-        {
-            if (mode != draft.ActiveAudioMode)
-            {
-                draft.SetAudio(new AudioSelection(mode, draft.Settings.Audio.StreamIndices));
-            }
-        }
 
         void ShowMode()
         {
