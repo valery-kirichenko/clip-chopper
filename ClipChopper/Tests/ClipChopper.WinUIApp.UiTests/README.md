@@ -17,6 +17,8 @@ The [test project](ClipChopper.WinUIApp.UiTests.csproj) builds the app first. Lo
 For the same plain tests as [CI](../../../.github/workflows/unit-tests.yml), append `--filter "RequiresDesktop!=true"`. The [UI attributes](Infrastructure/) mark tests that need a desktop.
 
 To run one class, append `--filter "FullyQualifiedName~ClassName"` to the command above. Replace `ClassName` with a class from [Tests](Tests/).
+Each feature folder adds its name to the namespace. For example, `--filter "FullyQualifiedName~.Tests.Saving."` selects the [saving tests](Tests/Saving/).
+If a saved filter uses a full test name, add the folder name between `Tests` and the class name.
 Use `--list-tests` to see which cases the filter selects.
 
 ## Run the open, mark and save smoke tests
@@ -28,7 +30,7 @@ dotnet test ClipChopper/Tests/ClipChopper.WinUIApp.UiTests -p:Platform=x64 --fil
 ```
 
 The smoke tests open a generated clip through a launch argument and mark a range in the editor.
-[Save](Tests/QuickSaveTests.cs) writes beside the recording. [Save as](Tests/ShareSaveTests.cs) uses the file picker.
+[Save](Tests/Saving/QuickSaveTests.cs) writes beside the recording. [Save as](Tests/Saving/ShareSaveTests.cs) uses the file picker.
 The tests use ffprobe to compare the first video packet of the trim with the source packet at the start mark.
 They also check the duration of each output.
 
@@ -39,7 +41,7 @@ Open **Save as** and choose another folder. Expect one trim there too.
 
 ## Test a real cut and share copy
 
-The [integration tests](Tests/SaveIntegrationTests.cs) use the FFmpeg tools from the build. They run without a desktop.
+The [integration tests](Tests/Saving/SaveIntegrationTests.cs) use the FFmpeg tools from the build. They run without a desktop.
 From the repository root, run the following command.
 
 ```powershell
@@ -75,7 +77,7 @@ Keep these files local. Crash reports can contain personal paths.
 
 ## Test More with the keyboard
 
-The [hidden test](Tests/SettingsWindowTests.cs) sends activation notifications and uses UI Automation.
+The [hidden test](Tests/Settings/SettingsWindowTests.cs) sends activation notifications and uses UI Automation.
 It cannot test physical input or the appearance of the backdrop. For a manual test in the editor, use these steps.
 
 1. Open More. Press Alt+Tab to switch to another app and return. Make sure that More closed.
@@ -101,6 +103,6 @@ For manual debugging, set `$env:CLIPCHOPPER_UITEST_VISIBLE = '1'` before the run
 
 ## Add a UI test
 
-Use the [UI collection](Infrastructure/UiTestCollection.cs) and [test attributes](Infrastructure/). Launch the app through [ClipChopperApp](Driver/ClipChopperApp.cs). Use UI Automation without simulated input or focus changes. See the [driver rules](Tests/DriverRulesTests.cs).
+Use the [UI collection](Infrastructure/UiTestCollection.cs) and [test attributes](Infrastructure/). Launch the app through [ClipChopperApp](Driver/ClipChopperApp.cs). Use UI Automation without simulated input or focus changes. See the [driver rules](Tests/TestHost/DriverRulesTests.cs).
 
 Keep Windows calls in [Platform](Platform/) and list the APIs for CsWin32 in [NativeMethods.txt](NativeMethods.txt).
