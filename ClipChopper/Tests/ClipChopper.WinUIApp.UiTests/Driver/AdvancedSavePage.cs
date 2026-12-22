@@ -198,6 +198,8 @@ public sealed class AdvancedSavePage
             : box.Patterns.Selection.Pattern.Selection.Value.Single().Name;
     }
 
+    public void ResetTrimName() => VideoControl("ResetTrimName").Patterns.Invoke.Pattern.Invoke();
+
     public void ToggleSeparateFile() => VideoControl("SeparateFile").Patterns.Toggle.Pattern.Toggle();
 
     public bool ShowsControl(string id) =>

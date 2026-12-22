@@ -65,12 +65,29 @@ public sealed class AdvancedSaveDraft
     public void SetShareExtension(VideoExtension extension) => Update(_draft with { ShareExtension = extension });
 
     public void SetTrimName(string? stem) =>
-        Update(_draft with { TrimName = stem == null ? null : new OutputName(stem, false) });
+        Update(_draft with { TrimName = EditedName(stem) });
 
     public void SetShareName(string? stem) =>
-        Update(_draft with { ShareName = stem == null ? null : new OutputName(stem, false) });
+        Update(_draft with { ShareName = EditedName(stem) });
 
     public void SetOutputFolder(SaveFolder folder) => Update(_draft with { OutputFolder = folder });
+
+    private static OutputName? EditedName(string? stem)
+    {
+        if (stem == null)
+        {
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            throw new ArgumentException("Enter a file name.");
+        }
+        if (stem.EndsWith('.') || stem.EndsWith(' '))
+        {
+            throw new ArgumentException("Remove the trailing period or space.");
+        }
+        return new OutputName(stem, false);
+    }
 
     private AudioSelection WithTracks(IEnumerable<int> indices)
     {

@@ -51,6 +51,8 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     [InlineData("CON")]
     [InlineData("../clip")]
     [InlineData(" ")]
+    [InlineData("Round.")]
+    [InlineData("Round ")]
     public void InvalidLiteralLeavesTheLastNameIntact(string stem)
     {
         var draft = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();

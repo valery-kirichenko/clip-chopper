@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
@@ -18,11 +19,22 @@ public sealed partial class AdvancedSaveOutputPage : Page
 {
     private IReadOnlyCollection<AudioTrack> _tracks = [];
 
+    private readonly OutputNameEditor _trimName;
+    private readonly OutputNameEditor _shareName;
+
+    internal event EventHandler? NameValidityChanged;
+
+    internal bool HasNameError =>
+        (MainCard.Visibility == Visibility.Visible && _shareName.HasError) ||
+        (TrimCard.Visibility == Visibility.Visible && _trimName.HasError);
+
     internal bool IsCropping { get; set; }
 
     public AdvancedSaveOutputPage()
     {
         InitializeComponent();
+        _trimName = new OutputNameEditor(TrimStem, ResetTrimName, TrimNameError);
+        _shareName = new OutputNameEditor(ShareStem, ResetShareName, ShareNameError);
     }
 
     internal void SetOutput(AdvancedSaveDraft draft, WindowId owner, RecentSaveFolders recent,
@@ -47,6 +59,10 @@ public sealed partial class AdvancedSaveOutputPage : Page
             }
         }
 
+        _trimName.Bind(draft, trim: true);
+        _shareName.Bind(draft, trim: false);
+        _trimName.ValidityChanged += OnNameValidityChanged;
+        _shareName.ValidityChanged += OnNameValidityChanged;
         ShowOutput(draft);
         draft.Changed += (_, _) => ShowOutput(draft);
         ShareType.SelectionChanged += (_, _) =>
@@ -106,6 +122,24 @@ public sealed partial class AdvancedSaveOutputPage : Page
         };
     }
 
+    internal void SetSource(AdvancedSaveDraft draft, FileInfo? source)
+    {
+        _trimName.SetSource(draft, source);
+        _shareName.SetSource(draft, source);
+    }
+
+    internal void RefreshNames(AdvancedSaveSettings settings)
+    {
+        _trimName.Refresh(settings);
+        _shareName.Refresh(settings);
+    }
+
+    private void OnNameValidityChanged(object? sender, EventArgs args)
+    {
+        NameNote.Visibility = HasNameError ? Visibility.Collapsed : Visibility.Visible;
+        NameValidityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void ShowFolders(SaveFolder? selected, RecentSaveFolders recent)
     {
         FolderChoices.Items.Clear();
@@ -141,6 +175,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
         MainCard.Visibility = mode == SaveMode.Trim ? Visibility.Collapsed : Visibility.Visible;
         TrimCard.Visibility = mode == SaveMode.ShareOnly ? Visibility.Collapsed : Visibility.Visible;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
+        NameNote.Visibility = HasNameError ? Visibility.Collapsed : Visibility.Visible;
 
         var trimVideo = IsCropping ? $"Crop and encode with {EditorDefaults.CropEncoder.DisplayName}" : "Copy video";
         var trimAudio = _tracks.Count == 0 ? "No audio" : "Keep all audio tracks";

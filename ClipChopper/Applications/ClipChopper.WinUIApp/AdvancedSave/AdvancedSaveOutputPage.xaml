@@ -7,18 +7,34 @@
     <StackPanel Spacing="10">
         <TextBlock Text="Output files" Style="{ThemeResource SubtitleTextBlockStyle}"/>
         <StackPanel x:Name="MainCard" Style="{StaticResource SaveCard}" Padding="16,10">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <TextBlock Text="Main file" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
-                <ComboBox Grid.Column="1" x:Name="ShareType" AutomationProperties.Name="Main file type" Width="160"/>
+            <TextBlock Text="Main file" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBox x:Name="ShareStem" AutomationProperties.Name="Main file name" PlaceholderText="Open a recording"
+                         IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
+                <Button Grid.Column="1" x:Name="ResetShareName" Visibility="Collapsed"
+                        AutomationProperties.Name="Reset main file name" ToolTipService.ToolTip="Use the saved name template">
+                    <FontIcon Glyph="&#xE7A7;" FontSize="14"/>
+                </Button>
+                <ComboBox Grid.Column="2" x:Name="ShareType" AutomationProperties.Name="Main file type" Width="160"/>
             </Grid>
+            <TextBlock x:Name="ShareNameError" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>
             <TextBlock x:Name="ShareHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             <CheckBox x:Name="SeparateFile" Content="Also save a trim"/>
         </StackPanel>
         <StackPanel x:Name="TrimCard" Style="{StaticResource SaveCard}" Padding="16,10">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <TextBlock Text="Trim" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
-                <ComboBox Grid.Column="1" x:Name="FileTypes" AutomationProperties.Name="Trim file type" Width="160"/>
+            <TextBlock Text="Trim" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBox x:Name="TrimStem" AutomationProperties.Name="Trim name" PlaceholderText="Open a recording"
+                         IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
+                <Button Grid.Column="1" x:Name="ResetTrimName" Visibility="Collapsed"
+                        AutomationProperties.Name="Reset trim name" ToolTipService.ToolTip="Use the saved name template">
+                    <FontIcon Glyph="&#xE7A7;" FontSize="14"/>
+                </Button>
+                <ComboBox Grid.Column="2" x:Name="FileTypes" AutomationProperties.Name="Trim type" Width="160"/>
             </Grid>
+            <TextBlock x:Name="TrimNameError" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>
             <TextBlock x:Name="TrimHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
@@ -30,7 +46,6 @@
             <TextBlock x:Name="FolderError" TextWrapping="Wrap" Visibility="Collapsed"
                        Text="Could not open the folder picker. Try again."/>
         </StackPanel>
-        <TextBlock Text="Use Save as in the editor for a one-time name or folder. To change file name templates, open Settings → Saving."
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="NameNote" Text="File names apply to this save only." Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
     </StackPanel>
 </Page>
