@@ -94,7 +94,7 @@ internal static class ExportDetails
     private static string Command(FFMpegArgumentProcessor processor)
     {
         var options = GlobalFFOptions.Current;
-        var log = options.LogLevel is { } level ? $" -v {level.ToString().ToLowerInvariant()}" : "";
+        var log = options.LogLevel is { } level ? $" -v {level.ToString().ToLowerInvariant()}" : string.Empty;
         // FFMpegCore appends the log level and progress flag only at launch.
         return $"\"{GlobalFFOptions.GetFFMpegBinaryPath(options)}\" {processor.Arguments}{log} -stats";
     }

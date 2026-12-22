@@ -39,7 +39,7 @@ public sealed class AudioTrackNames
         var name = string.IsNullOrWhiteSpace(track?.Name) ? track?.Title : track.Name;
         if (string.IsNullOrWhiteSpace(name))
         {
-            var suffix = string.IsNullOrWhiteSpace(track?.Language) ? "" : $" ({track.Language})";
+            var suffix = string.IsNullOrWhiteSpace(track?.Language) ? string.Empty : $" ({track.Language})";
             return $"Audio Track {trackNumber}{suffix}";
         }
 

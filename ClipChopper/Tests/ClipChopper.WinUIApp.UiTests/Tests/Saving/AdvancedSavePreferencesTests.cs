@@ -218,7 +218,7 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
         Assert.NotEqual(video, preferences.Settings.Video);
         Assert.True(preferences.TrySaveAsDefault(draft));
 
-        draft.SetVideo(video.WithValues(height, rate, ""));
+        draft.SetVideo(video.WithValues(height, rate, string.Empty));
         Assert.False(preferences.TrySaveAsDefault(draft));
         Assert.Equal(video, preferences.Settings.Video);
 

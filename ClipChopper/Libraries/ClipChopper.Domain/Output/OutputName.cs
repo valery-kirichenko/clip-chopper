@@ -88,8 +88,8 @@ public sealed partial record OutputName(string Stem, bool UsedCreationTime)
 
         var number = suffix switch
         {
-            DuplicateSuffix.Parentheses => index == 0 ? "" : $" ({index})",
-            DuplicateSuffix.Underscore => index == 0 ? "" : $"_{index}",
+            DuplicateSuffix.Parentheses => index == 0 ? string.Empty : $" ({index})",
+            DuplicateSuffix.Underscore => index == 0 ? string.Empty : $"_{index}",
             _ => throw new ArgumentException("Choose a duplicate suffix."),
         };
         var name = Stem + number + extension.Suffix;

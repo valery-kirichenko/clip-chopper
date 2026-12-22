@@ -20,7 +20,7 @@ public sealed record NamingSettings(string TrimTemplate, string ShareTemplate, D
     {
         if (Suffix is not (DuplicateSuffix.Parentheses or DuplicateSuffix.Underscore))
         {
-            return new NameExamples("", "", "Choose a duplicate suffix.");
+            return new NameExamples(string.Empty, string.Empty, "Choose a duplicate suffix.");
         }
 
         // The editor can open without a clip. Save checks the actual names and extensions.
@@ -36,7 +36,7 @@ public sealed record NamingSettings(string TrimTemplate, string ShareTemplate, D
         }
         catch (ArgumentException error)
         {
-            return new NameExamples("", "", $"{output} name is invalid. {error.Message}");
+            return new NameExamples(string.Empty, string.Empty, $"{output} name is invalid. {error.Message}");
         }
     }
 }

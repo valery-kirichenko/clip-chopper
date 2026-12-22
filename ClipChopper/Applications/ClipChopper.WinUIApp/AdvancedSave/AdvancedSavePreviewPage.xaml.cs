@@ -123,7 +123,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
                 : $"Copy video · {audio}";
         }
 
-        var fallback = preview.UsedCreationTime ? "No timestamp in the name. Using the file creation time. " : "";
+        var fallback = preview.UsedCreationTime ? "No timestamp in the name. Using the file creation time. " : string.Empty;
         PreviewNote.Text = fallback + preview.Warning;
         PreviewNote.Visibility = string.IsNullOrEmpty(PreviewNote.Text) ? Visibility.Collapsed : Visibility.Visible;
         Commands.Text = preview.Commands;

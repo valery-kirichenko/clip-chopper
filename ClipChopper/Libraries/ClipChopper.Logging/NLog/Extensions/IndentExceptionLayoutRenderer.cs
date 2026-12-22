@@ -40,12 +40,12 @@ public sealed class IndentExceptionLayoutRenderer : LayoutRenderer
     /// <summary>
     /// Is written before exception type name (default: empty string).
     /// </summary>
-    public string BeforeType { get; set; } = "";
+    public string BeforeType { get; set; } = string.Empty;
 
     /// <summary>
     /// Is written after exception type name (default: empty string).
     /// </summary>
-    public string AfterType { get; set; } = "";
+    public string AfterType { get; set; } = string.Empty;
 
     /// <summary>
     /// Separator between the exception type and its message.

@@ -69,7 +69,7 @@ public sealed class SettingsValidationTests
     {
         var media = new SettingsFile(null).LoadAsUser().FFmpegSettings;
         Assert.NotNull(media);
-        var required = media with { MachineFolder = "" };
+        var required = media with { MachineFolder = string.Empty };
         var errors = new List<ValidationResult>();
         Assert.False(Validator.TryValidateObject(required, new ValidationContext(required), errors, true));
         Assert.Contains(nameof(FFmpegSettings.MachineFolder), Assert.Single(errors).MemberNames);
