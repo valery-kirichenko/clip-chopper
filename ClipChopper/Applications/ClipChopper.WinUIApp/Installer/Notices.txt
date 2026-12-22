@@ -55,6 +55,7 @@ Microsoft.Extensions.FileProviders.Physical/10.0.12
 Microsoft.Extensions.FileSystemGlobbing/10.0.12
 Microsoft.Extensions.Logging.Abstractions/10.0.12
 Microsoft.Extensions.Primitives/10.0.12
+Semver/3.0.0
 SharpGen.Runtime/2.4.2-beta
 SharpGen.Runtime.COM/2.4.2-beta
 Vortice.D3DCompiler/3.8.3
@@ -67,6 +68,7 @@ Vortice.Mathematics/2.1.1
 Vortice.MediaFoundation/3.8.3
 Vortice.WinUI/3.8.3
 Vortice.XAudio2/3.8.3
+NLog/6.2.2
 
 Installer components
 --------------------
@@ -78,7 +80,12 @@ Copyright (C) 2021 by Bill Stewart. GNU LGPL version 3 or later.
 The upstream archive contains the library source and build files:
 https://github.com/Bill-Stewart/UninsIS/releases/download/v1.0.1/UninsIS-1.0.1.zip
 The Clip Chopper source includes the installer script and build instructions:
-https://github.com/valery-kirichenko/clip-chopper
+@RepositoryUrl@
+
+Semver
+https://github.com/WalkerCodeRanger/semver/blob/801ae3651f0d12580a5e828cfb371b6be9d49069/License.txt
+Copyright (c) 2013-2024 Jeff Walker, Max Hauser
+The MIT license below also covers Semver.
 
 FFMpegCore
 https://github.com/rosenbjerg/FFMpegCore/blob/d4bde3b168e3d4f2bbdb282558d24487fb89ce6f/LICENSE
@@ -129,6 +136,40 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+NLog
+https://github.com/NLog/NLog/blob/d9ebf823ee8ba54977c336709928a96ea58c6259/LICENSE.txt
+
+Copyright (c) 2004-2024 Jaroslaw Kowalski <jaak@jkowalski.net>, Kim Christensen, Julian Verdurmen
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+* Redistributions of source code must retain the above copyright notice,
+  this list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of Jaroslaw Kowalski nor the names of its
+  contributors may be used to endorse or promote products derived from this
+  software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+THE POSSIBILITY OF SUCH DAMAGE.
 
 FluentValidation
 https://github.com/FluentValidation/FluentValidation/blob/299ef377bde844af7d28b7aa21786a6853f930e3/License.txt

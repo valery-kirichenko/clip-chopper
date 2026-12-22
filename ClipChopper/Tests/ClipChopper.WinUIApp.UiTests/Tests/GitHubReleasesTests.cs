@@ -27,7 +27,7 @@ public sealed class GitHubReleasesTests
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(new Uri("https://api.github.com/repos/valery-kirichenko/clip-chopper/releases/latest"), request.RequestUri);
         Assert.Empty(request.Headers.IfNoneMatch);
-        Assert.Equal(new Version(2, 3, 0), first.Version);
+        Assert.Equal("2.3.0", first.Version);
         Assert.Equal(new Uri("https://github.com/valery-kirichenko/clip-chopper/releases/tag/v2.3.0"), first.Page);
 
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NotModified));
@@ -46,7 +46,7 @@ public sealed class GitHubReleasesTests
     public async Task NeverUsesAnInvalidCacheForNotModified(string version, string etag)
     {
         using var stub = new GitHubReleaseStub();
-        var cached = new ReleaseInfo(new Version(version), etag);
+        var cached = new ReleaseInfo(version, etag);
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NotModified));
 
         await Assert.ThrowsAsync<InvalidDataException>(() => stub.Releases.GetLatestAsync(cached, CancellationToken.None));

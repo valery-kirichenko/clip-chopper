@@ -26,7 +26,7 @@ internal static class ExportPublication
     {
         var settings = Defaults() with
         {
-            Video = new VideoSettings(true, "libx264") { Preset = "ultrafast", BitrateKbps = null },
+            Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "ultrafast", BitrateKbps = null },
             Share = new ShareSettings(SeparateFile: true),
         };
         return SaveAsync(settings, picked, progress);
@@ -42,7 +42,7 @@ internal static class ExportPublication
     {
         using var clip = new TestClipFixture(twoAudioTracks: false, extension: settings.Video.Reencode ? ".mkv" : ".mp4");
         var source = VideoFile.FromFile(new FileInfo(clip.ClipPath)) ?? throw new InvalidOperationException("Missing test video.");
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, settings.Video.Reencode ? [settings.Video.Encoder] : []);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, settings.Video.Reencode ? [settings.Video.Encoder.Name] : []);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var log = new OperationLog(settingsDirectory: null);
         var export = new ClipExport(source, settings, false, encoders, log);

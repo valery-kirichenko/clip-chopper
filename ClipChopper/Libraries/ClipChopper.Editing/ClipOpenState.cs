@@ -1,7 +1,5 @@
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Threading.Tasks;
 using ClipChopper.Domain;
 
@@ -31,7 +29,7 @@ public sealed class ClipOpenState
         return Range;
     }
 
-    public async Task LoadAudioTracksAsync(Task<AudioTrackMetadata[]> read, IReadOnlyList<int?> streamIndices)
+    public async Task<AudioTrackNames> LoadAudioTracksAsync(Task<AudioTrackMetadata[]> read, IReadOnlyList<int?> streamIndices)
     {
         var version = Version;
         if (AudioTracks.Count > 0)
@@ -45,34 +43,12 @@ public sealed class ClipOpenState
             // Unsupported streams still occupy a slot in the player and metadata.
             if (streamIndices[playerIndex] is int streamIndex)
             {
-                var name = TrackName(null, AudioTracks.Count + 1);
+                var name = AudioTrackNames.Label(null, AudioTracks.Count + 1);
                 AudioTracks.Add(new AudioTrack(playerIndex, streamIndex, name));
             }
         }
 
-        var metadata = await read;
-        if (version != Version)
-        {
-            return;
-        }
-
-        for (var index = 0; index < AudioTracks.Count; index++)
-        {
-            var track = AudioTracks[index];
-            track.Name = TrackName(metadata.ElementAtOrDefault(track.PlayerIndex), index + 1);
-        }
-    }
-
-    private static string TrackName(AudioTrackMetadata? track, int trackNumber)
-    {
-        const string prefix = "SoundHandle / ";
-        var name = string.IsNullOrWhiteSpace(track?.Name) ? track?.Title : track.Name;
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            var suffix = string.IsNullOrWhiteSpace(track?.Language) ? "" : $" ({track.Language})";
-            return $"Audio Track {trackNumber}{suffix}";
-        }
-
-        return (name.StartsWith(prefix, StringComparison.Ordinal) ? name[prefix.Length..] : name).Trim();
+        var metadata = await read.ConfigureAwait(false);
+        return new AudioTrackNames(this, version, metadata);
     }
 }

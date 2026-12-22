@@ -23,7 +23,7 @@ public sealed class AdvancedSaveDraft
 
     public event EventHandler? Changed;
 
-    public void SetEncoder(string encoder) => SetVideo(_draft.Video.WithEncoder(encoder, _draft.Presets));
+    public void SetEncoder(VideoEncoder encoder) => SetVideo(_draft.Video.WithEncoder(encoder, _draft.Presets));
 
     public void SetVideo(VideoSettings video) => Update(_draft with { Video = video });
 
@@ -32,6 +32,8 @@ public sealed class AdvancedSaveDraft
     public void SetShare(ShareSettings share) => Update(_draft with { Share = share });
 
     public void SetOutputExtension(VideoExtension? extension) => Update(_draft with { OutputExtension = extension });
+
+    public void SetShareExtension(VideoExtension extension) => Update(_draft with { ShareExtension = extension });
 
     public void SetOutputFolder(SaveFolder folder) => Update(_draft with { OutputFolder = folder });
 

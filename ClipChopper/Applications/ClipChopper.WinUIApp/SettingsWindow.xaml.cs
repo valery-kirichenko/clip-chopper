@@ -55,6 +55,14 @@ public sealed partial class SettingsWindow : Window
         updates.Changed += ShowUpdates;
         Closed += (_, _) => updates.Changed -= ShowUpdates;
         ShowUpdates();
+        ChannelChoice.SelectionChanged += (_, _) =>
+        {
+            if (!_refreshing && ChannelChoice.SelectedIndex >= 0)
+            {
+                var channel = ChannelChoice.SelectedIndex == 1 ? ReleaseChannel.PreRelease : ReleaseChannel.Stable;
+                ShowSaveResult(_updates.TrySetChannel(channel));
+            }
+        };
 
         var generalIcon = GeneralTab.Icon;
         var playbackIcon = PlaybackTab.Icon;
@@ -88,26 +96,32 @@ public sealed partial class SettingsWindow : Window
 
     private void DismissUpdate_Click(object sender, RoutedEventArgs e) => _updates.Dismiss();
 
-    private void DailyUpdates_Click(object sender, RoutedEventArgs e)
+    private void DailyUpdates_Click(object sender, RoutedEventArgs e) =>
+        ShowSaveResult(_updates.TrySetDaily(DailyUpdates.IsChecked == true));
+
+    private void ShowSaveResult(bool saved)
     {
-        var saved = _updates.TrySetDaily(DailyUpdates.IsChecked == true);
         SaveError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
-        DailyUpdates.IsChecked = _updates.Settings.CheckDaily;
+        ShowUpdates();
     }
 
     private void ShowUpdates()
     {
+        _refreshing = true;
+        ChannelChoice.SelectedIndex = _updates.Settings.Channel == ReleaseChannel.PreRelease ? 1 : 0;
+        ChannelChoice.IsEnabled = !_updates.Checking;
         DailyUpdates.IsChecked = _updates.Settings.CheckDaily;
+        _refreshing = false;
         CheckUpdates.IsEnabled = !_updates.Checking;
         var result = _updates.Result;
         var release = result?.Release;
         UpdateStatusText.Text = _updates.Checking ? "Checking GitHub…" : result?.Status switch
         {
-            UpdateStatus.Current => "You have the latest version.",
-            UpdateStatus.NewerBuild => "This build is newer than the latest release.",
+            UpdateStatus.Current => "You have the latest version in this channel.",
+            UpdateStatus.NewerBuild => "This build is newer than the latest release in this channel.",
             UpdateStatus.Available => $"Version {release?.Version} is available.",
             UpdateStatus.Offline => "Could not reach GitHub. Try again later.",
-            UpdateStatus.InvalidRelease => "Could not read the latest stable release.",
+            UpdateStatus.InvalidRelease => "Could not read the latest release.",
             UpdateStatus.UnknownVersion => "Could not identify the installed version.",
             UpdateStatus.RateLimited => $"GitHub limited requests. Try again after {result.RetryAt?.ToLocalTime():g}.",
             UpdateStatus.StorageError => "Could not save the update status. Check manually.",

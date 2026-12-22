@@ -13,25 +13,7 @@ internal sealed class PendingOutput : IDisposable
     public PendingOutput(PlannedFile file)
     {
         _file = file;
-        try
-        {
-            if (file.FolderToCreate is { } folder)
-            {
-                // The source folder may have disappeared while FFmpeg probed the recording.
-                if (!Directory.Exists(Path.GetDirectoryName(folder)))
-                {
-                    throw new DirectoryNotFoundException($"The parent of {folder} is unavailable. Choose another save folder.");
-                }
-                Directory.CreateDirectory(folder);
-            }
-
-            using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
-        }
-        catch (UnauthorizedAccessException error)
-        {
-            var folder = Path.GetDirectoryName(file.FullPath);
-            throw new UnauthorizedAccessException($"Cannot write to {folder}. Choose another folder in Advanced Save.", error);
-        }
+        using var reservation = File.Open(TemporaryPath, FileMode.CreateNew);
     }
 
     public string TemporaryPath => _file.TemporaryPath;

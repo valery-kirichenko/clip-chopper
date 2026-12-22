@@ -17,7 +17,6 @@
 #define ProductVersion GetFileProductVersion(AppExe)
 #define MyAppVersion Copy(ProductVersion, 1, Pos("+", ProductVersion + "+") - 1)
 #define MyAppPublisher 'Valery Kirichenko'
-#define MyAppURL 'https://github.com/valery-kirichenko/clip-chopper'
 
 AppName={#MyAppSetupName}
 LicenseFile=bin\{#MicrosoftTermsFileName}

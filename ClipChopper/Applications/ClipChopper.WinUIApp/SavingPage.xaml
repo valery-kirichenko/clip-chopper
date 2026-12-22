@@ -35,7 +35,7 @@
                        Text="Use &lt;FILENAME&gt; for the source name or &lt;START:HHmm&gt; for the recording time. Examples include the extension."/>
             <TextBox x:Name="TrimTemplate" Header="Trim" IsSpellCheckEnabled="False"/>
             <TextBlock x:Name="TrimExample" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-            <TextBox x:Name="ShareTemplate" Header="Compressed MP4" IsSpellCheckEnabled="False"/>
+            <TextBox x:Name="ShareTemplate" Header="Compressed video" IsSpellCheckEnabled="False"/>
             <TextBlock x:Name="ShareExample" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             <TextBlock x:Name="NamingError" Visibility="Collapsed" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Assertive" Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>

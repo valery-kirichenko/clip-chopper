@@ -128,14 +128,14 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
         {
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
         };
-        HttpContent content = StallRelease ? new StreamContent(new Body(this, stalls: true, [])) : JsonContent.Create(metadata, options: options);
+        HttpContent content = StallRelease ? new StreamContent(new FaultyResponseStream(this, stalls: true, [])) : JsonContent.Create(metadata, options: options);
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
     }
 
     private Stream OpenArchive()
     {
         var badConnection = StallArchive || TransferFailure != null || TrickleFor > TimeSpan.Zero;
-        return badConnection ? new Body(this, StallArchive, File.ReadAllBytes(ArchivePath)) : File.OpenRead(ArchivePath);
+        return badConnection ? new FaultyResponseStream(this, StallArchive, File.ReadAllBytes(ArchivePath)) : File.OpenRead(ArchivePath);
     }
 
     protected override void Dispose(bool disposing)
@@ -154,39 +154,39 @@ internal sealed class FFmpegReleaseStub : HttpMessageHandler, IProgress<FFmpegDo
 
         base.Dispose(disposing);
     }
+}
 
-    /// <summary>
-    /// A response body on a bad connection. It arrives slowly, or it breaks after the first half.
-    /// </summary>
-    private sealed class Body(FFmpegReleaseStub release, bool stalls, byte[] content) : MemoryStream(content)
+/// <summary>
+/// A response body on a bad connection. It arrives slowly, or it breaks after the first half.
+/// </summary>
+file sealed class FaultyResponseStream(FFmpegReleaseStub release, bool stalls, byte[] content) : MemoryStream(content)
+{
+    private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(10);
+    private readonly Stopwatch _age = Stopwatch.StartNew();
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(10);
-        private readonly Stopwatch _age = Stopwatch.StartNew();
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        if (_age.Elapsed < release.TrickleFor)
         {
-            if (_age.Elapsed < release.TrickleFor)
-            {
-                await Task.Delay(Step, cancellationToken);
-                return await base.ReadAsync(buffer[..1], cancellationToken);
-            }
-
-            var intact = stalls || release.TransferFailure != null ? (int)(Length / 2 - Position) : buffer.Length;
-            if (intact > 0)
-            {
-                return await base.ReadAsync(buffer[..Math.Min(buffer.Length, intact)], cancellationToken);
-            }
-
-            if (release.TransferFailure is { } failure)
-            {
-                throw failure;
-            }
-
-            // Fail the test instead of blocking it when nothing abandons the stalled read.
-            var pending = Task.Delay(UiTiming.Timeout, cancellationToken);
-            release.ReadPending.TrySetResult();
-            await pending;
-            throw new TimeoutException("The download still waited for a stalled response body at the test limit.");
+            await Task.Delay(Step, cancellationToken);
+            return await base.ReadAsync(buffer[..1], cancellationToken);
         }
+
+        var intact = stalls || release.TransferFailure != null ? (int)(Length / 2 - Position) : buffer.Length;
+        if (intact > 0)
+        {
+            return await base.ReadAsync(buffer[..Math.Min(buffer.Length, intact)], cancellationToken);
+        }
+
+        if (release.TransferFailure is { } failure)
+        {
+            throw failure;
+        }
+
+        // Fail the test instead of blocking it when nothing abandons the stalled read.
+        var pending = Task.Delay(UiTiming.Timeout, cancellationToken);
+        release.ReadPending.TrySetResult();
+        await pending;
+        throw new TimeoutException("The download still waited for a stalled response body at the test limit.");
     }
 }

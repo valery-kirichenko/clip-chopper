@@ -7,7 +7,10 @@
     <StackPanel Spacing="10">
         <TextBlock Text="Output file" Style="{ThemeResource SubtitleTextBlockStyle}"/>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
-            <CheckBox x:Name="SeparateFile" Content="Write the compressed file separately"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <CheckBox x:Name="SeparateFile" Content="Write the compressed file separately"/>
+                <ComboBox Grid.Column="1" x:Name="ShareType" AutomationProperties.Name="Compressed file type" MinWidth="118"/>
+            </Grid>
             <TextBlock x:Name="ShareHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
@@ -15,9 +18,10 @@
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
             <TextBlock Text="Save folder" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <ComboBox x:Name="FolderChoices" AutomationProperties.Name="Save folder" PlaceholderText="Choose a folder" HorizontalAlignment="Stretch"/>
-                <Button x:Name="ChooseFolder" Grid.Column="1" Content="Browse…"/>
+            <TextBlock x:Name="OutputFolder" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button x:Name="ChooseFolder" Content="Choose folder…"/>
+                <Button x:Name="UseSourceFolder" Grid.Column="1" Content="Use source folder"/>
             </Grid>
             <TextBlock x:Name="FolderError" TextWrapping="Wrap" Visibility="Collapsed"
                        Text="Could not open the folder picker. Try again."/>

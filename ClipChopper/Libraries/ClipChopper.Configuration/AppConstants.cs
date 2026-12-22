@@ -9,6 +9,7 @@ public static class AppConstants
     public static string ProductName { get; } = typeof(AppConstants).Assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product
         ?? throw new InvalidOperationException("The product name is missing from the assembly.");
     public static string SettingsFileName { get; } = ReadMetadata(nameof(SettingsFileName));
+    public static string ProjectRepository { get; } = ReadMetadata(nameof(ProjectRepository));
     public const string DisplayName = "Clip Chopper";
     public const string HistoryFileName = "ClipChopper.saves.jsonl";
 

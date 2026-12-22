@@ -23,9 +23,9 @@ public sealed partial class AdvancedSaveVideoPage : Page
         var profile = draft.Settings.Video;
         Encode.IsChecked = profile.Reencode;
         CopyVideo.IsChecked = !profile.Reencode;
-        foreach (var encoder in VideoSettings.Encoders)
+        foreach (var encoder in VideoEncoder.All)
         {
-            Encoder.Items.Add(SavingSummary.EncoderLabel(encoder));
+            Encoder.Items.Add(encoder.DisplayName);
             if (profile.Encoder == encoder)
             {
                 Encoder.SelectedIndex = Encoder.Items.Count - 1;
@@ -45,7 +45,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
                 return;
             }
 
-            draft.SetEncoder(VideoSettings.Encoders[Encoder.SelectedIndex]);
+            draft.SetEncoder(VideoEncoder.All[Encoder.SelectedIndex]);
             SetPresets(draft.Settings.Video);
         };
         Preset.SelectionChanged += (_, _) =>
@@ -85,11 +85,11 @@ public sealed partial class AdvancedSaveVideoPage : Page
                 return;
             }
 
-            var missing = VideoSettings.Encoders.Except(available).Select(SavingSummary.EncoderLabel);
+            var missing = VideoEncoder.All.Where(encoder => !available.Contains(encoder.Name)).Select(encoder => encoder.DisplayName);
             EncoderStatus.Text = available.Count switch
             {
                 0 => "No encoders available",
-                var count when count == VideoSettings.Encoders.Count => "All encoders available",
+                var count when count == VideoEncoder.All.Count => "All encoders available",
                 _ => "Unavailable: " + string.Join(", ", missing),
             };
             RecheckEncoders.IsEnabled = true;
@@ -98,7 +98,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
 
     private void SetPresets(VideoSettings profile)
     {
-        Preset.ItemsSource = VideoSettings.PresetsFor(profile.Encoder);
+        Preset.ItemsSource = profile.Encoder.Presets;
         Preset.SelectedItem = profile.Preset;
         PresetHint.Text = $"Presets run from {Preset.Items[0]} (fastest) to {Preset.Items[^1]} (slowest).";
     }
@@ -133,7 +133,7 @@ public sealed partial class AdvancedSaveVideoPage : Page
         ShowError(BitrateError, bitrate);
         var error = height ?? rate ?? bitrate;
         VideoOptions.Text = error == null
-            ? VideoArguments.Build(video, sourceBitrate)
+            ? draft.Settings.EncoderError ?? VideoArguments.Build(video, sourceBitrate, null, draft.Settings.ShareExtension)
             : video.Reencode ? string.Empty : "Select Re-encode to correct the video settings.";
         return error;
 

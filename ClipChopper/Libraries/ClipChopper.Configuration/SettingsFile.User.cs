@@ -8,10 +8,13 @@ namespace ClipChopper.Configuration;
 
 public sealed partial class SettingsFile
 {
-    public bool TrySaveUpdates(UpdateSettings updates) =>
-        TrySaveUser(nameof(UserSettings.Updates), new JsonObject
+    public bool TrySaveDailyCheck(bool enabled) =>
+        TrySaveUser(nameof(UserSettings.Updates), new JsonObject { [nameof(UpdateSettings.CheckDaily)] = enabled });
+
+    public bool TrySaveReleaseChannel(ReleaseChannel channel) =>
+        Enum.IsDefined(channel) && TrySaveUser(nameof(UserSettings.Updates), new JsonObject
         {
-            [nameof(UpdateSettings.CheckDaily)] = updates.CheckDaily,
+            [nameof(UpdateSettings.Channel)] = channel.ToString(),
         });
 
     public bool TrySavePreviousPath(string path) =>
@@ -57,9 +60,10 @@ public sealed partial class SettingsFile
         return TrySaveUser(nameof(UserSettings.Files), new JsonObject { [key] = value });
     }
 
-    private static JsonObject OutputChoices(VideoExtension? extension, SaveFolder folder) => new()
+    private static JsonObject OutputChoices(AdvancedSaveSettings profile, SaveFolder folder) => new()
     {
-        [nameof(SavingSettings.OutputExtension)] = extension?.Suffix,
+        [nameof(SavingSettings.OutputExtension)] = profile.OutputExtension?.Suffix,
+        [nameof(SavingSettings.ShareExtension)] = profile.ShareExtension.Suffix,
         [nameof(SavingSettings.OutputFolder)] = folder.Value,
     };
 
@@ -85,11 +89,12 @@ public sealed partial class SettingsFile
             nameof(EditorSettings.StartupVolume)
         );
         RemoveUserKeys(settings, nameof(UserSettings.Appearance), nameof(AppearanceSettings.Theme), nameof(AppearanceSettings.UseMicaAlt));
-        RemoveUserKeys(settings, nameof(UserSettings.Updates), nameof(UpdateSettings.CheckDaily));
+        RemoveUserKeys(settings, nameof(UserSettings.Updates), nameof(UpdateSettings.CheckDaily), nameof(UpdateSettings.Channel));
         RemoveUserKeys(
             settings,
             nameof(UserSettings.Saving),
             nameof(SavingSettings.OutputExtension),
+            nameof(SavingSettings.ShareExtension),
             nameof(SavingSettings.OutputFolder),
             nameof(SavingSettings.SaveHistoryEnabled)
         );

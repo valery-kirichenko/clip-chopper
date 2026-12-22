@@ -1,5 +1,4 @@
 ﻿using System;
-using Acolyte.Assertions;
 
 namespace ClipChopper.Logging;
 
@@ -35,7 +34,7 @@ public static class LoggerFactory
     /// </exception>
     public static ILogger CreateLoggerFor(Type type)
     {
-        type.ThrowIfNull(nameof(type));
+        ArgumentNullException.ThrowIfNull(type);
 
         string fullName = type.FullName ?? throw new ArgumentException(
             $"Could not get full name of class {nameof(type)}"

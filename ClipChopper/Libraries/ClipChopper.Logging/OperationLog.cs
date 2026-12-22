@@ -21,6 +21,7 @@ public enum Operation
     Trim,
     ShareCopy,
     Exit,
+    AudioMetadata,
 }
 
 public enum FailureReason

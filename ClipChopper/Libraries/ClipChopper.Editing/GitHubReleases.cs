@@ -9,13 +9,15 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using ClipChopper.Configuration;
+using Semver;
 
 namespace ClipChopper.Editing;
 
-public sealed record ReleaseInfo(Version Version, string? ETag)
+public sealed record ReleaseInfo(string Version, string? ETag)
 {
     [JsonIgnore]
-    public Uri Page => new($"https://github.com/valery-kirichenko/clip-chopper/releases/tag/v{Version}");
+    public Uri Page => ProjectLinks.Release($"v{Version}");
 }
 
 public sealed class ReleaseRateLimitException(DateTimeOffset retryAt) : Exception("GitHub limited the update request.")
@@ -23,20 +25,21 @@ public sealed class ReleaseRateLimitException(DateTimeOffset retryAt) : Exceptio
     public DateTimeOffset RetryAt { get; } = retryAt;
 }
 
+file sealed record ReleaseMetadata(
+    [property: JsonPropertyName("tag_name")] string? Tag,
+    [property: JsonPropertyName("draft")] bool? Draft,
+    [property: JsonPropertyName("prerelease")] bool? Prerelease
+);
+
 public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
 {
-    private const string Latest = "https://api.github.com/repos/valery-kirichenko/clip-chopper/releases/latest";
     private const int MaxMetadataBytes = 1024 * 1024;
-    private sealed record Metadata(
-        [property: JsonPropertyName("tag_name")] string? Tag,
-        [property: JsonPropertyName("draft")] bool? Draft,
-        [property: JsonPropertyName("prerelease")] bool? Prerelease
-    );
+    private const int MaxPages = 10;
 
     public async Task<ReleaseInfo> GetLatestAsync(ReleaseInfo? cached, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Latest);
-        if (cached?.Version is { Build: >= 0, Revision: -1 } &&
+        using var request = new HttpRequestMessage(HttpMethod.Get, ProjectLinks.LatestReleaseApi);
+        if (cached != null && ParseTag($"v{cached.Version}") is { IsPrerelease: false } &&
             EntityTagHeaderValue.TryParse(cached.ETag, out var etag) && etag.Tag != "*")
         {
             request.Headers.IfNoneMatch.Add(etag);
@@ -53,6 +56,50 @@ public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
                 : throw new InvalidDataException("GitHub sent no release for an unconditional request.");
         }
 
+        var release = await ReadAsync<ReleaseMetadata>(response, limit.Token).ConfigureAwait(false);
+        if (release is not { Draft: false, Prerelease: false } ||
+            ParseTag(release.Tag) is not { IsPrerelease: false } version)
+        {
+            throw new InvalidDataException("GitHub did not return a stable release.");
+        }
+
+        return new ReleaseInfo(version.ToString(), response.Headers.ETag?.ToString());
+    }
+
+    public async Task<ReleaseInfo> GetLatestIncludingPreReleasesAsync(CancellationToken cancellationToken)
+    {
+        using var timeout = new CancellationTokenSource(http.Timeout, clock);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        SemVersion? latest = null;
+        for (var page = 1; page <= MaxPages; page++)
+        {
+            // A page can change without changing the first page's ETag. Read the list as a whole.
+            var uri = new Uri($"{ProjectLinks.ReleasesApi}?per_page=30&page={page}");
+            using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            var entries = await ReadAsync<ReleaseMetadata[]>(response, limit.Token).ConfigureAwait(false);
+            foreach (var entry in entries)
+            {
+                if (entry is { Draft: false, Prerelease: not null } &&
+                    ParseTag(entry.Tag) is { } candidate && (latest == null || candidate.ComparePrecedenceTo(latest) > 0))
+                {
+                    latest = candidate;
+                }
+            }
+
+            // Never follow a server-supplied URL.
+            if (!response.Headers.TryGetValues("Link", out var links) ||
+                !links.Any(link => link.Contains("rel=\"next\"", StringComparison.OrdinalIgnoreCase)))
+            {
+                return latest == null
+                    ? throw new InvalidDataException("No valid release found.")
+                    : new ReleaseInfo(latest.ToString(), null);
+            }
+        }
+        throw new InvalidDataException("Incomplete release list.");
+    }
+
+    private async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken token)
+    {
         CheckRateLimit(response);
         response.EnsureSuccessStatusCode();
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength > MaxMetadataBytes)
@@ -60,17 +107,15 @@ public sealed class GitHubReleases(HttpClient http, TimeProvider clock)
             throw new InvalidDataException("Unexpected release response from GitHub.");
         }
 
-        await response.Content.LoadIntoBufferAsync(MaxMetadataBytes, limit.Token).ConfigureAwait(false);
-        var json = await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
-        var release = JsonSerializer.Deserialize<Metadata>(json);
-        if (release is not { Draft: false, Prerelease: false, Tag: { } tag } ||
-            !tag.StartsWith('v') || !Version.TryParse(tag.AsSpan(1), out var version) ||
-            version.Build < 0 || version.Revision >= 0 || tag != $"v{version}")
-        {
-            throw new InvalidDataException("GitHub did not return a stable release.");
-        }
+        await response.Content.LoadIntoBufferAsync(MaxMetadataBytes, token).ConfigureAwait(false);
+        var json = await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+        return JsonSerializer.Deserialize<T>(json) ?? throw new InvalidDataException("Empty release response.");
+    }
 
-        return new ReleaseInfo(version, response.Headers.ETag?.ToString());
+    private static SemVersion? ParseTag(string? tag)
+    {
+        return tag is { Length: > 1 and <= 128 } && tag.StartsWith('v') && !tag.Contains('+') &&
+            SemVersion.TryParse(tag[1..], SemVersionStyles.Strict, out var version) ? version : null;
     }
 
     private void CheckRateLimit(HttpResponseMessage response)

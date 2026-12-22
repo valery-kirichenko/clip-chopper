@@ -98,7 +98,7 @@ public sealed class OperationLogTests
 
         var result = FFmpegStartup.Start(paths, false, _ => throw new InvalidOperationException(), log);
 
-        Assert.Equal(FFmpegRecovery.RepairSettings, Assert.IsType<FFmpegStartup.Setup>(result).Recovery);
+        Assert.Equal(FFmpegRecovery.RepairSettings, Assert.IsType<FFmpegSetupRequired>(result).Recovery);
         Assert.Equal("Keep this file", File.ReadAllText(blocked));
     }
 }

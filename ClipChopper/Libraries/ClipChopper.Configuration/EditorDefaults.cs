@@ -1,3 +1,5 @@
+using ClipChopper.Domain;
+
 namespace ClipChopper.Configuration;
 
 public static class EditorDefaults
@@ -18,7 +20,7 @@ public static class EditorDefaults
     public const int PreviousFrameKey = 188;
     public const int NextFrameKey = 190;
     public const string CopyCodec = "copy";
-    public const string CropEncoder = "h264_nvenc";
+    public static VideoEncoder CropEncoder => VideoEncoder.H264Nvenc;
     public const string CropPreset = "p7";
     public const int CropBitrateKbps = 20_000;
 }

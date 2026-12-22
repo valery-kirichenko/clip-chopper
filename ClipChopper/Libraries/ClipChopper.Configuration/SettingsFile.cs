@@ -9,6 +9,22 @@ using Microsoft.Extensions.Configuration;
 
 namespace ClipChopper.Configuration;
 
+internal sealed record VideoSettingsInput(bool Reencode, string? Encoder)
+{
+    public string? Preset { get; set; }
+    public int? Height { get; set; }
+    public int? FrameRate { get; set; }
+    public int? BitrateKbps { get; set; }
+
+    public static VideoSettingsInput FromProfile(VideoSettings video) => new(video.Reencode, video.Encoder.Name)
+    {
+        Preset = video.Preset,
+        Height = video.Height,
+        FrameRate = video.FrameRate,
+        BitrateKbps = video.BitrateKbps,
+    };
+}
+
 internal sealed class NamingSettingsInput
 {
     public string? TrimTemplate { get; set; }
@@ -78,8 +94,9 @@ public sealed partial class SettingsFile
             var media = elevated ? trusted : ReadFFmpegSettings(configuration);
             var userSection = configuration.GetSection(nameof(UserSettings));
             var user = userSection.Get<UserSettingsInput>() ?? new UserSettingsInput();
-            // The binder flattens an empty object to null. Only a JSON null means the source folder.
-            if (json != null && user.Saving is { OutputFolder: null } && HasStructuredFolder(json))
+            var folder = userSection.GetSection(nameof(UserSettings.Saving)).GetSection(nameof(SavingSettings.OutputFolder));
+            // The binder flattens an empty object to null. Only an absent key or JSON null selects the source.
+            if (folder.GetChildren().Any() || (json != null && folder.Value == null && HasStructuredFolder(json, folder.Path)))
             {
                 user.Saving.OutputFolder = string.Empty;
             }
@@ -89,7 +106,7 @@ public sealed partial class SettingsFile
                 media,
                 new UserSettingsValidator().ApplyDefaults(user),
                 window,
-                ReadVideo(configuration, presets) ?? baseVideo with { Preset = presets.For(baseVideo.Encoder) },
+                ReadVideo(configuration, presets) ?? baseVideo with { Preset = baseVideo.Encoder.DefaultPreset(presets) },
                 presets,
                 ReadAudio(configuration) ?? baseAudio,
                 ReadShare(configuration) ?? baseShare,
@@ -103,25 +120,38 @@ public sealed partial class SettingsFile
         }
     }
 
-    private static bool HasStructuredFolder(string json)
+    private static readonly JsonDocumentOptions JsonOptions = new()
     {
-        const string user = nameof(UserSettings);
-        const string saving = nameof(UserSettings.Saving);
-        const string folder = nameof(SavingSettings.OutputFolder);
-        var root = ParseSettings(json) as JsonObject;
-        var section = root?[user] as JsonObject;
-        // The configuration provider accepts both nested and colon-separated keys.
-        return (section?[saving] as JsonObject)?[folder] is JsonObject or JsonArray
-            || section?[ConfigurationPath.Combine(saving, folder)] is JsonObject or JsonArray
-            || (root?[ConfigurationPath.Combine(user, saving)] as JsonObject)?[folder] is JsonObject or JsonArray
-            || root?[ConfigurationPath.Combine(user, saving, folder)] is JsonObject or JsonArray;
-    }
+        AllowTrailingCommas = true,
+        CommentHandling = JsonCommentHandling.Skip,
+    };
 
-    private static JsonNode? ParseSettings(string json) => JsonNode.Parse(
-        json,
-        new JsonNodeOptions { PropertyNameCaseInsensitive = true },
-        new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }
-    );
+    private static bool HasStructuredFolder(string json, string path)
+    {
+        using var document = JsonDocument.Parse(json, JsonOptions);
+        return Find(document.RootElement, path);
+
+        static bool Find(JsonElement parent, string remaining)
+        {
+            foreach (var property in parent.EnumerateObject())
+            {
+                if (remaining.Equals(property.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                    {
+                        return true;
+                    }
+                }
+                else if (property.Value.ValueKind == JsonValueKind.Object &&
+                    remaining.StartsWith(property.Name + ConfigurationPath.KeyDelimiter, StringComparison.OrdinalIgnoreCase) &&
+                    Find(property.Value, remaining[(property.Name.Length + 1)..]))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     private static NamingSettings ReadNaming(IConfiguration configuration)
     {
@@ -164,13 +194,19 @@ public sealed partial class SettingsFile
 
     private static VideoSettings? ReadVideo(IConfiguration configuration, VideoPresets presets)
     {
-        var video = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettings>());
-        if (video == null || !VideoSettings.Encoders.Contains(video.Encoder))
+        var input = ReadValidated(() => configuration.GetSection(nameof(VideoSettings)).Get<VideoSettingsInput>());
+        if (input == null || VideoEncoder.FromName(input.Encoder) is not { } encoder)
         {
             return null;
         }
 
-        video.Preset ??= presets.For(video.Encoder);
+        var video = new VideoSettings(input.Reencode, encoder)
+        {
+            Preset = input.Preset ?? encoder.DefaultPreset(presets),
+            Height = input.Height,
+            FrameRate = input.FrameRate,
+            BitrateKbps = input.BitrateKbps,
+        };
         return video.IsValid() ? video : null;
     }
 
@@ -206,9 +242,9 @@ public sealed partial class SettingsFile
 
         return TryUpdate(settings =>
         {
-            var output = OutputChoices(profile.OutputExtension, folder);
+            var output = OutputChoices(profile, folder);
             return UpdateUser(settings, nameof(UserSettings.Saving), output)
-                && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(profile.Video)!.AsObject())
+                && UpdateSection(settings, nameof(VideoSettings), JsonSerializer.SerializeToNode(VideoSettingsInput.FromProfile(profile.Video))!.AsObject())
                 && UpdateSection(settings, nameof(AudioSettings), AudioChoices(profile.Audio.Mode))
                 && UpdateSection(settings, nameof(ShareSettings), JsonSerializer.SerializeToNode(profile.Share)!.AsObject());
         });
@@ -315,7 +351,7 @@ public sealed partial class SettingsFile
         {
             Directory.CreateDirectory(_directory);
             var root = File.Exists(path)
-                ? ParseSettings(File.ReadAllText(path))
+                ? JsonNode.Parse(File.ReadAllText(path), new JsonNodeOptions { PropertyNameCaseInsensitive = true }, JsonOptions)
                 : new JsonObject
                 {
                     [nameof(FFmpegSettings)] = new JsonObject(),

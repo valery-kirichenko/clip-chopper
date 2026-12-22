@@ -7,21 +7,12 @@ namespace ClipChopper.Editing;
 
 internal static class SaveHistory
 {
-    private sealed record Entry(
-        int ClipChopper,
-        DateTime SavedAtUtc,
-        string Source,
-        TimeSpan Start,
-        TimeSpan End,
-        string Output,
-        string Kind);
-
     public static string? Append(string folder, string source, EncodingRange range, string output, bool share)
     {
         try
         {
             var path = Path.Combine(folder, AppConstants.HistoryFileName);
-            var entry = new Entry(
+            var entry = new SaveHistoryEntry(
                 ClipChopper: 2,
                 DateTime.UtcNow,
                 source,
@@ -68,3 +59,12 @@ internal static class SaveHistory
         return start.SequenceEqual(prefix) && file.ReadByte() == '\n';
     }
 }
+
+file sealed record SaveHistoryEntry(
+    int ClipChopper,
+    DateTime SavedAtUtc,
+    string Source,
+    TimeSpan Start,
+    TimeSpan End,
+    string Output,
+    string Kind);

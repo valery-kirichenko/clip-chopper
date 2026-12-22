@@ -131,7 +131,6 @@ public sealed class QuickSaveTests
 
     [UiTheory]
     [InlineData(".mp4")]
-    [InlineData(".mkv")]
     [InlineData(".mov")]
     public void MovWithTimecodeKeepsVideoAndBothAudioTracks(string extension)
     {
@@ -161,15 +160,8 @@ public sealed class QuickSaveTests
         var audio = streams.Where(stream => stream.GetProperty("codec_type").GetString() == "audio").ToArray();
         Assert.Equal(2, audio.Length);
         Assert.All(audio, track => Assert.Equal("aac", track.GetProperty("codec_name").GetString()));
-        if (extension != ".mkv")
-        {
-            Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
-            Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
-        }
-        else
-        {
-            Assert.DoesNotContain(streams, stream => stream.GetProperty("codec_type").GetString() == "data");
-        }
+        Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "tmcd");
+        Assert.Contains(streams, stream => stream.GetProperty("codec_tag_string").GetString() == "gpmd");
     }
 
     [UiFact]
@@ -226,6 +218,35 @@ public sealed class QuickSaveTests
     }
 
     [UiFact]
+    public void InvalidDestinationNeedsAnExplicitRepair()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        File.WriteAllText(settings.FilePath, """{"UserSettings":{"Saving":{"OutputFolder":"clips"}}}""");
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var page = app.OpenSettings();
+        page.Select("SavingTab");
+        page.Capture("invalid-settings");
+        var draft = app.OpenAdvancedSave();
+        draft.SelectTab("Output");
+        draft.Capture("invalid-output");
+        Assert.False(draft.HasControl("SaveDefault"));
+        Assert.False(draft.HasControl("SaveOnce"));
+        draft.SelectTab("Preview");
+        Assert.Contains("folder is invalid", draft.WaitForText("PreviewStatus"));
+        draft.Capture("invalid-preview");
+        draft.SelectTab("Output");
+        draft.UseSourceFolder();
+        Assert.True(draft.HasControl("SaveDefault"));
+        Assert.True(draft.HasControl("SaveOnce"));
+        draft.SaveAsDefault();
+        draft.SelectTab("Preview");
+        Assert.Equal($"Trimmed {clip.FileName}", draft.WaitForText("TrimName"));
+        Assert.Equal(SaveFolder.Source, new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving.OutputFolder);
+        draft.Capture("repaired-preview");
+    }
+
+    [UiFact]
     public void OutputFolderSurvivesRestartAndCanReturnToTheSource()
     {
         using var settings = new TestSettingsFolder();
@@ -239,7 +260,7 @@ public sealed class QuickSaveTests
             output.SelectTab("Output");
             output.SelectOption("MKV");
             app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
-            output.WaitForRecentFolder(folder.Path);
+            Retry.WhileFalse(() => output.HasControl("UseSourceFolder"), UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
             output.SaveAsDefault();
             var page = app.OpenSettings();
             page.Select("SavingTab");
@@ -258,7 +279,7 @@ public sealed class QuickSaveTests
 
         var advanced = restarted.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.SelectFolder("Source folder");
+        advanced.UseSourceFolder();
         advanced.SaveAsDefault();
         advanced.Close();
         var saved = new SettingsFile(settings.Path).LoadAsUser().UserSettings.Saving;
@@ -388,39 +409,6 @@ public sealed class QuickSaveTests
         Assert.Equal(timeline, page.SeekSlider.BoundingRectangle);
         Assert.Equal(selection, page.SelectionLabel.Name);
         Assert.Null(app.Window.FindFirstDescendant(factory => factory.ByAutomationId("ExportBar")));
-    }
-
-    [UiFact]
-    public void BrowseCancellationKeepsTheDraftAndRecentFoldersStaySeparateFromQuickSave()
-    {
-        using var settings = new TestSettingsFolder();
-        using var folder = new TestSettingsFolder();
-        using var clip = new TestClipFixture(twoAudioTracks: false);
-        using var app = clip.OpenInAppWithSettings(settings.Path);
-        var output = app.OpenAdvancedSave();
-        output.SelectTab("Output");
-        output.SelectFolder("Source folder / Clips");
-        app.OpenOutputFolderPicker(output).Cancel();
-        output.SelectTab("Preview");
-        var source = Path.GetDirectoryName(clip.ClipPath)!;
-        var clips = Path.Combine(source, "Clips");
-        Assert.Equal(clips, output.WaitForText("PreviewFolder"));
-        Assert.False(Directory.Exists(clips));
-        output.SelectTab("Output");
-        app.OpenOutputFolderPicker(output).SelectFolder(folder.Path);
-        output.WaitForRecentFolder(folder.Path);
-        output.Save();
-        var name = $"Trimmed {clip.FileName}";
-        WaitForSave(app, Path.Combine(folder.Path, name));
-
-        var next = app.OpenAdvancedSave();
-        next.SelectTab("Output");
-        next.SelectFolder($"Recent · {folder.Path}");
-        next.SelectTab("Preview");
-        Assert.Equal(folder.Path, next.WaitForText("PreviewFolder"));
-        next.Cancel();
-        SaveAndWait(app, Path.Combine(source, name));
-        Assert.False(File.Exists(SavedOutput.HistoryPath(settings.Path)));
     }
 
     private static void SaveAndWait(ClipChopperApp app, string output)

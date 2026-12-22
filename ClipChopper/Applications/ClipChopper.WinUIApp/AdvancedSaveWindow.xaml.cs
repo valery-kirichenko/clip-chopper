@@ -32,10 +32,11 @@ public sealed partial class AdvancedSaveWindow : Window
         AudioPage.SetTracks(Draft, audioTracks);
         VideoPage.SetProfile(Draft);
         VideoPage.ShowEncoders(encoders);
-        OutputPage.SetOutput(Draft, AppWindow.Id, preferences.RecentFolders);
+        OutputPage.SetOutput(Draft, AppWindow.Id);
         PreviewPage.SetPreview(preview);
         Pages.SelectionChanged += async (_, _) =>
         {
+            SaveStatus.Visibility = Visibility.Collapsed;
             PageScroll.ChangeView(null, 0, null, true);
             OutputPage.ShowShareMode(Draft.Settings);
             if (PreviewTab.IsSelected)
@@ -56,6 +57,12 @@ public sealed partial class AdvancedSaveWindow : Window
         };
         SaveDefault.Click += (_, _) =>
         {
+            if (Draft.Settings.EncoderError is { } error)
+            {
+                ShowStatus(error);
+                return;
+            }
+
             var message = preferences.TrySaveAsDefault(Draft)
                 ? "Quick Save defaults saved."
                 : $"Could not update {SettingsFile.FileName}. Quick Save still uses the previous settings.";
@@ -151,7 +158,8 @@ public sealed partial class AdvancedSaveWindow : Window
     private void ShowVideo(long? bitrate, string? error)
     {
         _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
-        PreviewTab.IsEnabled = SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null;
+        PreviewTab.IsEnabled = _videoError == null;
+        SaveOnce.IsEnabled = SaveDefault.IsEnabled = _videoError == null && Draft.Settings.OutputFolder != null;
     }
 
     internal void InvalidatePreview()

@@ -25,12 +25,12 @@ public static class VideoArguments
     public static string Build(VideoSettings settings) => Build(settings, sourceBitrate: null);
 
     public static string Build(VideoSettings settings, long? sourceBitrate) =>
-        Build(settings, sourceBitrate, crop: null);
+        Build(settings, sourceBitrate, crop: null, VideoExtension.Mp4);
 
     /// <summary>
     /// For the source bitrate option, supply the video stream bitrate in bits per second.
     /// </summary>
-    public static string Build(VideoSettings settings, long? sourceBitrate, CropRegion? crop)
+    public static string Build(VideoSettings settings, long? sourceBitrate, CropRegion? crop, VideoExtension container)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (!settings.Reencode)
@@ -43,6 +43,7 @@ public static class VideoArguments
             throw new ArgumentException("Choose a valid encoder, preset, resolution, frame rate and bitrate.", nameof(settings));
         }
 
+        new ContainerRules(container).CheckEncoder(settings.Encoder);
         var bitrate = settings.BitrateKbps switch
         {
             int kbps => $"{kbps}k",
@@ -66,7 +67,10 @@ public static class VideoArguments
         }
 
         var filter = filters.Count == 0 ? "" : $" -vf {string.Join(",", filters)}";
-        var tag = settings.Encoder is "hevc_nvenc" or "libx265" ? " -tag:v hvc1" : "";
-        return $"-c:v {settings.Encoder}{tag} -preset {settings.Preset}{filter} -b:v {bitrate}";
+        var encoder = settings.Encoder;
+        var useTag = (container == VideoExtension.Mp4 || container == VideoExtension.Mov)
+            && encoder.Codec == VideoCodec.Hevc;
+        var tag = useTag ? " -tag:v hvc1" : "";
+        return $"-c:v {encoder.Name}{tag} {encoder.PresetOption} {settings.Preset}{filter} -b:v {bitrate}";
     }
 }

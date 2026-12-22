@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using FFMpegCore;
@@ -12,69 +12,68 @@ internal sealed record ExportDetailsResult(long? TrimBytes, long? ShareBytes, st
 
 internal static class ExportDetails
 {
-    internal static async Task<ExportDetailsResult> DescribeAsync(
-        VideoFile source,
-        AdvancedSaveSettings settings,
-        SaveMode mode,
-        EncodingRange range,
-        ClipStreams streams,
-        CropRegion? crop,
-        OutputPlan plan
-    )
+    internal static ExportDetailsResult Describe(ExportPlan plan)
     {
+        var request = plan.Request;
+        var range = request.Range;
+        var crop = request.Crop;
         var commands = new List<string>();
         var warnings = new List<string>();
         var length = range.Stop - range.Start;
         long? trimBytes = null;
         long? shareBytes = null;
-        IMediaAnalysis? media = null;
-        if (mode != SaveMode.ShareOnly)
+        if (request.Trim is { } trimFile)
         {
             var trim = ClipTrimmer.Build(
-                source.File.FullName,
-                plan.First.TemporaryPath,
+                request.Source,
+                trimFile.TemporaryPath,
                 range.Start,
                 range.Stop,
-                streams.ForTrim(plan.First.Extension),
+                plan.TrimStreams,
                 crop
             );
             commands.Add(Command(trim));
             if (crop != null)
             {
-                media = await FFProbe.AnalyseAsync(source.File.FullName);
-                var tracks = media.AudioStreams.Where(track => streams.Audio.Contains(track.Index));
+                var tracks = plan.Media.AudioStreams.Where(track => plan.TrimStreams.Contains(track.Index));
                 trimBytes = Estimate(length, EditorDefaults.CropBitrateKbps * 1000L, tracks, AudioMode.Copy, warnings);
             }
             else
             {
-                trimBytes = (long)Math.Round(source.File.Length * (length / range.Duration));
+                trimBytes = (long)Math.Round(new FileInfo(request.Source).Length * (length / range.Duration));
             }
         }
 
-        var shareFile = mode == SaveMode.ShareOnly ? plan.First : plan.Second;
-        if (shareFile != null)
+        if (plan.Share is { } share)
         {
-            media ??= await FFProbe.AnalyseAsync(source.File.FullName);
-            var input = ShareInput.FromRecording(media);
-            var bitrate = settings.Video.BitrateKbps * 1000L ?? input.VideoBitrate;
+            var input = share.Input;
+            var video = request.Video;
+            var bitrate = video.BitrateKbps * 1000L ?? input.VideoBitrate;
             if (bitrate is > 0)
             {
-                var share = ShareEncoder.Build(
-                    source.File.FullName,
-                    shareFile.TemporaryPath,
+                var command = ShareEncoder.Build(
+                    request.Source,
+                    share.File.TemporaryPath,
                     input,
-                    settings.Video,
-                    settings.Audio,
+                    video,
                     range,
                     crop
                 );
-                commands.Add(Command(share));
-                var tracks = media.AudioStreams.Where(track => settings.Audio.Includes(track.Index));
-                shareBytes = Estimate(length, bitrate.Value, tracks, settings.Audio.Mode, warnings);
+                commands.Add(Command(command));
+                var tracks = plan.Media.AudioStreams.Where(track => request.Audio.Includes(track.Index));
+                if (request.Audio.Mode == AudioMode.Mix && tracks.Any() && input.Container == VideoExtension.WebM)
+                {
+                    warnings.Add("The mix converts audio to Opus. The size estimate excludes the mix.");
+                    shareBytes = Estimate(length, bitrate.Value, [], AudioMode.Copy, warnings);
+                }
+                else
+                {
+                    shareBytes = Estimate(length, bitrate.Value, tracks, request.Audio.Mode, warnings);
+                }
             }
             else
             {
-                warnings.Add("The video bitrate is unknown. Choose a bitrate to see the MP4 command and size.");
+                warnings.Add("The video bitrate is unknown. Choose a bitrate to see the compression command and size.");
             }
         }
 

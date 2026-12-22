@@ -2,8 +2,6 @@ using ClipChopper.Domain;
 using ClipChopper.Editing;
 using ClipChopper.Configuration;
 using ClipChopper.Logging;
-using ClipChopper.WinUIApp.CommandLine;
-using ClipChopper.WinUIApp.Interop;
 using FlyleafLib;
 using FlyleafLib.MediaPlayer;
 using Microsoft.UI.Windowing;
@@ -53,7 +51,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private ExportSession? _activeExport;
     private bool _closePending;
     private WindowSettings? _placement;
-    private bool _closing;
+    private volatile bool _closing;
     private bool CanUpdateSaveControls => !_closing && Content.XamlRoot != null;
 
     public Player Player { get; set; }
@@ -160,12 +158,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private readonly EditorSession _editor;
 
-    private readonly LaunchOptions _launchOptions;
+    private readonly StartupSession _startup;
 
-    internal MainWindow(LaunchOptions launchOptions, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder, UpdateSession updates)
+    internal MainWindow(StartupSession startup, SettingsFile settingsFile, AppSettings appSettings, string ffmpegFolder, UpdateSession updates)
     {
         var user = appSettings.UserSettings;
-        _launchOptions = launchOptions;
+        _startup = startup;
         _settingsFile = settingsFile;
         _updates = updates;
         _editor = new EditorSession(user.Editor, settingsFile);
@@ -177,7 +175,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         config.Playback.AutoPlay = false;
         config.Video.AllowProfileMismatch = true;
         Player = new Player(config);
-        Player.Audio.Volume = _launchOptions.UiTest ? 0 : _editor.Settings.StartupVolume;
+        Player.Audio.Volume = startup.Playback.StartupVolume(_editor.Settings.StartupVolume);
         Player.PropertyChanged += Player_PropertyChanged;
         Player.OpenCompleted += Player_OpenCompleted;
 
@@ -203,30 +201,23 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         CropButton.Checked += (_, _) => _advancedSaveWindow?.ShowCrop(true);
         CropButton.Unchecked += (_, _) => _advancedSaveWindow?.ShowCrop(false);
         DefaultTitleBar.Title = AppConstants.ProductName;
-        if (_launchOptions.UiTest)
-        {
-            // Keep the normal track colors, but disconnect the slider from the player.
-            VolumeSlider.ClearValue(Slider.ValueProperty);
-            VolumeSlider.PointerWheelChanged -= VolumeSlider_PointerWheelChanged;
-            VolumeSlider.IsHitTestVisible = false;
-            ExposeMuteState();
-            Player.Audio.PropertyChanged += Audio_PropertyChanged;
-        }
+        startup.Playback.ConfigureVolume(Player, VolumeSlider);
 
         this.ExtendsContentIntoTitleBar = true;
         this.SetTitleBar(DefaultTitleBar);
         WindowAppearance.MatchCaptionButtons(this, DefaultTitleBar);
-        _appearance = new WindowAppearance(settingsFile, user.Appearance, launchOptions.Theme);
+        _appearance = new WindowAppearance(settingsFile, user.Appearance, startup.Theme);
         _appearance.Attach(this);
         VideoSurface.Loaded += (_, _) => UpdateVideoBackground();
         VideoSurface.ActualThemeChanged += (_, _) => UpdateVideoBackground();
         RestoreWindow(appSettings.WindowSettings);
-        var candidates = _launchOptions.UiTest ? VideoSettings.SoftwareEncoders : VideoSettings.Encoders;
-        _encoders = new EncoderCheck(ffmpegFolder, candidates);
+        _encoders = new EncoderCheck(ffmpegFolder, startup.EncoderCandidates);
         _updates.Changed += ShowUpdateNotice;
         Closed += (_, _) =>
         {
             _closing = true;
+            Player.OpenCompleted -= Player_OpenCompleted;
+            Player.PropertyChanged -= Player_PropertyChanged;
             _updates.Changed -= ShowUpdateNotice;
             _updates.Dispose();
             _activeExport?.Detach();
@@ -281,7 +272,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Player_OpenCompleted(object? sender, OpenCompletedArgs e)
     {
-        if (e.IsSubtitles)
+        if (_closing || e.IsSubtitles)
         {
             return;
         }
@@ -301,7 +292,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         App.Operations.Succeeded(Operation.FileOpen);
         var version = _clip.Version;
-        DispatcherQueue.TryEnqueue(async () =>
+        var queue = DispatcherQueue;
+        queue.TryEnqueue(() =>
         {
             if (_closing || version != _clip.Version || !Player.CanPlay || SelectedFile is not { } source ||
                 !source.FullName.Equals(e.Url, StringComparison.OrdinalIgnoreCase))
@@ -313,26 +305,46 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             if (Player.Audio.Streams.Count > 0)
             {
                 var indices = Player.Audio.Streams.Select(stream => stream.CodecID == Flyleaf.FFmpeg.AVCodecID.None ? (int?)null : stream.StreamIndex).ToArray();
-                await _clip.LoadAudioTracksAsync(AudioMetadataReader.ReadAsync(source.FullName), indices);
-                if (!_closing && version == _clip.Version)
+                // Start the analyzer off the UI thread so its own awaits cannot capture the dispatcher.
+                var read = Task.Run(() => AudioMetadataReader.ReadAsync(source.FullName));
+                var loading = _clip.LoadAudioTracksAsync(read, indices);
+                _ = loading.ContinueWith(QueueTrackNames, TaskScheduler.Default);
+                if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
                 {
-                    UpdateAudioTrackWidth();
-                    if (AudioTrackSelector.SelectedIndex < 0 && AudioTracks.Count > 0)
-                    {
-                        AudioTrackSelector.SelectedIndex = 0;
-                    }
+                    AudioTrackSelector.SelectedIndex = 0;
                 }
             }
         });
+
+        void QueueTrackNames(Task<AudioTrackNames> loading)
+        {
+            if (loading.Exception is { } failure)
+            {
+                App.Operations.Failed(Operation.AudioMetadata, failure.GetBaseException());
+                return;
+            }
+
+            if (!_closing && loading.IsCompletedSuccessfully)
+            {
+                var names = loading.Result;
+                queue.TryEnqueue(() => ApplyTrackNames(names));
+            }
+        }
+    }
+
+    private void ApplyTrackNames(AudioTrackNames names)
+    {
+        if (_closing || !names.TryApply())
+        {
+            return;
+        }
+
+        UpdateAudioTrackWidth();
     }
 
     private void InitializeClip()
     {
-        if (_launchOptions.UiTest)
-        {
-            ExposeMuteState();
-        }
-
+        _startup.Playback.UpdateVolumeStatus(Player, VolumeSlider);
         _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
         UpdateFragmentRange();
         _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
@@ -370,27 +382,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             margin.Left = marginValue;
             FragmentRange.Margin = margin;
             ExportStatus.ShowSelection(fragment);
-            if (_launchOptions.ExposeRange)
-            {
-                var startMs = (int)(fragment.Start / TimeSpan.TicksPerMillisecond);
-                var stopMs = (int)(fragment.Stop / TimeSpan.TicksPerMillisecond);
-                AutomationProperties.SetItemStatus(SeekSlider, FormattableString.Invariant($"start={startMs};stop={stopMs}"));
-            }
+            _startup.Playback.UpdateRangeStatus(SeekSlider, fragment);
         });
-    }
-
-    private void Audio_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(Player.Audio.Mute) || e.PropertyName == nameof(Player.Audio.Volume))
-        {
-            DispatcherQueue.TryEnqueue(ExposeMuteState);
-        }
-    }
-
-    private void ExposeMuteState()
-    {
-        var silent = Player.Audio.Mute || Player.Audio.Volume == 0;
-        AutomationProperties.SetItemStatus(VolumeSlider, silent ? "Muted" : "NotMuted");
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -578,10 +571,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         SelectionRectangle.Width = 0;
         SelectionRectangle.Height = 0;
         FragmentRange.Width = 0;
-        if (_launchOptions.ExposeRange)
-        {
-            AutomationProperties.SetItemStatus(SeekSlider, string.Empty);
-        }
+        _startup.Playback.UpdateRangeStatus(SeekSlider, null);
     }
 
     /// <summary>
@@ -680,15 +670,15 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private string EncoderErrorMessage(string encoder, bool trimmed, ClipExport export)
+    private string EncoderErrorMessage(VideoEncoder encoder, bool trimmed, ClipExport export)
     {
         var missingCropEncoder = !trimmed && export.RequiresCropEncoder && encoder == EditorDefaults.CropEncoder;
-        return _encoders.Failure ?? $"The encoder {encoder} is unavailable. " + (missingCropEncoder
+        return _encoders.Failure ?? $"The encoder {encoder.Name} is unavailable. " + (missingCropEncoder
             ? "Turn off Crop or re-check encoders in Advanced Save."
             : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders.");
     }
 
-    private Task ShowEncoderErrorAsync(string encoder, bool trimmed, ClipExport export)
+    private Task ShowEncoderErrorAsync(VideoEncoder encoder, bool trimmed, ClipExport export)
     {
         var message = new TextBlock
         {
@@ -767,6 +757,13 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         if (window != null && settings.Naming.ValidationError() is { } error)
         {
             window.ShowStatus($"{error} Check Settings > Saving.");
+            return;
+        }
+
+        var pickingCompressedType = saveAs && settings.Mode == SaveMode.ShareOnly;
+        if (window != null && !pickingCompressedType && settings.EncoderError is { } encoderError)
+        {
+            window.ShowStatus(encoderError);
             return;
         }
 
@@ -858,10 +855,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             }
 
             _advancedSaveWindow?.InvalidatePreview();
-            if (Path.GetDirectoryName(result.TrimPath ?? result.SharePath) is { } folder)
-            {
-                _preferences.RecentFolders.Remember(folder);
-            }
             if (result.Cancelled)
             {
                 ExportStatus.ShowCancellation(_clip.Source == video ? null : video.Name, result.TrimPath);
@@ -1105,20 +1098,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             height
         );
 
-        if (_launchOptions.UiTest)
-        {
-            NoActivateWindow.Show(window);
-        }
-        else
-        {
-            window.Activate();
-        }
-    }
-
-    private void VolumeSlider_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
-    {
-        var delta = e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
-        Player.Audio.Volume = EditorSession.ScrollVolume(Player.Audio.Volume, delta, Player.Config.Audio.VolumeMax);
+        _startup.ShowWindow(window);
     }
 
     private async void DirectoryList_DragItemsStarting(object sender, DragItemsStartingEventArgs e)

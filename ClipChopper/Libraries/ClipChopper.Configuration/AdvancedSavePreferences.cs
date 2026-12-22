@@ -7,8 +7,6 @@ public sealed class AdvancedSavePreferences
 {
     private readonly SettingsFile _file;
 
-    public RecentSaveFolders RecentFolders { get; private set; } = new();
-
     public AdvancedSavePreferences(AppSettings app, SettingsFile file)
     {
         _file = file;
@@ -20,6 +18,7 @@ public sealed class AdvancedSavePreferences
         return new AdvancedSaveSettings
         {
             OutputExtension = app.UserSettings.Saving.OutputExtension,
+            ShareExtension = app.UserSettings.Saving.ShareExtension,
             OutputFolder = app.UserSettings.Saving.OutputFolder,
             HistoryDirectory = app.UserSettings.Saving.SaveHistoryEnabled ? _file.SettingsDirectory : null,
             Video = app.VideoSettings,
@@ -39,7 +38,7 @@ public sealed class AdvancedSavePreferences
     public bool TrySaveAsDefault(AdvancedSaveDraft draft)
     {
         var settings = draft.Settings;
-        if (!_file.TrySaveProfile(settings))
+        if (settings.EncoderError != null || !_file.TrySaveProfile(settings))
         {
             return false;
         }
@@ -51,6 +50,7 @@ public sealed class AdvancedSavePreferences
             Share = settings.Share,
             OutputFolder = settings.OutputFolder,
             OutputExtension = settings.OutputExtension,
+            ShareExtension = settings.ShareExtension,
         };
         ProfileSaved?.Invoke();
         return true;
@@ -64,7 +64,6 @@ public sealed class AdvancedSavePreferences
             return null;
         }
 
-        RecentFolders = new RecentSaveFolders();
         Settings = CreateSettings(defaults);
         return defaults.UserSettings;
     }

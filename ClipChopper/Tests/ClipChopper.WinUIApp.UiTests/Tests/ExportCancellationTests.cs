@@ -34,10 +34,10 @@ public sealed class ExportCancellationTests
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings with
         {
             HistoryDirectory = user.Path,
-            Video = new VideoSettings(true, "libx264") { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
+            Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
             Share = new ShareSettings(separateFile),
         };
-        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder]);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder.Name]);
         await RunSafety.WaitForEncodersAsync(encoders);
         using var log = new OperationLog(folder.Path);
         var export = new ClipExport(source, settings, false, encoders, log);
@@ -100,24 +100,24 @@ public sealed class ExportCancellationTests
             Assert.Equal(previousFile, File.ReadAllText(destination));
         }
     }
+}
 
-    private sealed class CancelOnProgress(ExportStage stage, CancellationTokenSource stop) : IProgress<ExportProgress>
+file sealed class CancelOnProgress(ExportStage stage, CancellationTokenSource stop) : IProgress<ExportProgress>
+{
+    public bool ReachedEnd { get; private set; }
+
+    public void Report(ExportProgress value)
     {
-        public bool ReachedEnd { get; private set; }
-
-        public void Report(ExportProgress value)
+        if (value.Stage != stage || value.Percent is not double percent)
         {
-            if (value.Stage != stage || value.Percent is not double percent)
-            {
-                return;
-            }
+            return;
+        }
 
-            ReachedEnd |= percent >= 100;
-            // A short stream copy can finish before the first progress update.
-            if (stage == ExportStage.Encoding || ReachedEnd)
-            {
-                stop.Cancel();
-            }
+        ReachedEnd |= percent >= 100;
+        // A short stream copy can finish before the first progress update.
+        if (stage == ExportStage.Encoding || ReachedEnd)
+        {
+            stop.Cancel();
         }
     }
 }

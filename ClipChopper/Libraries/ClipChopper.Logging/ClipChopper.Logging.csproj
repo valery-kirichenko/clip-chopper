@@ -1,7 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="Acolyte.NET" />
     <PackageReference Include="NLog" />
   </ItemGroup>
 

@@ -59,10 +59,11 @@ Use **Mica Alt** for a stronger desktop tint on supported systems. With transpar
 
 ### Check for updates
 
-Open **More > Settings > About** and select **Check for updates**. If a newer stable version is available, **View release** opens its GitHub page.
+Open **More > Settings > About** and select **Check for updates**. **View release** opens the GitHub page of a newer version.
+**Stable** is the default. Choose **Pre-release** to include previews. This channel also offers newer stable versions.
 You choose whether to download and install it.
 
-Turn on **Check GitHub daily** to let a stable build check while the app is open.
+Turn on **Check GitHub daily** for automatic checks while the app is open. Preview builds check automatically only on **Pre-release**.
 Select the version in the editor title bar to open **About**. **Dismiss** hides the notice and clears the result.
 Automatic checks show each new version once. A manual check can show it again.
 The check sends GitHub the app name and exposes your IP address. It sends no recording details.
@@ -121,11 +122,8 @@ If the estimate expires, the editor reports the delay instead of counting down t
 Select **Cancel** beside the progress bar to stop the current export and keep the editor open.
 Wait for **Cancelling** to clear before you save again. If the trim is ready, the status bar names the file that the editor kept.
 
-- In **Advanced Save → Output**, choose the source folder, Videos, Desktop or a recent folder. Use **Browse** for another folder.
-  Recent folders last until you close the editor or reset preferences.
-- Choose **Source folder / Clips** or **Videos / Clips** to use a subfolder. **Preview** shows the path. Only **Save** creates the subfolder.
-  If a recent folder is missing, choose another folder.
-- Select **Save as default** to reuse your choice with Quick Save. **Source folder** follows each recording.
+- To change the destination, open **Advanced Save → Output → Choose folder**. Select **Save as default** to reuse the folder.
+- Select **Use source folder** to save beside each recording again.
 - To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
   In earlier versions, **Save** opens this dialog.
 
