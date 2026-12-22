@@ -5,16 +5,21 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <StackPanel Spacing="10">
-        <TextBlock Text="Output file" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-        <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
+        <TextBlock Text="Output files" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+        <StackPanel x:Name="MainCard" Style="{StaticResource SaveCard}" Padding="16,10">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <CheckBox x:Name="SeparateFile" Content="Write the compressed file separately"/>
-                <ComboBox Grid.Column="1" x:Name="ShareType" MinWidth="118"/>
+                <TextBlock Text="Main file" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" x:Name="ShareType" AutomationProperties.Name="Main file type" Width="160"/>
             </Grid>
             <TextBlock x:Name="ShareHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <CheckBox x:Name="SeparateFile" Content="Also save a trim"/>
         </StackPanel>
-        <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
-            <RadioButtons x:Name="FileTypes" Header="Trim file type" MaxColumns="3"/>
+        <StackPanel x:Name="TrimCard" Style="{StaticResource SaveCard}" Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Text="Trim" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" x:Name="FileTypes" AutomationProperties.Name="Trim file type" Width="160"/>
+            </Grid>
+            <TextBlock x:Name="TrimHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <StackPanel Style="{StaticResource SaveCard}" Padding="16,10">
             <TextBlock Text="Save folder" Style="{ThemeResource BodyStrongTextBlockStyle}"/>

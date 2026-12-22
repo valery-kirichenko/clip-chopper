@@ -255,7 +255,7 @@ public sealed class ShareSaveTests
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.SelectOption("MKV");
+        advanced.SelectVideoValue("FileTypes", "MKV");
         Assert.Contains("marked frame", advanced.ShareHint);
 
         // The MKV trim starts at the preceding keyframe, half a second before this mark.
@@ -309,7 +309,7 @@ public sealed class ShareSaveTests
         {
             var advanced = app.OpenAdvancedSave();
             advanced.SelectTab("Output");
-            advanced.SelectOption("WebM");
+            advanced.SelectVideoValue("FileTypes", "WebM");
             advanced.ToggleSeparateFile();
             advanced.SaveAsDefault();
             Assert.True(app.CloseMainWindow());
@@ -338,21 +338,24 @@ public sealed class ShareSaveTests
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
+        advanced.Capture("output-pair");
         advanced.ToggleSeparateFile();
-        Assert.False(advanced.HasControl("FileTypes"));
+        Assert.False(advanced.ShowsControl("FileTypes"));
 
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
-        Assert.False(advanced.HasControl("FileTypes"));
-        Assert.Contains("cropped MP4", advanced.ShareHint);
+        Assert.False(advanced.ShowsControl("FileTypes"));
+        Assert.Contains("Crop and encode", advanced.ShareHint);
 
         advanced.ToggleSeparateFile();
-        Assert.True(advanced.HasControl("FileTypes"));
-        Assert.Contains("same crop", advanced.ShareHint);
+        Assert.True(advanced.ShowsControl("FileTypes"));
+        Assert.Contains("Crop and encode", advanced.ShareHint);
+        Assert.Contains("Crop and encode", advanced.TrimHint);
+        advanced.Capture("output-pair-crop");
         advanced.ToggleSeparateFile();
 
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
-        Assert.False(advanced.HasControl("FileTypes"));
-        Assert.Contains("only an MP4", advanced.ShareHint);
+        Assert.False(advanced.ShowsControl("FileTypes"));
+        Assert.DoesNotContain("Crop", advanced.ShareHint);
     }
 
     [UiTheory]
@@ -373,12 +376,12 @@ public sealed class ShareSaveTests
         }
         advanced.SelectOption("Keep as is (faster)");
         advanced.SelectTab("Output");
-        Assert.Contains("only the trim", advanced.ShareHint);
+        Assert.Contains("Copy video", advanced.TrimHint);
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
-        Assert.Contains("only the cropped trim", advanced.ShareHint);
-        Assert.False(advanced.HasControl("SeparateFile"));
+        Assert.Contains("Crop and encode", advanced.TrimHint);
+        Assert.False(advanced.ShowsControl("SeparateFile"));
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
-        Assert.Contains("only the trim", advanced.ShareHint);
+        Assert.Contains("Copy video", advanced.TrimHint);
 
         var trim = Save(app, settings);
         Assert.Equal(trim, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
@@ -411,10 +414,17 @@ public sealed class ShareSaveTests
             advanced.SelectTrack(index: 1, count: 2);
         }
 
+        advanced.SelectTab("Output");
+        Assert.False(advanced.ShowsControl("FileTypes"));
+        Assert.Contains("Copy video", advanced.ShareHint);
+        var mix = mode == "Mix selected tracks into one";
+        Assert.Contains(mute ? "No audio" : mix ? "Mix to AAC" : "Keep selected audio tracks", advanced.ShareHint);
+        advanced.Capture(mute ? "output-muted" : mix ? "output-mix" : "output-selected");
+
         advanced.SelectTab("Preview");
         var options = advanced.WaitForText("ShareOptions");
         Assert.Contains("Copy video", options);
-        Assert.Contains(mute ? "No audio" : mode == "Mix selected tracks into one" ? "Mix to AAC" : "1 selected audio track", options);
+        Assert.Contains(mute ? "No audio" : mix ? "Mix to AAC" : "1 selected audio track", options);
         var path = Save(app, settings);
 
         Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));

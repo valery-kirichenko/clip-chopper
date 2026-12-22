@@ -34,7 +34,9 @@ public sealed class ContainerWindowTests
         Assert.Equal("H.264 (CPU)", page.SelectedVideoValue("Encoder"));
         page.Capture("container-mp4-video");
         page.SelectTab("Output");
-        Assert.Contains("only an MP4", page.ShareHint);
+        Assert.Equal("MP4", page.SelectedVideoValue("ShareType"));
+        Assert.False(page.ShowsControl("FileTypes"));
+        Assert.Contains("Mix to AAC", page.ShareHint);
         page.Capture("container-mp4-output");
         page.SelectTab("Preview");
         Assert.Equal("Shared test-clip.mp4", page.WaitForText("ShareName"));

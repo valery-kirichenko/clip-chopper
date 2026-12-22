@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
 using ClipChopper.Domain.Selection;
+using ClipChopper.Editing.Playback;
 using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
@@ -15,6 +16,8 @@ namespace ClipChopper.WinUIApp.AdvancedSave;
 
 public sealed partial class AdvancedSaveOutputPage : Page
 {
+    private IReadOnlyCollection<AudioTrack> _tracks = [];
+
     internal bool IsCropping { get; set; }
 
     public AdvancedSaveOutputPage()
@@ -22,8 +25,10 @@ public sealed partial class AdvancedSaveOutputPage : Page
         InitializeComponent();
     }
 
-    internal void SetOutput(AdvancedSaveDraft draft, WindowId owner, RecentSaveFolders recent)
+    internal void SetOutput(AdvancedSaveDraft draft, WindowId owner, RecentSaveFolders recent,
+        IReadOnlyCollection<AudioTrack> tracks)
     {
+        _tracks = tracks;
         var settings = draft.Settings;
         FileTypes.Items.Add("Same as source");
         FileTypes.SelectedIndex = 0;
@@ -43,19 +48,15 @@ public sealed partial class AdvancedSaveOutputPage : Page
         }
 
         ShowOutput(draft);
+        draft.Changed += (_, _) => ShowOutput(draft);
         ShareType.SelectionChanged += (_, _) =>
         {
             if (ShareType.SelectedIndex >= 0)
             {
                 draft.SetShareExtension(VideoExtension.All[ShareType.SelectedIndex]);
-                ShowOutput(draft);
             }
         };
-        SeparateFile.Click += (_, _) =>
-        {
-            draft.SetShare(new ShareSettings(SeparateFile.IsChecked == true));
-            ShowOutput(draft);
-        };
+        SeparateFile.Click += (_, _) => draft.SetShare(new ShareSettings(SeparateFile.IsChecked == true));
         FileTypes.SelectionChanged += (_, _) =>
         {
             var index = FileTypes.SelectedIndex;
@@ -66,7 +67,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
             VideoExtension? extension = index > 0 ? VideoExtension.All[index - 1] : null;
             draft.SetOutputExtension(extension);
-            ShowOutput(draft);
         };
 
         ShowFolders(settings.OutputFolder, recent);
@@ -77,7 +77,6 @@ public sealed partial class AdvancedSaveOutputPage : Page
             {
                 FolderError.Visibility = Visibility.Collapsed;
                 draft.SetOutputFolder(folder);
-                ShowOutput(draft);
             }
         };
         ChooseFolder.Click += async (_, _) =>
@@ -139,31 +138,35 @@ public sealed partial class AdvancedSaveOutputPage : Page
     internal void ShowShareMode(AdvancedSaveSettings settings)
     {
         var mode = settings.Mode;
-        var audioOnly = !settings.Video.Reencode && mode != SaveMode.Trim;
-        SeparateFile.Content = audioOnly ? "Also save a trim with all audio" : "Write the compressed file separately";
-        AutomationProperties.SetName(ShareType, audioOnly ? "Main file type" : "Compressed file type");
-        SeparateFile.IsEnabled = mode != SaveMode.Trim;
+        MainCard.Visibility = mode == SaveMode.Trim ? Visibility.Collapsed : Visibility.Visible;
+        TrimCard.Visibility = mode == SaveMode.ShareOnly ? Visibility.Collapsed : Visibility.Visible;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
-        FileTypes.IsEnabled = mode != SaveMode.ShareOnly;
-        ShareType.IsEnabled = mode != SaveMode.Trim;
-        var format = settings.ShareExtension.Label;
-        var file = settings.ShareExtension == VideoExtension.WebM ? "a WebM" : $"an {format}";
-        ShareHint.Text = mode switch
+
+        var trimVideo = IsCropping ? "Crop and encode with H.264 (NVIDIA)" : "Copy video";
+        var trimAudio = _tracks.Count == 0 ? "No audio" : "Keep all audio tracks";
+        TrimHint.Text = $"{trimVideo} · {trimAudio}";
+        if (mode == SaveMode.Trim)
         {
-            SaveMode.Trim when IsCropping => "Save only the cropped trim. Crop requires H.264 (NVIDIA).",
-            _ when audioOnly && IsCropping => $"Crop requires H.264 (NVIDIA). Apply the audio choice to the {format}.",
-            _ when audioOnly => $"Copy video to {format} with the selected audio. Video may start at the preceding keyframe.",
-            SaveMode.ShareOnly when IsCropping => $"Save only a cropped {format} from the original marks.",
-            SaveMode.TrimAndShare when IsCropping => $"Apply the same crop to the trim and the {format} from the original marks.",
-            SaveMode.Trim => "Save only the trim. Choose tracks on Audio or re-encode on Video to change the output.",
-            SaveMode.ShareOnly => $"Save only {file} from the original marks.",
-            SaveMode.TrimAndShare => $"Save the trim and {file}. The {format} starts at the marked frame.",
-            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
-        };
-        if (mode != SaveMode.Trim && settings.Audio.Mode == AudioMode.Mix && settings.Audio.StreamIndices is not { Count: 0 })
-        {
-            ShareHint.Text += $" Mix converts audio to {new ContainerRules(settings.ShareExtension).MixFormat}.";
+            return;
         }
+
+        var video = settings.Video.Reencode switch
+        {
+            true when IsCropping => "Crop and encode from the marked frame",
+            true => "Encode from the marked frame",
+            false when IsCropping => trimVideo,
+            false => "Copy video · May start at an earlier keyframe",
+        };
+        var audio = settings.Audio;
+        var sound = audio.Mode switch
+        {
+            _ when _tracks.Count == 0 => "No audio",
+            AudioMode.Copy => trimAudio,
+            _ when audio.StreamIndices is { Count: 0 } => "No audio",
+            AudioMode.Mix => $"Mix to {new ContainerRules(settings.ShareExtension).MixFormat}",
+            _ => "Keep selected audio tracks",
+        };
+        ShareHint.Text = $"{video} · {sound}";
     }
 
     private void ShowOutput(AdvancedSaveDraft draft)

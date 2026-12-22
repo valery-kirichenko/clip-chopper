@@ -354,7 +354,7 @@ public sealed class SettingsWindowTests
         advanced.SelectVideoValue("Encoder", encoder);
         advanced.SelectVideoValue("Bitrate", bitrate);
         advanced.SelectTab("Output");
-        advanced.SelectOption("MKV");
+        advanced.SelectVideoValue("FileTypes", "MKV");
         advanced.SelectVideoValue("ShareType", "MOV");
         Assert.Equal(original, page.Find("QuickSaveProfile").Name);
         advanced.SaveAsDefault();

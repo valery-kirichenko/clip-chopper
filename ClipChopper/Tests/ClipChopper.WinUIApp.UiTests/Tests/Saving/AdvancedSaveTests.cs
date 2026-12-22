@@ -84,11 +84,12 @@ public sealed class AdvancedSaveTests
         Assert.True(advanced.ShowsOnlyHeading(audioHeading, videoHeading));
 
         advanced.SelectTab("Output");
-        Assert.True(advanced.IsOptionSelected("Same as source"));
-        Assert.True(advanced.ShowsOnlyHeading("Output file", audioHeading));
+        Assert.Equal("Same as source", advanced.SelectedVideoValue("FileTypes"));
+        Assert.True(advanced.ShowsOnlyHeading("Output files", audioHeading));
         advanced.Capture("quick-save-output");
-        Assert.Contains("only the trim", advanced.ShareHint);
-        Assert.False(advanced.HasControl("SeparateFile"));
+        Assert.Contains("Copy video", advanced.TrimHint);
+        Assert.False(advanced.ShowsControl("ShareType"));
+        Assert.False(advanced.ShowsControl("SeparateFile"));
         Assert.True(advanced.HasSaveButton);
 
         app.Page.SeekTo(TestClipFixture.StartMs);
@@ -447,9 +448,9 @@ public sealed class AdvancedSaveTests
         {
             var advanced = app.OpenAdvancedSave();
             advanced.SelectTab("Output");
-            Assert.True(advanced.IsOptionSelected("Same as source"));
+            Assert.Equal("Same as source", advanced.SelectedVideoValue("FileTypes"));
             Assert.False(File.Exists(settings.FilePath));
-            advanced.SelectOption(fileType);
+            advanced.SelectVideoValue("FileTypes", fileType);
             advanced.SelectTab("Video");
             advanced.SelectOption("Keep as is (faster)");
             advanced.SaveAsDefault();
@@ -464,7 +465,7 @@ public sealed class AdvancedSaveTests
 
         var restored = restarted.OpenAdvancedSave();
         restored.SelectTab("Output");
-        Assert.True(restored.IsOptionSelected(fileType));
+        Assert.Equal(fileType, restored.SelectedVideoValue("FileTypes"));
     }
 
     [UiFact]
@@ -477,7 +478,7 @@ public sealed class AdvancedSaveTests
         page.Select("SavingTab");
         var advanced = app.OpenAdvancedSave(page);
         advanced.SelectTab("Output");
-        advanced.SelectOption("MKV");
+        advanced.SelectVideoValue("FileTypes", "MKV");
         var file = new SettingsFile(settings.Path);
         var original = file.LoadAsUser();
         page.ShowNames();
@@ -493,7 +494,7 @@ public sealed class AdvancedSaveTests
         page.Select("GeneralTab");
         page.Select("SavingTab");
         Assert.Equal(advanced.Handle, app.OpenAdvancedSave(page).Handle);
-        Assert.True(advanced.IsOptionSelected("MKV"));
+        Assert.Equal("MKV", advanced.SelectedVideoValue("FileTypes"));
     }
 
     [UiFact]
@@ -504,7 +505,7 @@ public sealed class AdvancedSaveTests
         using var app = _clip.OpenInAppWithSettings(settings.Path);
         var advanced = app.OpenAdvancedSave();
         advanced.SelectTab("Output");
-        advanced.SelectOption("MKV");
+        advanced.SelectVideoValue("FileTypes", "MKV");
 
         var current = app.OpenPicker(PickerButton.SaveClip);
         var currentType = current.ReadFileType();
@@ -518,7 +519,7 @@ public sealed class AdvancedSaveTests
         Assert.Contains("*.mp4", selectedType, StringComparison.OrdinalIgnoreCase);
         var reopened = app.OpenAdvancedSave();
         reopened.SelectTab("Output");
-        Assert.True(reopened.IsOptionSelected("Same as source"));
+        Assert.Equal("Same as source", reopened.SelectedVideoValue("FileTypes"));
     }
 
     [UiFact]
