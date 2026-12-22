@@ -23,6 +23,14 @@ public readonly record struct ContainerRules(VideoExtension Container)
 
     public void CheckVideoCopy(string? codecName)
     {
+        if (VideoCopyError(codecName) is { } error)
+        {
+            throw new InvalidOperationException($"{error} Choose another trim file type.");
+        }
+    }
+
+    public string? VideoCopyError(string? codecName)
+    {
         var codec = codecName switch
         {
             "h264" => VideoCodec.H264,
@@ -41,10 +49,7 @@ public readonly record struct ContainerRules(VideoExtension Container)
             "wmv3" => VideoCodec.Wmv3,
             _ => VideoCodec.Unknown,
         };
-        if (!SupportsVideo(codec))
-        {
-            throw new InvalidOperationException($"Cannot copy {codecName ?? "unknown"} video to {Container.Label}. Choose another trim file type.");
-        }
+        return SupportsVideo(codec) ? null : $"Cannot copy {codecName ?? "unknown"} video to {Container.Label}.";
     }
 
     private bool SupportsVideo(VideoCodec codec)

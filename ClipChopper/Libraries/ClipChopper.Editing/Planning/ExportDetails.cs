@@ -50,8 +50,12 @@ internal static class ExportDetails
         {
             var input = share.Input;
             var video = request.Video;
-            var bitrate = video.BitrateKbps * 1000L ?? input.VideoBitrate;
-            if (bitrate is > 0)
+            var bitrate = (video.Reencode ? video.BitrateKbps * 1000L : null) ?? input.VideoBitrate;
+            if (!video.Reencode)
+            {
+                warnings.Add("The copied video can start at the preceding keyframe.");
+            }
+            if (!video.Reencode || bitrate is > 0)
             {
                 var command = ShareEncoder.Build(
                     request.Source,
@@ -63,7 +67,11 @@ internal static class ExportDetails
                 );
                 commands.Add(Command(command));
                 var tracks = plan.Media.AudioStreams.Where(track => request.Audio.Includes(track.Index));
-                if (request.Audio.Mode == AudioMode.Mix && tracks.Any() && input.Container == VideoExtension.WebM)
+                if (bitrate is not > 0)
+                {
+                    warnings.Add("The source video bitrate is unknown. The file size is unavailable.");
+                }
+                else if (request.Audio.Mode == AudioMode.Mix && tracks.Any() && input.Container == VideoExtension.WebM)
                 {
                     warnings.Add("The mix converts audio to Opus. The size estimate excludes the mix.");
                     shareBytes = Estimate(length, bitrate.Value, [], AudioMode.Copy, warnings);
