@@ -9,6 +9,8 @@ public sealed class AdvancedSavePreferences
 {
     private readonly SettingsFile _file;
 
+    public RecentSaveFolders RecentFolders { get; private set; } = new();
+
     public AdvancedSavePreferences(AppSettings app, SettingsFile file)
     {
         _file = file;
@@ -66,6 +68,7 @@ public sealed class AdvancedSavePreferences
             return null;
         }
 
+        RecentFolders = new RecentSaveFolders();
         Settings = CreateSettings(defaults);
         return defaults.UserSettings;
     }

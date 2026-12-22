@@ -12,6 +12,7 @@
         <TextBlock x:Name="PreviewStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         <StackPanel x:Name="Results" Spacing="10" Visibility="Collapsed">
             <TextBlock x:Name="PreviewRange" TextWrapping="Wrap"/>
+            <TextBlock x:Name="PreviewFolder" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
             <StackPanel x:Name="TrimCard" Style="{StaticResource SaveCard}">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="TrimLabel" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
