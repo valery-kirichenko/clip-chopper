@@ -70,7 +70,10 @@ internal sealed class ExportRequest
 
     internal ExportPlan Resolve(IMediaAnalysis media, IReadOnlySet<string> audioEncoders)
     {
-        var trim = Trim == null ? [] : _streams.ForTrim(Trim.Extension, media, Crop != null);
+        var trimStreams = Mode == SaveMode.TrimAndShare
+            ? _streams with { Audio = media.AudioStreams.Select(track => track.Index).ToArray() }
+            : _streams;
+        var trim = Trim == null ? [] : trimStreams.ForTrim(Trim.Extension, media, Crop != null);
         var share = _share == null
             ? null
             : new PlannedShare(_share, ShareInput.FromRecording(media, _settings, _share.Extension, audioEncoders));
