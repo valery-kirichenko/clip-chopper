@@ -38,6 +38,7 @@ public sealed class ContainerRulesTests
             {
                 var error = Assert.Throws<InvalidOperationException>(() => VideoArguments.Build(profile, null, null, container));
                 Assert.Contains(container.Label, error.Message);
+                Assert.Contains(container == VideoExtension.WebM ? "Choose VP9" : "Choose H.264", error.Message);
                 Assert.Throws<InvalidOperationException>(() => rules.CheckVideoCopy(codec));
                 continue;
             }

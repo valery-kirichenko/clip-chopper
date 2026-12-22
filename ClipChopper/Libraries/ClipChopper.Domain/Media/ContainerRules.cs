@@ -17,8 +17,8 @@ public readonly record struct ContainerRules(VideoExtension Container)
 
     public string? EncoderError(VideoEncoder encoder)
     {
-        var choice = Container == VideoExtension.WebM ? "VP9" : "H.264";
-        return SupportsVideo(encoder.Codec) ? null : $"Choose {choice} for {Container.Label} or select another file type.";
+        var choice = Container == VideoExtension.WebM ? VideoEncoder.Vp9 : VideoEncoder.X264;
+        return SupportsVideo(encoder.Codec) ? null : $"Choose {choice.CodecDisplayName} for {Container.Label} or select another file type.";
     }
 
     public void CheckVideoCopy(string? codecName)

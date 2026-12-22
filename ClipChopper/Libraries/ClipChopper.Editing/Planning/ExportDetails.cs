@@ -38,7 +38,7 @@ internal static class ExportDetails
             if (crop != null)
             {
                 var tracks = plan.Media.AudioStreams.Where(track => plan.TrimStreams.Contains(track.Index));
-                trimBytes = Estimate(length, EditorDefaults.CropBitrateKbps * 1000L, tracks, AudioMode.Copy, warnings);
+                trimBytes = Estimate(length, EditorDefaults.CropBitrateKbps * 1000L, tracks, mix: null, warnings);
             }
             else
             {
@@ -71,14 +71,10 @@ internal static class ExportDetails
                 {
                     warnings.Add("The source video bitrate is unknown. The file size is unavailable.");
                 }
-                else if (request.Audio.Mode == AudioMode.Mix && tracks.Any() && input.Container == VideoExtension.WebM)
-                {
-                    warnings.Add("The mix converts audio to Opus. The size estimate excludes the mix.");
-                    shareBytes = Estimate(length, bitrate.Value, [], AudioMode.Copy, warnings);
-                }
                 else
                 {
-                    shareBytes = Estimate(length, bitrate.Value, tracks, request.Audio.Mode, warnings);
+                    ContainerRules? mix = request.Audio.Mode == AudioMode.Mix ? new ContainerRules(input.Container) : null;
+                    shareBytes = Estimate(length, bitrate.Value, tracks, mix, warnings);
                 }
             }
             else
@@ -107,13 +103,17 @@ internal static class ExportDetails
         TimeSpan duration,
         long videoBitrate,
         IEnumerable<AudioStream> tracks,
-        AudioMode mode,
+        ContainerRules? mix,
         List<string> warnings
     )
     {
         var audio = tracks.ToArray();
         var rate = (double)videoBitrate;
-        if (audio.Length > 0 && mode == AudioMode.Mix)
+        if (audio.Length > 0 && mix?.Container == VideoExtension.WebM)
+        {
+            warnings.Add($"The mix converts audio to {mix.Value.MixFormat}. The size estimate excludes the mix.");
+        }
+        else if (audio.Length > 0 && mix is { } rules)
         {
             // FFmpeg's native AAC encoder uses one rate per channel element (aacenc.c).
             var channels = audio[0].Channels;
@@ -123,7 +123,7 @@ internal static class ExportDetails
             }
             else
             {
-                warnings.Add("The size estimate excludes the AAC mix for this channel layout.");
+                warnings.Add($"The size estimate excludes the {rules.MixFormat} mix for this channel layout.");
             }
         }
         else

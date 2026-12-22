@@ -142,7 +142,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
         TrimCard.Visibility = mode == SaveMode.ShareOnly ? Visibility.Collapsed : Visibility.Visible;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
 
-        var trimVideo = IsCropping ? "Crop and encode with H.264 (NVIDIA)" : "Copy video";
+        var trimVideo = IsCropping ? $"Crop and encode with {EditorDefaults.CropEncoder.DisplayName}" : "Copy video";
         var trimAudio = _tracks.Count == 0 ? "No audio" : "Keep all audio tracks";
         TrimHint.Text = $"{trimVideo} · {trimAudio}";
         if (mode == SaveMode.Trim)

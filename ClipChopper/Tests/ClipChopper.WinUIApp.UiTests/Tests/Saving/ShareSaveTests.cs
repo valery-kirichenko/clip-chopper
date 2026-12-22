@@ -349,7 +349,7 @@ public sealed class ShareSaveTests
         advanced.ToggleSeparateFile();
         Assert.True(advanced.ShowsControl("FileTypes"));
         Assert.Contains("Crop and encode", advanced.ShareHint);
-        Assert.Contains("Crop and encode", advanced.TrimHint);
+        Assert.Contains("Crop and encode with H.264 (NVIDIA)", advanced.TrimHint);
         advanced.Capture("output-pair-crop");
         advanced.ToggleSeparateFile();
 
