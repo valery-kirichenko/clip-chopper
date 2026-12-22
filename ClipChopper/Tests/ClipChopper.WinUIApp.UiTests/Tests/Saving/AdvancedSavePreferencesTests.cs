@@ -44,6 +44,22 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void ReusingTheSourceListCannotRestoreAnExcludedTrack()
+    {
+        var draft = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();
+        int[] source = [1, 3];
+        draft.LoadAudioTracks(source);
+        source[1] = 5;
+        draft.SetAudioMode(AudioMode.Selected);
+        Assert.Equal([1, 3], draft.Settings.Audio.StreamIndices);
+
+        int[] selection = [3];
+        draft.SelectAudioTracks(selection);
+        selection[0] = 1;
+        Assert.Equal([3], draft.Settings.Audio.StreamIndices);
+    }
+
+    [Fact]
     public void AudioModesShareTheSelectionUntilTheSourceChanges()
     {
         var draft = new AdvancedSavePreferences(_file.LoadAsUser(), _file).CreateDraft();

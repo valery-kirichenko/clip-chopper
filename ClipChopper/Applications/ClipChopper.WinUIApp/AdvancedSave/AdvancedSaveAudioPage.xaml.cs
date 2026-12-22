@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using ClipChopper.Configuration;
@@ -45,7 +46,7 @@ public sealed partial class AdvancedSaveAudioPage : Page
             UpdateSelectAll();
         }
 
-        int[] SelectedIndices() => Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex).ToArray();
+        IEnumerable<int> SelectedIndices() => Tracks.SelectedItems.Cast<AudioTrack>().Select(track => track.StreamIndex);
 
         void ShowMode()
         {

@@ -35,8 +35,8 @@ public sealed class AdvancedSaveDraft
 
     public AudioMode ActiveAudioMode => _draft.Mode == SaveMode.Trim ? AudioMode.Copy : _draft.Audio.Mode;
 
-    public void LoadAudioTracks(IReadOnlyList<int> streamIndices) =>
-        Update(_draft with { Audio = _draft.Audio with { StreamIndices = streamIndices } });
+    public void LoadAudioTracks(IEnumerable<int> streamIndices) =>
+        Update(_draft with { Audio = WithTracks(streamIndices) });
 
     public void SetAudioMode(AudioMode mode)
     {
@@ -46,11 +46,11 @@ public sealed class AdvancedSaveDraft
         }
     }
 
-    public void SelectAudioTracks(IReadOnlyList<int> streamIndices)
+    public void SelectAudioTracks(IEnumerable<int> streamIndices)
     {
         if (ActiveAudioMode != AudioMode.Copy)
         {
-            ApplyAudioEdit(_draft.Audio with { StreamIndices = streamIndices });
+            ApplyAudioEdit(WithTracks(streamIndices));
         }
     }
 
@@ -65,6 +65,13 @@ public sealed class AdvancedSaveDraft
     public void SetShareExtension(VideoExtension extension) => Update(_draft with { ShareExtension = extension });
 
     public void SetOutputFolder(SaveFolder folder) => Update(_draft with { OutputFolder = folder });
+
+    private AudioSelection WithTracks(IEnumerable<int> indices)
+    {
+        int[] snapshot = [.. indices];
+        // Use the same empty selection as a silent saved profile.
+        return _draft.Audio with { StreamIndices = snapshot.Length == 0 ? Array.Empty<int>() : Array.AsReadOnly(snapshot) };
+    }
 
     private void ApplyAudioEdit(AudioSelection audio) => Update(_draft with
     {
