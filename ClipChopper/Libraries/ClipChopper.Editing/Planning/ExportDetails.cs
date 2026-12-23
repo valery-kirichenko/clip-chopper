@@ -18,6 +18,7 @@ internal static class ExportDetails
         var request = plan.Request;
         var range = request.Range;
         var crop = request.Crop;
+        var video = request.Video;
         var commands = new List<string>();
         var warnings = new List<string>();
         var length = range.Stop - range.Start;
@@ -25,7 +26,7 @@ internal static class ExportDetails
         long? shareBytes = null;
         if (range.Start > TimeSpan.Zero && crop == null)
         {
-            if (plan.Share != null && !request.Video.Reencode)
+            if (plan.Share != null && !video.Reencode)
             {
                 warnings.Add("Copied video can start at the preceding keyframe.");
             }
@@ -59,8 +60,11 @@ internal static class ExportDetails
         if (plan.Share is { } share)
         {
             var input = share.Input;
-            var video = request.Video;
-            var estimate = EstimateMain(length, video, request.Audio, input.Container, plan.Media);
+            if (share.Target is { } target)
+            {
+                video.BitrateKbps = target.Budget.VideoKbps;
+            }
+            var estimate = share.Target?.Estimate ?? EstimateMain(length, video, request.Audio, input.Container, plan.Media);
             if (!video.Reencode || estimate != null)
             {
                 var command = ShareFileEncoder.Build(
@@ -107,7 +111,7 @@ internal static class ExportDetails
         return new ExportPreview(
             plan.Share == null ? SaveMode.Trim : request.Mode,
             range,
-            request.Video,
+            video,
             request.Audio,
             crop,
             request.Trim?.FullPath,

@@ -62,6 +62,76 @@ public sealed class ExportPlanningTests : IDisposable
     }
 
     [Fact]
+    public async Task SizeLimitUsesOneMixedAudioRateAndLeavesTheTrimAlone()
+    {
+        await RunSafety.WaitForEncodersAsync(_encoders);
+        var settings = _settings with
+        {
+            TargetMegabytes = 0.25m,
+            Audio = AudioSelection.ForProfile(AudioMode.Mix),
+            Video = _settings.Video.WithValues("901", "15", "1000"),
+        };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+        var recording = await _source.ReadOutputsAsync();
+
+        var preview = await export.PreviewAsync(_range, _streams, null);
+
+        // Two seconds at 980 kbit/s after the MP4 margin, including one 128 kbit/s mix.
+        Assert.Equal(852, preview.Video.BitrateKbps);
+        Assert.Null(preview.Video.Height);
+        Assert.Null(preview.Video.FrameRate);
+        Assert.Equal(245_000, preview.ShareBytes);
+        Assert.Equal(preview.ShareBytes, recording.EstimateMainFile(settings, _range)?.Bytes);
+        var commands = preview.Commands.Split(Environment.NewLine);
+        Assert.Equal(2, commands.Length);
+        Assert.Contains("-c:v copy", commands[0]);
+        Assert.Contains("-b:v 852k", commands[1]);
+        Assert.Contains("-b:a 128000", commands[1]);
+        Assert.DoesNotContain("scale=", commands[1]);
+        Assert.DoesNotContain("fps=", commands[1]);
+        Assert.Equal(1000, settings.Video.BitrateKbps);
+        Assert.Equal(_clip.ClipPath, Assert.Single(Directory.GetFiles(settings.HistoryDirectory!)));
+    }
+
+    [Fact]
+    public async Task FirstSizeAttemptProtectsTheFileShownInPreview()
+    {
+        await RunSafety.WaitForEncodersAsync(_encoders);
+        using var folder = new TestSettingsFolder();
+        var settings = _settings with
+        {
+            Share = new ShareSettings(false),
+            OutputFolder = SaveFolder.FromPath(folder.Path),
+            TargetMegabytes = 1m,
+        };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+        var writer = new ReplacePendingCopy(folder.Path);
+        var preview = await export.PreviewAsync(_range, _streams, null);
+
+        var save = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, writer));
+
+        Assert.NotNull(save.Error);
+        Assert.NotNull(writer.Replacement);
+        Assert.Contains(writer.Replacement, preview.Commands);
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(writer.Replacement));
+    }
+
+    [Fact]
+    public async Task PreviewAndSaveRejectTheSameUnreachableSizeBeforeWriting()
+    {
+        await RunSafety.WaitForEncodersAsync(_encoders);
+        var settings = _settings with { TargetMegabytes = 0.001m, Audio = AudioSelection.ForProfile(AudioMode.Mix) };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => export.PreviewAsync(_range, _streams, null));
+        var result = await export.SaveAsync(_range, _streams, null, null, null);
+
+        Assert.Contains("32909 bytes", failure.Message);
+        Assert.Equal(failure.Message, result.Error);
+        Assert.Equal(_clip.ClipPath, Assert.Single(Directory.GetFiles(settings.HistoryDirectory!)));
+    }
+
+    [Fact]
     public async Task MainEstimateCountsOnlyOutputTracksAndMatchesPreview()
     {
         await RunSafety.WaitForEncodersAsync(_encoders);

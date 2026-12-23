@@ -27,7 +27,7 @@ public sealed class RecordingOutputs
 
     public FileSizeEstimate? EstimateMainFile(AdvancedSaveSettings settings, EncodingRange range)
     {
-        var video = settings.Video;
+        var video = settings.VideoForExport();
         if (_media.PrimaryVideoStream == null || !settings.Audio.MatchesTracks(_audioIndices) ||
             !video.Reencode || !video.IsValid() || range.Start < TimeSpan.Zero ||
             range.Stop <= range.Start || range.Stop > range.Duration ||
@@ -36,7 +36,19 @@ public sealed class RecordingOutputs
             return null;
         }
 
-        return ExportDetails.EstimateMain(range.Stop - range.Start, video, settings.Audio, settings.ShareExtension, _media);
+        var duration = range.Stop - range.Start;
+        if (settings.TargetMegabytes is decimal limit)
+        {
+            try
+            {
+                return new TargetSizePlan(limit, duration, settings.ShareExtension, settings.Audio, _media).Estimate;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+        return ExportDetails.EstimateMain(duration, video, settings.Audio, settings.ShareExtension, _media);
     }
 
     public OutputSummary Describe(AdvancedSaveSettings settings, ClipStreams streams, bool crop)

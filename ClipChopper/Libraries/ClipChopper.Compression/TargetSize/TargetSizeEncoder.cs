@@ -14,14 +14,9 @@ public sealed class TargetSizeEncoder<TFile> where TFile : class, IEncodedFile
     {
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(encoder);
-        if (budget.VideoKbps is not > 0 || budget.LimitBytes <= 0)
-        {
-            throw new ArgumentException($"Choose a size of at least {budget.MinimumBytes} bytes.", nameof(budget));
-        }
-
         _encoder = encoder;
         _limitBytes = budget.LimitBytes;
-        _initialKbps = budget.VideoKbps.Value;
+        _initialKbps = budget.RequireVideoKbps();
     }
 
     /// <summary>

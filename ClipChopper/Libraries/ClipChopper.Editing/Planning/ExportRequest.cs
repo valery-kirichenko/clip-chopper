@@ -55,7 +55,7 @@ internal sealed class ExportRequest
     internal SaveMode Mode => _settings.Mode;
     internal VideoSettings Video => Crop != null && !_settings.Video.Reencode && Mode != SaveMode.Trim
         ? EditorDefaults.CreateCropVideo()
-        : _settings.Video with { };
+        : _settings.VideoForExport();
     internal AudioSelection Audio => _settings.Audio;
     internal string? HistoryDirectory => _settings.HistoryDirectory;
 
@@ -82,6 +82,10 @@ internal sealed class ExportRequest
         {
             var file = _files.MainFile(_settings);
             share = new PlannedShare(file, ShareInput.FromRecording(media, Video, Audio, file.Extension, audioEncoders));
+            if (_settings.TargetMegabytes is decimal limit)
+            {
+                share = share.ForTargetSize(limit, this, media);
+            }
         }
         return new ExportPlan(this, media, trim?.Streams ?? [], share);
     }
