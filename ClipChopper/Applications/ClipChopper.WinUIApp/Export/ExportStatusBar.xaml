@@ -17,7 +17,7 @@
                 <ContentControl x:Name="StayAction" IsTabStop="False"/>
             </StackPanel>
         </Grid>
-        <TextBlock x:Name="CancelNotice" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
+        <TextBlock x:Name="ExportNotice" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis"/>
         <StackPanel x:Name="ExportPanel" Grid.Column="1" Orientation="Horizontal" Spacing="12"
                     VerticalAlignment="Center" Visibility="Collapsed">

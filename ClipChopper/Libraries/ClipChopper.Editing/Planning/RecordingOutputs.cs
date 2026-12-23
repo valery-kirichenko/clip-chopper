@@ -27,28 +27,59 @@ public sealed class RecordingOutputs
 
     public FileSizeEstimate? EstimateMainFile(AdvancedSaveSettings settings, EncodingRange range)
     {
-        var video = settings.VideoForExport();
-        if (_media.PrimaryVideoStream == null || !settings.Audio.MatchesTracks(_audioIndices) ||
-            !video.Reencode || !video.IsValid() || range.Start < TimeSpan.Zero ||
-            range.Stop <= range.Start || range.Stop > range.Duration ||
-            ShareInput.FormatError(_media, video.Encoder, settings.Audio, settings.ShareExtension) != null)
+        if (settings.TargetMegabytes != null)
+        {
+            return PreviewTargetSize(settings, range).Estimate;
+        }
+        if (MainFileError(settings, range) != null)
         {
             return null;
         }
 
-        var duration = range.Stop - range.Start;
-        if (settings.TargetMegabytes is decimal limit)
+        return ExportDetails.EstimateMain(range.Stop - range.Start, settings.Video, settings.Audio, settings.ShareExtension, _media);
+    }
+
+    private string? MainFileError(AdvancedSaveSettings settings, EncodingRange range)
+    {
+        if (range.Start < TimeSpan.Zero || range.Stop <= range.Start || range.Stop > range.Duration)
         {
-            try
-            {
-                return new TargetSizePlan(limit, duration, settings.ShareExtension, settings.Audio, _media).Estimate;
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
+            return "Choose a range inside the recording.";
         }
-        return ExportDetails.EstimateMain(duration, video, settings.Audio, settings.ShareExtension, _media);
+        var video = settings.VideoForExport();
+        if (!video.Reencode || !video.IsValid())
+        {
+            return "Choose a valid encoder and preset.";
+        }
+        if (_media.PrimaryVideoStream == null || !settings.Audio.MatchesTracks(_audioIndices))
+        {
+            return "Check the selected video and audio tracks.";
+        }
+        return ShareInput.FormatError(_media, video.Encoder, settings.Audio, settings.ShareExtension);
+    }
+
+    public TargetSizePreview PreviewTargetSize(AdvancedSaveSettings settings, EncodingRange range)
+    {
+        if (settings.TargetMegabytes is not decimal limit || limit <= 0)
+        {
+            return new(null, null, "Enter a positive size in MB.");
+        }
+        if (MainFileError(settings, range) is { } error)
+        {
+            return new(null, null, error);
+        }
+        try
+        {
+            var target = new TargetSizePlan(limit, range.Stop - range.Start, settings.ShareExtension, settings.Audio, _media);
+            return new(target.Budget.VideoKbps, target.Estimate, null);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return new(null, null, "Choose a different size for this duration.");
+        }
+        catch (ArgumentException failure)
+        {
+            return new(null, null, failure.Message);
+        }
     }
 
     public OutputSummary Describe(AdvancedSaveSettings settings, ClipStreams streams, bool crop)

@@ -10,6 +10,7 @@ using ClipChopper.Configuration;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.AdvancedSave;
 using ClipChopper.WinUIApp.Export;
+using ClipChopper.WinUIApp.Formatting;
 using ClipChopper.WinUIApp.Settings;
 using ClipChopper.WinUIApp.Startup;
 using ClipChopper.WinUIApp.Updates;
@@ -739,7 +740,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             throw new InvalidOperationException("Open a recording and wait for any active save to finish.");
         }
 
-        if (_advancedSaveWindow.CheckVideo() is { } error)
+        if (_advancedSaveWindow.CheckVideo(saveAs: false) is { } error)
         {
             throw new InvalidOperationException(error);
         }
@@ -756,7 +757,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task SaveAsync(bool saveAs, AdvancedSaveWindow? window)
     {
-        if (window?.CheckVideo() != null)
+        if (window?.CheckVideo(saveAs) != null)
         {
             return;
         }
@@ -878,6 +879,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             if (result.Cancelled)
             {
                 ExportStatus.ShowCancellation(_clip.Source == video ? null : video.Name, result.TrimPath);
+            }
+            if (result.TargetSize is { ExceedsLimit: true } size)
+            {
+                var message = EstimatedSizeLabel.OverLimit(size);
+                ExportStatus.ShowNotice(_clip.Source == video ? message : $"{message} · {video.Name}");
             }
             if (result.UnavailableEncoder is { } encoder)
             {

@@ -62,6 +62,20 @@ public sealed class ExportPlanningTests : IDisposable
     }
 
     [Fact]
+    public async Task TargetSizeRequiresAPresetForTheSelectedEncoder()
+    {
+        var settings = _settings with
+        {
+            TargetMegabytes = 0.25m,
+            Video = _settings.Video with { Preset = "p7" },
+        };
+        var recording = await _source.ReadOutputsAsync();
+
+        Assert.Null(recording.EstimateMainFile(settings, _range));
+        Assert.NotNull(recording.PreviewTargetSize(settings, _range).Error);
+    }
+
+    [Fact]
     public async Task SizeLimitUsesOneMixedAudioRateAndLeavesTheTrimAlone()
     {
         await RunSafety.WaitForEncodersAsync(_encoders);
@@ -126,7 +140,7 @@ public sealed class ExportPlanningTests : IDisposable
         var failure = await Assert.ThrowsAsync<ArgumentException>(() => export.PreviewAsync(_range, _streams, null));
         var result = await export.SaveAsync(_range, _streams, null, null, null);
 
-        Assert.Contains("32909 bytes", failure.Message);
+        Assert.Contains($"{0.032909m} MB", failure.Message);
         Assert.Equal(failure.Message, result.Error);
         Assert.Equal(_clip.ClipPath, Assert.Single(Directory.GetFiles(settings.HistoryDirectory!)));
     }

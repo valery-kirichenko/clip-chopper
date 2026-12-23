@@ -20,6 +20,25 @@ public sealed class AdvancedSavePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void TargetSizeStaysInTheOpenDraftAndAcceptsEitherDecimalSeparator()
+    {
+        var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);
+        var draft = preferences.CreateDraft();
+        draft.SetVideo(draft.Settings.Video with { Reencode = true });
+        draft.SetTargetSize("0,25");
+        Assert.Equal(0.25m, draft.Settings.TargetMegabytes);
+        Assert.False(preferences.TrySaveAsDefault(draft));
+        Assert.Null(preferences.CreateDraft().Settings.TargetMegabytes);
+
+        draft.SetTargetSize("0.25");
+        Assert.Equal(0.25m, draft.Settings.TargetMegabytes);
+        draft.SetTargetSize("1,2.3");
+        Assert.Equal(0m, draft.Settings.TargetMegabytes);
+        draft.SetTargetSize(null);
+        Assert.Null(draft.Settings.TargetMegabytes);
+    }
+
+    [Fact]
     public void OneTimeNamesFollowTheirOwnOutputAndNeverBecomeDefaults()
     {
         var preferences = new AdvancedSavePreferences(_file.LoadAsUser(), _file);

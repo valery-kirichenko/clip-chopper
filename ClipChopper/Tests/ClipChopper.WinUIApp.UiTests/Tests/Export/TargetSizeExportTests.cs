@@ -116,7 +116,7 @@ public sealed class TargetSizeExportTests
 
         var result = await save.SaveAsync(SmallLimit, Marks, mix, crop: null, separateFile: true);
 
-        Assert.Contains("82271 bytes", result.Error);
+        Assert.Contains($"{0.082271m} MB", result.Error);
         Assert.Empty(save.Attempts);
         Assert.Empty(Directory.GetFiles(save.Folder));
         Assert.False(File.Exists(SavedOutput.HistoryPath(save.History)));

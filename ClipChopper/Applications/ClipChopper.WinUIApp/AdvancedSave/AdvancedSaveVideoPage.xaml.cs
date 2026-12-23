@@ -62,6 +62,21 @@ public sealed partial class AdvancedSaveVideoPage : Page
         Resolution.TextChanging += (_, _) => UpdateValues();
         FrameRate.TextChanging += (_, _) => UpdateValues();
         Bitrate.TextChanging += (_, _) => UpdateValues();
+        RateMode.SelectionChanged += (_, _) =>
+        {
+            var target = RateMode.SelectedIndex == 1;
+            TargetFields.Visibility = target ? Visibility.Visible : Visibility.Collapsed;
+            HeightField.Visibility = FrameRateField.Visibility = BitrateField.Visibility =
+                target ? Visibility.Collapsed : Visibility.Visible;
+            draft.SetTargetSize(target ? TargetMegabytes.Text : null);
+        };
+        TargetMegabytes.TextChanging += (_, _) =>
+        {
+            if (RateMode.SelectedIndex == 1)
+            {
+                draft.SetTargetSize(TargetMegabytes.Text);
+            }
+        };
 
         void UpdateValues()
         {
@@ -146,9 +161,12 @@ public sealed partial class AdvancedSaveVideoPage : Page
         var height = video.HeightError();
         var rate = video.FrameRateError();
         var bitrate = video.BitrateError() ?? sourceError;
+        TargetRate.Text = video.BitrateKbps is int kbps ? $"Video · {kbps} kbit/s" : string.Empty;
+        TargetRate.Visibility = video.BitrateKbps == null ? Visibility.Collapsed : Visibility.Visible;
         ShowError(ResolutionError, height);
         ShowError(FrameRateError, rate);
-        ShowError(BitrateError, bitrate);
+        ShowError(BitrateError, RateMode.SelectedIndex == 0 ? bitrate : null);
+        ShowError(TargetError, RateMode.SelectedIndex == 1 && TargetMegabytes.Text.Length > 0 ? bitrate : null);
         var error = height ?? rate ?? bitrate;
         if (crop is { HasPixels: false })
         {
