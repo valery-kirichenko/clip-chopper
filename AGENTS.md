@@ -40,5 +40,5 @@ Use a `vvasilyev/` branch and target `master`. Open an issue first. Use Conventi
 | `question(scope):` | `Discussion`                                       |
 
 - Give each issue one `type:` label, one or two `area:` labels, one `priority:` label and at most one `status:` label.
-- Give each PR one `type:` label, the areas and the milestone of its issues. Omit priority and status. See the [repository labels](https://github.com/valery-kirichenko/clip-chopper/labels).
+- Give each PR one `type:` label, the areas and the milestone of its issues. Omit priority and status. See the [repository labels](https://github.com/StableForge/clip-chopper/labels).
 - Follow the [PR template](.github/pull_request_template.md). End with one `Closes #N` line per issue.

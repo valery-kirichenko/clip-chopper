@@ -25,10 +25,10 @@ public sealed class GitHubReleasesTests
         var request = stub.LastRequest;
         Assert.NotNull(request);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(new Uri("https://api.github.com/repos/valery-kirichenko/clip-chopper/releases/latest"), request.RequestUri);
+        Assert.Equal(new Uri("https://api.github.com/repos/StableForge/clip-chopper/releases/latest"), request.RequestUri);
         Assert.Empty(request.Headers.IfNoneMatch);
         Assert.Equal("2.3.0", first.Version);
-        Assert.Equal(new Uri("https://github.com/valery-kirichenko/clip-chopper/releases/tag/v2.3.0"), first.Page);
+        Assert.Equal(new Uri("https://github.com/StableForge/clip-chopper/releases/tag/v2.3.0"), first.Page);
 
         stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.NotModified));
         var second = await stub.Releases.GetLatestAsync(first);

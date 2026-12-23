@@ -114,7 +114,7 @@ Keep the stop on failure. Do not upload these files automatically.
 [code]: https://code.visualstudio.com/docs/configure/command-line
 [precedence]: https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration-providers#command-line-configuration-provider
 [audit]: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/component-updates/command-line-process-auditing
-[operations]: https://github.com/valery-kirichenko/clip-chopper/issues/144
-[diagnostics]: https://github.com/valery-kirichenko/clip-chopper/issues/145
-[exit]: https://github.com/valery-kirichenko/clip-chopper/issues/243
-[guard]: https://github.com/valery-kirichenko/clip-chopper/issues/247
+[operations]: https://github.com/StableForge/clip-chopper/issues/144
+[diagnostics]: https://github.com/StableForge/clip-chopper/issues/145
+[exit]: https://github.com/StableForge/clip-chopper/issues/243
+[guard]: https://github.com/StableForge/clip-chopper/issues/247

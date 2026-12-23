@@ -9,10 +9,10 @@
 ## Installation
 
 Open [GitHub Releases][releases]. Choose the numbered WinUI installer for Windows x64.
-Run the installer and follow the prompts for dependencies. See [installation and requirements](https://github.com/valery-kirichenko/clip-chopper/wiki/Installation-and-requirements).
+Run the installer and follow the prompts for dependencies. See [installation and requirements](https://github.com/StableForge/clip-chopper/wiki/Installation-and-requirements).
 
 Start the editor without administrator rights so you can drag files from Explorer.
-If you have trouble opening a file, see [known limitations and FAQ](https://github.com/valery-kirichenko/clip-chopper/wiki/Known-limitations-and-FAQ).
+If you have trouble opening a file, see [known limitations and FAQ](https://github.com/StableForge/clip-chopper/wiki/Known-limitations-and-FAQ).
 
 ## FFmpeg
 
@@ -72,7 +72,7 @@ Turn the option off or reset preferences to stop automatic checks. You can still
 
 ### Import settings from 1.5 or 2.0
 
-From version 2.1, Clip Chopper stores [your preferences](https://github.com/valery-kirichenko/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
+From version 2.1, Clip Chopper stores [your preferences](https://github.com/StableForge/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
 To import your previous folder and sort order, close the app. From the repository root, run the [import script](../ClipChopper/Scripts/Copy-RegistrySettings.ps1) once with PowerShell 7.4 or later.
 
 ```powershell
@@ -83,7 +83,7 @@ The script copies only missing values into `UserSettings.Files`. It leaves exist
 
 ## Saving
 
-[Mark the start and end](https://github.com/valery-kirichenko/clip-chopper/wiki/Using-the-app) of one clip.
+[Mark the start and end](https://github.com/StableForge/clip-chopper/wiki/Using-the-app) of one clip.
 
 ### Choose what to keep in version 2.3
 
@@ -176,7 +176,7 @@ To start a new history, move the old file to another name. The app does not add 
 
 ### Share copies from version 2.2
 
-Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/valery-kirichenko/clip-chopper/milestone/9) for the scope of this feature.
+Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/StableForge/clip-chopper/milestone/9) for the scope of this feature.
 Check [GitHub Releases][releases] for available installers.
 
 Open **Advanced Save → Video** and select **Re-encode** to make a compressed MP4.
@@ -231,4 +231,4 @@ If the editor cannot write the log, you can still edit and save.
 For an unhandled exception, Clip Chopper tries to append a report to `%LOCALAPPDATA%\ClipChopper\crash.log`.
 The report can contain local paths. Review it before sharing it.
 
-[releases]: https://github.com/valery-kirichenko/clip-chopper/releases
+[releases]: https://github.com/StableForge/clip-chopper/releases
