@@ -43,7 +43,7 @@ public sealed class AdvancedSavePreferences
     public bool TrySaveAsDefault(AdvancedSaveDraft draft)
     {
         var settings = draft.Settings;
-        if (settings.EncoderError != null || !_file.TrySaveProfile(settings))
+        if (settings.TargetMegabytes != null || settings.EncoderError != null || !_file.TrySaveProfile(settings))
         {
             return false;
         }

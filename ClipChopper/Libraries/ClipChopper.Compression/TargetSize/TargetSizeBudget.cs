@@ -7,14 +7,15 @@ namespace ClipChopper.Compression.TargetSize;
 
 public sealed record TargetSizeBudget(long LimitBytes, long MinimumBytes, int? VideoKbps)
 {
-    private const int BytesPerMegabyte = 1_000_000;
+    public const int BytesPerMegabyte = 1_000_000;
     private const int BitsPerKilobit = 1_000;
 
     public int RequireVideoKbps()
     {
         if (VideoKbps is not > 0 || LimitBytes <= 0)
         {
-            throw new ArgumentException($"Choose a size of at least {MinimumBytes} bytes.");
+            var minimum = (decimal)MinimumBytes / BytesPerMegabyte;
+            throw new ArgumentException($"Choose a size of at least {minimum:0.######} MB.");
         }
         return VideoKbps.Value;
     }

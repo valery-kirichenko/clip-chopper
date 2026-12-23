@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Output;
@@ -23,6 +24,7 @@ public sealed class AdvancedSaveDraft
 
     public AdvancedSaveSettings Settings => _draft with
     {
+        TargetMegabytes = _draft.Video.Reencode ? _draft.TargetMegabytes : null,
         Naming = _preferences.Settings.Naming,
         HistoryDirectory = _preferences.Settings.HistoryDirectory,
     };
@@ -32,6 +34,20 @@ public sealed class AdvancedSaveDraft
     public void SetEncoder(VideoEncoder encoder) => SetVideo(_draft.Video.WithEncoder(encoder, _draft.Presets));
 
     public void SetVideo(VideoSettings video) => Update(_draft with { Video = video });
+
+    public void SetTargetSize(string? text)
+    {
+        // Only bitrate mode clears the target. An unfinished edit must not fall back to bitrate.
+        decimal? limit = null;
+        if (text != null)
+        {
+            var input = text.Trim().Replace(',', '.');
+            limit = decimal.TryParse(input, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+                ? value
+                : 0;
+        }
+        Update(_draft with { TargetMegabytes = limit });
+    }
 
     public AudioMode ActiveAudioMode => _draft.Mode == SaveMode.Trim ? AudioMode.Copy : _draft.Audio.Mode;
 
