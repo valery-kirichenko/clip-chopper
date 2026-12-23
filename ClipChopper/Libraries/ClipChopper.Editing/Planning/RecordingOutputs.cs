@@ -87,49 +87,52 @@ public sealed class RecordingOutputs
         var trimType = settings.OutputExtension ?? _sourceType;
         if (settings.Mode != SaveMode.ShareOnly)
         {
-            var trim = TryTrim(trimType);
-            if (trim == null)
+            try
             {
-                var formats = VideoExtension.All.Where(type => TryTrim(type) != null).Select(type => type.Label);
-                return Incompatible("trim", formats);
+                var trim = PlannedTrim.Create(settings, streams, _media, trimType, crop);
+                if (settings.Mode == SaveMode.Trim || trim.DuplicatesMain)
+                {
+                    return new OutputSummary(1, trim.DuplicatesMain, null);
+                }
             }
-            if (settings.Mode == SaveMode.Trim || trim.DuplicatesMain)
+            catch (InvalidOperationException failure)
             {
-                return new OutputSummary(1, trim.DuplicatesMain, null);
+                var formats = VideoExtension.All.Where(CanTrim).Select(type => type.Label);
+                return Incompatible("trim", formats, failure.Message);
             }
         }
 
         var video = settings.Video;
         var encoder = video.Reencode ? video.Encoder : crop ? EditorDefaults.CropEncoder : null;
-        if (ShareInput.FormatError(_media, encoder, settings.Audio, settings.ShareExtension) != null)
+        if (ShareInput.FormatError(_media, encoder, settings.Audio, settings.ShareExtension) is { } error)
         {
             var formats = VideoExtension.All
                 .Where(type => ShareInput.FormatError(_media, encoder, settings.Audio, type) == null)
                 .Select(type => type.Label);
-            return Incompatible("main file", formats);
+            return Incompatible("main file", formats, error);
         }
         return new OutputSummary(settings.Mode == SaveMode.TrimAndShare ? 2 : 1, false, null);
 
-        PlannedTrim? TryTrim(VideoExtension type)
+        bool CanTrim(VideoExtension type)
         {
             try
             {
-                return PlannedTrim.Create(settings, streams, _media, type, crop);
+                PlannedTrim.Create(settings, streams, _media, type, crop);
+                return true;
             }
             catch (InvalidOperationException)
             {
-                // Save reports the exact stream error. The draft can still offer other formats.
-                return null;
+                return false;
             }
         }
     }
 
-    private static OutputSummary Incompatible(string file, IEnumerable<string> formats)
+    private static OutputSummary Incompatible(string file, IEnumerable<string> formats, string error)
     {
         var choices = string.Join(", ", formats);
         var message = choices.Length == 0
             ? $"No supported format can save the {file} with these tracks."
             : $"Supported formats for the {file}: {choices}.";
-        return new OutputSummary(null, false, message);
+        return new OutputSummary(null, false, error) { FormatHint = message };
     }
 }

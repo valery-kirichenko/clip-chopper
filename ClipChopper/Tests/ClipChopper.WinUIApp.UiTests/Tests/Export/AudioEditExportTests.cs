@@ -128,7 +128,8 @@ public sealed class AudioEditExportTests : IDisposable
 
         var summary = (await _source.ReadOutputsAsync()).Describe(settings, _streams, crop: false);
         Assert.Null(summary.FileCount);
-        Assert.Contains("MP4", summary.FormatError);
+        Assert.Contains("MP4", summary.FormatHint);
+        Assert.Equal(error.Message, summary.FormatError);
         Assert.Contains("Cannot copy h264 video to WebM", error.Message);
         Assert.Equal(error.Message, result.Error);
         Assert.Null(result.TrimPath);

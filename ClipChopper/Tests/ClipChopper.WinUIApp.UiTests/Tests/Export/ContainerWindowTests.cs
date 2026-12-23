@@ -1,4 +1,5 @@
 using System.Drawing;
+using ClipChopper.Configuration;
 using ClipChopper.WinUIApp.UiTests.Driver;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using ClipChopper.WinUIApp.UiTests.Platform;
@@ -48,6 +49,134 @@ public sealed class ContainerWindowTests
     }
 
     [UiFact]
+    public void SaveReadsTheRecordingAgainAfterTheProbeRecovers()
+    {
+        using var settings = new FFmpegTestFolder();
+        File.WriteAllText(settings.ConfigPath, Profile);
+        settings.Install();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = settings.LaunchSetup(clip);
+        app.Page.WaitUntilOpened(UiTiming.Timeout);
+        app.Page.WaitUntilAudioTracksLoaded(UiTiming.Timeout);
+        var tool = Path.Combine(settings.Bin, AppConstants.FFprobeExecutable);
+        AdvancedSavePage page;
+        using (File.Open(tool, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            page = app.OpenAdvancedSave();
+            page.SelectVideoValue("Bitrate", "Source");
+            Retry.WhileFalse(
+                () => page.WaitForText("BitrateError").Contains("unknown"),
+                UiTiming.Timeout,
+                UiTiming.PollInterval,
+                throwOnTimeout: true
+            );
+        }
+        page.SelectVideoValue("Bitrate", "2500");
+        page.TrySave();
+        Retry.WhileFalse(
+            () => !OwnedDialogFinder.IsOpen(page.Handle) ||
+                app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseButton")) != null,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        if (OwnedDialogFinder.IsOpen(page.Handle))
+        {
+            app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseButton"))?.Patterns.Invoke.Pattern.Invoke();
+            Assert.Fail("Save reused the failed probe after FFprobe became available.");
+        }
+        CheckExport(app, clip, "mp4", "h264", "aac");
+    }
+
+    [UiFact]
+    public void IncompatibleMainFileKeepsTheDraftForAnotherSaveAs()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, Profile);
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var page = app.OpenAdvancedSave();
+        page.SelectVideoValue("Bitrate", "1045");
+        page.SelectTab("Output");
+        page.SelectVideoValue("ShareStem", "Edited");
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".webm");
+        picker.SaveAs(Path.Combine(settings.Path, "wrong.webm"));
+
+        CheckRejectedFormat(app, page, "incompatible-main");
+        Assert.Equal("Edited", page.SelectedVideoValue("ShareStem"));
+        Assert.Equal("MP4", page.SelectedVideoValue("ShareType"));
+        page.SelectTab("Video");
+        Assert.Equal("1045", page.SelectedVideoValue("Bitrate"));
+        var path = Path.Combine(settings.Path, "second.mp4");
+        picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".mp4");
+        picker.SaveAs(path);
+        Retry.WhileFalse(
+            () => File.Exists(path) && app.Page.SaveButton.IsEnabled,
+            TimeSpan.FromSeconds(45),
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
+        Assert.Empty(Directory.GetFiles(settings.Path, "*.webm"));
+        using var media = Probe(path);
+        Assert.Equal(2, media.RootElement.GetProperty("streams").GetArrayLength());
+    }
+
+    [UiFact]
+    public void IncompatibleTrimKeepsTheDraftForSaveAndSaveAs()
+    {
+        using var settings = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var page = app.OpenAdvancedSave();
+        page.SelectTab("Output");
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".webm");
+        picker.SaveAs(Path.Combine(settings.Path, "wrong.webm"));
+
+        CheckRejectedFormat(app, page, "incompatible-trim-picker");
+        Assert.Empty(Directory.GetFiles(settings.Path, "*.webm"));
+        page.SelectVideoValue("FileTypes", "WebM");
+        Assert.Contains("MP4", page.WaitForText("OutputNotice"));
+        page.TrySave();
+        CheckRejectedFormat(app, page, "incompatible-trim");
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(clip.ClipPath)!, "*.webm"));
+    }
+
+    private static void CheckRejectedFormat(ClipChopperApp app, AdvancedSavePage page, string capture)
+    {
+        Retry.WhileFalse(
+            () => !OwnedDialogFinder.IsOpen(page.Handle) || page.ShowsSaveStatus,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true,
+            ignoreException: true
+        );
+        if (!OwnedDialogFinder.IsOpen(page.Handle))
+        {
+            var close = Retry.WhileNull(
+                () => app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseButton")),
+                UiTiming.Timeout,
+                UiTiming.PollInterval,
+                throwOnTimeout: false
+            ).Result;
+            try
+            {
+                app.Capture(capture).Dispose();
+            }
+            finally
+            {
+                close?.Patterns.Invoke.Pattern.Invoke();
+            }
+            Assert.Fail("An incompatible format must leave Advanced Save open.");
+        }
+        page.Capture(capture);
+        Assert.Contains("WebM", page.WaitForText("SaveStatus"));
+    }
+
+    [UiFact]
     public void WebMRejectsAnIncompatibleDefaultAndSavesTheCorrectedVp9Mix()
     {
         using var settings = new TestSettingsFolder();
@@ -78,29 +207,10 @@ public sealed class ContainerWindowTests
         page.Capture("container-webm-invalid-preview");
         page.SelectTab("Output");
         page.TrySave();
-        Retry.WhileFalse(
-            () => !OwnedDialogFinder.IsOpen(page.Handle) || page.ShowsSaveStatus,
-            UiTiming.Timeout,
-            UiTiming.PollInterval,
-            throwOnTimeout: true,
-            ignoreException: true
-        );
-        if (!OwnedDialogFinder.IsOpen(page.Handle))
-        {
-            // Close an unexpected error dialog so a regression cannot block editor shutdown.
-            var close = Retry.WhileNull(
-                () => app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseButton")),
-                UiTiming.Timeout,
-                UiTiming.PollInterval,
-                throwOnTimeout: false
-            ).Result;
-            close?.Patterns.Invoke.Pattern.Invoke();
-            Assert.Fail("An incompatible encoder must leave the export draft open.");
-        }
+        CheckRejectedFormat(app, page, "container-webm-invalid-save");
         Assert.Equal(error, page.WaitForText("SaveStatus"));
         Assert.Equal("WebM", page.SelectedVideoValue("ShareType"));
         Assert.Equal(original, File.ReadAllText(settings.FilePath));
-        page.Capture("container-webm-invalid-save");
         page.SelectTab("Video");
         Assert.Equal(error, page.VideoOptions);
         page.Capture("container-webm-invalid-video");

@@ -96,27 +96,64 @@ public sealed partial class AdvancedSaveWindow : Window
         SaveStatus.Visibility = Visibility.Visible;
     }
 
-    internal bool CheckPickedFormat(string path)
+    internal async Task<bool> CheckOutputsAsync(string? pickedPath)
     {
-        var settings = Draft.Settings;
-        if (settings.Mode == SaveMode.ShareOnly && settings.TargetMegabytes != null &&
-            VideoExtension.FromSuffix(Path.GetExtension(path)) is { } picked)
+        if (_outputs is { IsFaulted: true } or { IsCanceled: true })
         {
-            var target = PreviewTarget(settings with { ShareExtension = picked });
-            if (target.Error != null)
+            _outputs = null;
+            UpdateVideo();
+        }
+        if (_outputs is not { } probe)
+        {
+            return false;
+        }
+        RecordingOutputs outputs;
+        try
+        {
+            outputs = await probe;
+        }
+        catch (Exception) when (probe != _outputs)
+        {
+            return false;
+        }
+        if (probe != _outputs || _streams == null)
+        {
+            return false;
+        }
+        if (pickedPath == null && OutputPage.HasNameError)
+        {
+            Pages.SelectedItem = OutputTab;
+            return false;
+        }
+
+        var settings = Draft.Settings;
+        if (pickedPath != null)
+        {
+            if (VideoExtension.FromSuffix(Path.GetExtension(pickedPath)) is not { } picked)
             {
-                ShowStatus($"{picked.Label}: {target.Error}");
+                ShowStatus("Choose a supported video file type.");
+                return false;
+            }
+            settings = settings.Mode == SaveMode.ShareOnly
+                ? settings with { ShareExtension = picked }
+                : settings with { OutputExtension = picked };
+            if (settings.Mode == SaveMode.ShareOnly && settings.TargetMegabytes != null &&
+                PreviewTarget(settings).Error is { } error)
+            {
+                ShowStatus($"{picked.Label}: {error}");
                 return false;
             }
         }
-        if (settings.Mode != SaveMode.TrimAndShare || !OutputPage.HasInvalidMainName)
+
+        var summary = outputs.Describe(settings, _streams, OutputPage.Crop != null);
+        if (summary.FormatError is { } reason)
         {
-            return true;
+            ShowStatus(reason);
+            return false;
         }
 
         // A different trim format in Save as can bring the second file back.
-        if (VideoExtension.FromSuffix(Path.GetExtension(path)) is { } type &&
-            DescribeOutputs(settings with { OutputExtension = type }) is { Duplicate: true })
+        if (summary.FileCount != 2 || !OutputPage.HasInvalidMainName)
         {
             return true;
         }
