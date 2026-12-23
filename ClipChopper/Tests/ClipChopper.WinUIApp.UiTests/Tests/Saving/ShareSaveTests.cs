@@ -115,7 +115,7 @@ public sealed class ShareSaveTests
         Assert.Equal([true, true, true], advanced.SelectedTracks(3));
         advanced.SelectTab("Preview");
         var fullMix = advanced.WaitForText("ShareOptions");
-        Assert.Contains("Selected tracks: 3", fullMix);
+        Assert.Contains("Source audio tracks 1, 2, 3", fullMix);
         advanced.SelectTab("Audio");
         advanced.ToggleAllTracks();
         Assert.Equal([false, false, false], advanced.SelectedTracks(3));
@@ -139,22 +139,29 @@ public sealed class ShareSaveTests
         var separate = advanced.SelectedTracks(3);
         advanced.SelectTab("Preview");
         var separatePreview = advanced.WaitForText("ShareOptions");
+        Assert.Equal("Trim · MKV", advanced.WaitForText("TrimLabel"));
+        Assert.Contains("Source audio tracks 1, 2, 3", advanced.WaitForText("TrimOptions"));
+        Assert.Equal("Main file · MP4", advanced.WaitForText("ShareLabel"));
+        Assert.Contains("Source audio tracks 1, 3", separatePreview);
+        Assert.DoesNotContain("Mix", separatePreview);
+        advanced.Capture("preview-separate");
         advanced.SelectTab("Audio");
         advanced.SelectOption("Keep as is");
         advanced.Capture("audio-original");
         Assert.False(advanced.ShowsTracks);
         advanced.SelectTab("Preview");
-        Assert.Contains("Copy all audio", advanced.WaitForText("ShareOptions"));
+        Assert.Contains("Source audio tracks 1, 2, 3", advanced.WaitForText("ShareOptions"));
         advanced.SelectTab("Audio");
         advanced.SelectOption(mix);
         advanced.Capture("audio-restored");
         Assert.Equal([true, false, true], separate);
-        Assert.Contains("2 selected audio tracks", separatePreview);
         Assert.Equal(separate, advanced.SelectedTracks(3));
         advanced.SelectTab("Preview");
-        Assert.Contains("Mix to AAC", advanced.WaitForText("ShareOptions"));
+        Assert.Contains("Source audio tracks 1, 3 · Mix to AAC", advanced.WaitForText("ShareOptions"));
+        advanced.Capture("preview-mixed");
         advanced.ShowCommands();
         Assert.Contains("[0:0][0:2]amix=inputs=2", advanced.WaitForText("Commands"));
+        advanced.Capture("preview-commands");
 
         var trim = Save(app, settings, "selected.mkv");
         using var original = Probe(trim);
@@ -505,7 +512,7 @@ public sealed class ShareSaveTests
         advanced.SelectTab("Preview");
         var options = advanced.WaitForText("ShareOptions");
         Assert.Contains("Copy video", options);
-        Assert.Contains(mute ? "No audio" : mix ? "Mix to AAC" : "1 selected audio track", options);
+        Assert.Contains(mute ? "No audio" : mix ? "Mix to AAC" : "Source audio track 2", options);
         var path = Save(app, settings);
 
         Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
@@ -553,6 +560,7 @@ public sealed class ShareSaveTests
         page.SelectOption("Keep as is");
         page.SelectTab("Preview");
         Assert.Equal($"Trimmed {Path.GetFileName(silent)}", page.WaitForText("TrimName"));
+        Assert.Contains("No audio", page.WaitForText("TrimOptions"));
     }
 
     private static void WriteCpuProfile(TestSettingsFolder settings)

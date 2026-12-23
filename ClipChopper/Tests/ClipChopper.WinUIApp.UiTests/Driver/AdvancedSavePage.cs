@@ -151,7 +151,16 @@ public sealed class AdvancedSavePage
         ).Result?.IsEnabled == true;
     }
 
-    public void ShowCommands() => VideoControl("ShowCommands").Patterns.Toggle.Pattern.Toggle();
+    public void ShowCommands()
+    {
+        VideoControl("ShowCommands").Patterns.ExpandCollapse.Pattern.Expand();
+        WaitForText("Commands");
+        var scroll = VideoControl("PageScroll").Patterns.Scroll.Pattern;
+        if (scroll.VerticallyScrollable.Value)
+        {
+            scroll.SetScrollPercent(-1, 100);
+        }
+    }
 
     public string WaitForText(string id)
     {
