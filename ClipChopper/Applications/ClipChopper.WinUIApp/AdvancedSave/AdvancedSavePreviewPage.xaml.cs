@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using ClipChopper.Configuration;
+using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using ClipChopper.WinUIApp.Formatting;
@@ -19,14 +21,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
     {
         InitializeComponent();
         RefreshPreview.Click += async (_, _) => await RefreshAsync();
-        ShowCommands.Click += (_, _) =>
-        {
-            CommandPanel.Visibility = ShowCommands.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-            if (CommandPanel.Visibility == Visibility.Visible)
-            {
-                CommandPanel.StartBringIntoView();
-            }
-        };
+        ShowCommands.Expanding += (_, _) => ShowCommands.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 });
     }
 
     internal void SetPreview(Func<Task<ExportPreview>> preview) => _preview = preview;
@@ -86,42 +81,35 @@ public sealed partial class AdvancedSavePreviewPage : Page
         TrimCard.Visibility = preview.TrimPath == null ? Visibility.Collapsed : Visibility.Visible;
         if (preview.TrimPath is { } trim)
         {
-            TrimLabel.Text = preview.Crop == null ? "Trim" : "Cropped video";
+            TrimLabel.Text = FileLabel("Trim", trim);
             TrimName.Text = Path.GetFileName(trim);
             TrimSize.Text = EstimatedSizeLabel.Format(preview.TrimBytes);
-            TrimOptions.Text = preview.Crop is { } crop
-                ? $"{crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder.Name} · {EditorDefaults.CropBitrateKbps} kb/s"
-                : "Copy video and audio without re-encoding";
+            var video = preview.Crop is { } crop
+                ? $"Crop {crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder.Name} · {EditorDefaults.CropBitrateKbps} kb/s"
+                : "Copy video";
+            TrimOptions.Text = $"{video} · {AudioLabel(preview.TrimAudioTracks, null)}";
         }
 
         ShareCard.Visibility = preview.SharePath == null ? Visibility.Collapsed : Visibility.Visible;
         if (preview.SharePath is { } share)
         {
             var video = preview.Video;
-            var source = "Original marks";
-            if (preview.Crop is { } area)
-            {
-                source += $" · Crop {area.Width:0} × {area.Height:0}";
-            }
-            var height = video.Height is int h ? $"{h}p" : "Source height";
-            var fps = video.FrameRate is int rate ? $"{rate} fps" : "Source fps";
-            var bitrate = video.BitrateKbps is int kbps ? $"{kbps} kb/s" : "Source bitrate";
-            var audio = preview.Audio.Mode switch
-            {
-                _ when preview.AudioTrackCount == 0 => "No audio",
-                AudioMode.Copy => "Copy all audio",
-                AudioMode.Mix when preview.Audio.StreamIndices == null => $"Mix to {preview.MixFormat}",
-                _ when preview.Audio.StreamIndices is not { Count: > 0 } => "No audio",
-                AudioMode.Mix => $"Mix to {preview.MixFormat} · Selected tracks: {preview.Audio.StreamIndices.Count}",
-                _ when preview.Audio.StreamIndices.Count == 1 => "1 selected audio track",
-                _ => $"{preview.Audio.StreamIndices.Count} selected audio tracks",
-            };
+            var audio = AudioLabel(preview.ShareAudioTracks, preview.Audio.Mode == AudioMode.Mix ? preview.MixFormat : null);
             ShareName.Text = Path.GetFileName(share);
             ShareSize.Text = EstimatedSizeLabel.Format(preview.ShareBytes);
-            ShareLabel.Text = video.Reencode ? "Compressed video" : "Main file";
-            ShareOptions.Text = video.Reencode
-                ? $"{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}"
-                : $"Copy video · {audio}";
+            ShareLabel.Text = FileLabel("Main file", share);
+            if (video.Reencode)
+            {
+                var crop = preview.Crop is { } area ? $"Crop {area.Width:0} × {area.Height:0} · " : string.Empty;
+                var height = video.Height is int h ? $"{h}p" : "Source height";
+                var fps = video.FrameRate is int rate ? $"{rate} fps" : "Source fps";
+                var bitrate = video.BitrateKbps is int kbps ? $"{kbps} kb/s" : "Source bitrate";
+                ShareOptions.Text = $"{crop}{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{audio}";
+            }
+            else
+            {
+                ShareOptions.Text = $"Copy video · {audio}";
+            }
         }
 
         var fallback = preview.UsedCreationTime ? "No timestamp in the name. Using the file creation time. " : string.Empty;
@@ -129,7 +117,19 @@ public sealed partial class AdvancedSavePreviewPage : Page
         PreviewNote.Visibility = string.IsNullOrEmpty(PreviewNote.Text) ? Visibility.Collapsed : Visibility.Visible;
         Commands.Text = preview.Commands;
         ShowCommands.Visibility = string.IsNullOrEmpty(preview.Commands) ? Visibility.Collapsed : Visibility.Visible;
-        CommandPanel.Visibility = ShowCommands.IsChecked == true && preview.Commands.Length > 0
-            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string FileLabel(string title, string path) =>
+        VideoExtension.FromSuffix(Path.GetExtension(path)) is { } type ? $"{title} · {type.Label}" : title;
+
+    private static string AudioLabel(IReadOnlyList<int> tracks, string? mixFormat)
+    {
+        if (tracks.Count == 0)
+        {
+            return "No audio";
+        }
+
+        var source = tracks.Count == 1 ? $"Source audio track {tracks[0]}" : $"Source audio tracks {string.Join(", ", tracks)}";
+        return mixFormat == null ? source : $"{source} · Mix to {mixFormat}";
     }
 }

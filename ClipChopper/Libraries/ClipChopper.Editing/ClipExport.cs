@@ -138,23 +138,7 @@ public sealed class ClipExport
             throw new InvalidOperationException("The selection changed. Refresh the preview.");
         }
 
-        var details = ExportDetails.Describe(plan);
-        return new ExportPreview(
-            plan.Share == null ? SaveMode.Trim : request.Mode,
-            request.Range,
-            request.Video,
-            request.Audio,
-            request.Crop,
-            request.Trim?.FullPath,
-            plan.Share?.File.FullPath,
-            details.TrimBytes,
-            details.ShareBytes,
-            request.Trim?.UsedCreationTime == true || plan.Share?.File.UsedCreationTime == true,
-            details.Commands,
-            details.Warning,
-            plan.Media.AudioStreams.Count,
-            plan.Share == null ? null : new ContainerRules(plan.Share.File.Extension).MixFormat
-        );
+        return ExportDetails.Describe(plan);
     }
 
     public Task<ExportResult> SaveAsync(

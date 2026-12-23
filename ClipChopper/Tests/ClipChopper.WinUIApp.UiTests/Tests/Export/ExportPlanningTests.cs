@@ -225,6 +225,9 @@ public sealed class ExportPlanningTests : IDisposable
         var stem = Path.GetFileNameWithoutExtension(_clip.ClipPath);
         Assert.Equal($"{stem} (1).mp4", Path.GetFileName(saved.TrimPath));
         Assert.Equal($"{stem} (2).mp4", Path.GetFileName(saved.SharePath));
+        Assert.Contains("keyframe", preview.Warning);
+        Assert.Equal([1, 2], preview.TrimAudioTracks);
+        Assert.Equal([2], preview.ShareAudioTracks);
         var commands = preview.Commands.Split(Environment.NewLine);
         Assert.Equal(2, commands.Length);
         Assert.Contains("-map 0:1", commands[0]);
@@ -252,6 +255,7 @@ public sealed class ExportPlanningTests : IDisposable
         var streams = _streams with { Audio = [1] };
 
         // Act.
+        var preview = await export.PreviewAsync(_range, streams, null);
         var saved = await RunSafety.WaitForSaveAsync(
             export.SaveAsync(_range, streams, null, null, progress: null)
         );
@@ -260,6 +264,9 @@ public sealed class ExportPlanningTests : IDisposable
         Assert.Null(saved.Error);
         Assert.Null(saved.SharePath);
         Assert.NotNull(saved.TrimPath);
+        Assert.Equal([1], preview.TrimAudioTracks);
+        Assert.Empty(preview.ShareAudioTracks);
+        Assert.Contains("keyframe", preview.Warning);
         using var trim = ClipProbe.Probe(saved.TrimPath);
         Assert.Equal(2, trim.RootElement.GetProperty("streams").GetArrayLength());
         ClipProbe.AssertAudioTones(saved.TrimPath, 0, 440);

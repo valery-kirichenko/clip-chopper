@@ -11,11 +11,9 @@ using FFMpegCore;
 
 namespace ClipChopper.Editing.Planning;
 
-internal sealed record ExportDetailsResult(long? TrimBytes, long? ShareBytes, string Commands, string? Warning);
-
 internal static class ExportDetails
 {
-    internal static ExportDetailsResult Describe(ExportPlan plan)
+    internal static ExportPreview Describe(ExportPlan plan)
     {
         var request = plan.Request;
         var range = request.Range;
@@ -25,6 +23,17 @@ internal static class ExportDetails
         var length = range.Stop - range.Start;
         long? trimBytes = null;
         long? shareBytes = null;
+        if (range.Start > TimeSpan.Zero && crop == null)
+        {
+            if (plan.Share != null && !request.Video.Reencode)
+            {
+                warnings.Add("Copied video can start at the preceding keyframe.");
+            }
+            else if (request.Trim != null)
+            {
+                warnings.Add("The trim can start at the preceding keyframe.");
+            }
+        }
         if (request.Trim is { } trimFile)
         {
             var trim = ClipTrimmer.Build(
@@ -52,10 +61,6 @@ internal static class ExportDetails
             var input = share.Input;
             var video = request.Video;
             var estimate = EstimateMain(length, video, request.Audio, input.Container, plan.Media);
-            if (!video.Reencode)
-            {
-                warnings.Add("The copied video can start at the preceding keyframe.");
-            }
             if (!video.Reencode || estimate != null)
             {
                 var command = ShareFileEncoder.Build(
@@ -82,11 +87,39 @@ internal static class ExportDetails
             }
         }
 
-        return new ExportDetailsResult(
+        // Audio labels count audio tracks from one, independently of video and subtitle stream IDs.
+        var trimTracks = new List<int>();
+        var shareTracks = new List<int>();
+        var number = 0;
+        foreach (var track in plan.Media.AudioStreams)
+        {
+            number++;
+            if (plan.TrimStreams.Contains(track.Index))
+            {
+                trimTracks.Add(number);
+            }
+            if (plan.Share != null && request.Audio.Includes(track.Index))
+            {
+                shareTracks.Add(number);
+            }
+        }
+
+        return new ExportPreview(
+            plan.Share == null ? SaveMode.Trim : request.Mode,
+            range,
+            request.Video,
+            request.Audio,
+            crop,
+            request.Trim?.FullPath,
+            plan.Share?.File.FullPath,
             trimBytes,
             shareBytes,
+            request.Trim?.UsedCreationTime == true || plan.Share?.File.UsedCreationTime == true,
             string.Join(Environment.NewLine, commands),
-            warnings.Count == 0 ? null : string.Join(" ", warnings)
+            warnings.Count == 0 ? null : string.Join(" ", warnings),
+            plan.Share == null ? null : new ContainerRules(plan.Share.File.Extension).MixFormat,
+            trimTracks.AsReadOnly(),
+            shareTracks.AsReadOnly()
         );
 
         long Include(FileSizeEstimate estimate)
