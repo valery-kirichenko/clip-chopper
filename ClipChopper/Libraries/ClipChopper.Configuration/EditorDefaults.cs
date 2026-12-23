@@ -1,3 +1,4 @@
+using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 
 namespace ClipChopper.Configuration;
@@ -23,4 +24,10 @@ public static class EditorDefaults
     public static VideoEncoder CropEncoder => VideoEncoder.H264Nvenc;
     public const string CropPreset = "p7";
     public const int CropBitrateKbps = 20_000;
+
+    public static VideoSettings CreateCropVideo() => new(true, CropEncoder)
+    {
+        Preset = CropPreset,
+        BitrateKbps = CropBitrateKbps,
+    };
 }

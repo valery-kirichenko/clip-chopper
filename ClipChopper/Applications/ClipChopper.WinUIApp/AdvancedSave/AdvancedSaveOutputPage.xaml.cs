@@ -32,7 +32,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
         (MainCard.Visibility == Visibility.Visible && !IsDuplicate && _shareName.HasError) ||
         (TrimCard.Visibility == Visibility.Visible && _trimName.HasError);
 
-    internal bool IsCropping { get; set; }
+    internal CropRegion? Crop { get; set; }
 
     public AdvancedSaveOutputPage()
     {
@@ -179,7 +179,13 @@ public sealed partial class AdvancedSaveOutputPage : Page
         TrimCard.Visibility = mode == SaveMode.ShareOnly ? Visibility.Collapsed : Visibility.Visible;
         SeparateFile.IsChecked = mode == SaveMode.TrimAndShare;
 
-        var trimVideo = IsCropping ? $"Crop and encode with {EditorDefaults.CropEncoder.DisplayName}" : "Copy video";
+        var area = Crop switch
+        {
+            { HasPixels: true } => $" · {Crop.Width} × {Crop.Height}",
+            null => string.Empty,
+            _ => " · Select a larger area",
+        };
+        var trimVideo = Crop != null ? $"Crop and encode with {EditorDefaults.CropEncoder.DisplayName}{area}" : "Copy video";
         var trimAudio = _tracks.Count == 0 ? "No audio" : "Keep all audio tracks";
         TrimHint.Text = $"{trimVideo} · {trimAudio}";
         if (mode == SaveMode.Trim)
@@ -189,9 +195,9 @@ public sealed partial class AdvancedSaveOutputPage : Page
 
         var video = settings.Video.Reencode switch
         {
-            true when IsCropping => "Crop and encode from the marked frame",
+            true when Crop != null => $"Crop and encode with {settings.Video.Encoder.DisplayName}{area}",
             true => "Encode from the marked frame",
-            false when IsCropping => trimVideo,
+            false when Crop != null => trimVideo,
             false => "Copy video · May start at an earlier keyframe",
         };
         var audio = settings.Audio;

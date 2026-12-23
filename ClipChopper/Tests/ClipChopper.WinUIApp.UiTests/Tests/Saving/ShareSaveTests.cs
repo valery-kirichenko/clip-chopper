@@ -432,11 +432,51 @@ public sealed class ShareSaveTests
         Assert.Contains("Crop and encode", advanced.ShareHint);
         Assert.Contains("Crop and encode with H.264 (NVIDIA)", advanced.TrimHint);
         advanced.Capture("output-pair-crop");
+        Assert.Contains("640 × 360", advanced.TrimHint);
+        Assert.Contains("640 × 360", advanced.ShareHint);
         advanced.ToggleSeparateFile();
-
         app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
         Assert.False(advanced.ShowsControl("FileTypes"));
         Assert.DoesNotContain("Crop", advanced.ShareHint);
+    }
+
+    [UiFact]
+    public void CropUpdatesVideoOptionsWithoutReplacingTheProfile()
+    {
+        using var settings = new TestSettingsFolder();
+        WriteCpuProfile(settings);
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        var portrait = clip.CreatePortraitCopy(Path.GetDirectoryName(clip.ClipPath)!);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var advanced = app.OpenAdvancedSave();
+        app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        advanced.SelectTab("Video");
+        advanced.Capture("crop-encode");
+        const string filter = "crop=640:360:0:0:exact=1";
+        Assert.Contains(filter, advanced.WaitForText("VideoOptions"));
+        advanced.SelectOption("Crop with H.264 (NVIDIA)");
+        advanced.Capture("crop-default");
+        var cropped = advanced.WaitForText("VideoOptions");
+        Assert.Contains(filter, cropped);
+        Assert.Contains("-c:v h264_nvenc", cropped);
+        advanced.SelectTab("Output");
+        advanced.Capture("crop-trim");
+        Assert.False(advanced.ShowsControl("SeparateFile"));
+        advanced.SelectTab("Video");
+        app.Page.SelectFile(Path.GetFileName(portrait));
+        Retry.WhileFalse(
+            () => advanced.VideoOptions.Contains("crop=360:640:0:0:exact=1"),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        advanced.Capture("crop-portrait");
+        app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+        Assert.Equal("-c:v copy", advanced.WaitForText("VideoOptions"));
+        advanced.SelectOption("Re-encode (slower)...");
+        var restored = advanced.WaitForText("VideoOptions");
+        Assert.Contains("-c:v libx264", restored);
+        Assert.DoesNotContain("crop=", restored);
     }
 
     [UiTheory]

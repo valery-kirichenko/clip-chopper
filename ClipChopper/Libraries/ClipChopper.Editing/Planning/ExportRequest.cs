@@ -54,11 +54,7 @@ internal sealed class ExportRequest
     internal string? FolderToCreate { get; }
     internal SaveMode Mode => _settings.Mode;
     internal VideoSettings Video => Crop != null && !_settings.Video.Reencode && Mode != SaveMode.Trim
-        ? new VideoSettings(true, EditorDefaults.CropEncoder)
-        {
-            Preset = EditorDefaults.CropPreset,
-            BitrateKbps = EditorDefaults.CropBitrateKbps,
-        }
+        ? EditorDefaults.CreateCropVideo()
         : _settings.Video with { };
     internal AudioSelection Audio => _settings.Audio;
     internal string? HistoryDirectory => _settings.HistoryDirectory;

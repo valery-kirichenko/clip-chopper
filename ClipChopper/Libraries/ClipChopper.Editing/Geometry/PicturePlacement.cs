@@ -20,8 +20,24 @@ public readonly struct PicturePlacement
     private readonly double _top;
 
     // The area size keeps the float type of the WinUI layout, which also sets the precision of the area ratio.
-    public PicturePlacement(float areaWidth, float areaHeight, int videoWidth, int videoHeight, double aspectRatio)
+    public PicturePlacement(
+        float areaWidth,
+        float areaHeight,
+        int videoWidth,
+        int videoHeight,
+        double aspectRatio,
+        double rotation
+    )
     {
+        if (!double.IsFinite(aspectRatio) || aspectRatio <= 0)
+        {
+            aspectRatio = (double)videoWidth / videoHeight;
+        }
+        if (Math.Abs(rotation % 180) == 90)
+        {
+            (videoWidth, videoHeight) = (videoHeight, videoWidth);
+            aspectRatio = 1 / aspectRatio;
+        }
         _videoWidth = videoWidth;
         _videoHeight = videoHeight;
         if (areaWidth / areaHeight > aspectRatio)
@@ -38,6 +54,8 @@ public readonly struct PicturePlacement
             _top = (areaHeight - areaWidth / aspectRatio) / 2;
         }
     }
+
+    public CropSelection FullFrame => new(new VideoPoint(0, 0), new VideoPoint(_videoWidth, _videoHeight));
 
     public VideoPoint ToVideo(double x, double y) => new(
         Math.Min(_videoWidth, Math.Max(0, x - _left) * _videoSide / _areaSide),
