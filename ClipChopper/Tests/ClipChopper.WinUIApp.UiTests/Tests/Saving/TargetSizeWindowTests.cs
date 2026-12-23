@@ -18,7 +18,7 @@ public sealed class TargetSizeWindowTests
     public void OversizedMainFileShowsItsMeasuredSizeAndKeepsTheTrim()
     {
         // Arrange.
-        const decimal limit = 0.002m;
+        const decimal limit = 0.01m;
         using var settings = new TestSettingsFolder();
         using var output = new TestSettingsFolder();
         using var clip = new TestClipFixture(twoAudioTracks: true);
@@ -48,9 +48,22 @@ public sealed class TargetSizeWindowTests
         // Act.
         page.Save();
         Assert.True(app.RequestMainWindowClose());
+        var captured = new HashSet<string>();
         var closedStatus = Retry.WhileNull(
-            () => app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseStatus")) is { } label &&
-                label.Name.Contains("Limit") ? label.Name : null,
+            () =>
+            {
+                var text = app.Window.FindFirstDescendant(f => f.ByAutomationId("CloseStatus"))?.Name;
+                if (text == null || text.Contains("Limit"))
+                {
+                    return text;
+                }
+                var stage = text.Contains("Retry 2") ? "retry-2" : text.Contains("Retry 1") ? "retry-1" : "first";
+                if (text.Contains("share.mp4") && captured.Add(stage))
+                {
+                    app.Capture($"progress-{stage}").Dispose();
+                }
+                return null;
+            },
             TimeSpan.FromSeconds(30),
             UiTiming.PollInterval,
             throwOnTimeout: true

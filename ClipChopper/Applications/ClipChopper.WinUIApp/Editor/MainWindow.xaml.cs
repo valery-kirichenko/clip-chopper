@@ -802,7 +802,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 var check = export.UnavailableEncoderAsync();
                 if (!check.IsCompleted)
                 {
-                    ExportStatus.ShowProgress("Checking encoders…", null, string.Empty);
+                    ExportStatus.ShowProgress("Checking encoders…", null, string.Empty, null);
                 }
                 var missing = await check;
                 if (CanUpdateSaveControls)

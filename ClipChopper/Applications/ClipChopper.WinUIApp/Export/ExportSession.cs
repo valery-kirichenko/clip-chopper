@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using ClipChopper.Compression.TargetSize;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
@@ -95,6 +96,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export, bool
         }
 
         _detached = true;
+        _estimate.Stop();
         _timer.Stop();
         _timer.Tick -= Tick;
         _cancel.Click -= CancelClick;
@@ -154,6 +156,7 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export, bool
         }
 
         _cancel.IsEnabled = false;
+        _estimate.Stop();
         _cancellation = _stop.CancelAsync();
         Refresh();
     }
@@ -163,9 +166,8 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export, bool
         var elapsed = _clock.Elapsed;
         bar.DispatcherQueue.TryEnqueue(() =>
         {
-            if (!_detached)
+            if (_estimate.Report(progress, elapsed))
             {
-                _estimate.Report(progress, elapsed);
                 Refresh();
             }
         });
@@ -182,30 +184,32 @@ internal sealed class ExportSession(ExportStatusBar bar, ClipExport export, bool
 
         var status = _estimate.Read(_clock.Elapsed);
         var cancelling = _stop.IsCancellationRequested;
-        var label = cancelling ? "Cancelling…" : DescribeStage(status);
+        var label = DescribeStage(status, cancelling);
+        var saved = status.SavedTrim == null ? null : $"Saved {status.SavedTrim}";
         var percent = cancelling ? null : status.Percent;
         var time = cancelling ? string.Empty : DescribeTime(status);
-        bar.ShowProgress(label, percent, time);
-        _dialog?.ShowProgress(label, percent, time, cancelling);
+        bar.ShowProgress(label, percent, time, saved);
+        _dialog?.ShowProgress(label, percent, time, cancelling, saved);
     }
 
-    private string DescribeStage(ExportStatus status)
+    private string DescribeStage(ExportStatus status, bool cancelling)
     {
-        var trim = status.Stage == ExportStage.Trimming;
-        if (!trim && copyVideo)
+        if (status.FileName is not { } file)
         {
-            return status.IsFinishing ? "Finishing main file…" : "Copying video…";
+            return cancelling ? "Cancelling…" : "Preparing export…";
         }
-        if (status.IsFinishing)
+        var action = status.Stage switch
         {
-            return trim ? "Finishing trim…" : "Finishing compressed video…";
-        }
-        if (status.Percent == null)
-        {
-            return trim ? "Trimming…" : "Preparing compressed video…";
-        }
-
-        return trim ? "Trimming" : "Encoding video";
+            _ when cancelling => "Cancelling",
+            _ when status.IsFinishing => "Finishing",
+            ExportStage.Trimming => "Trimming",
+            _ when copyVideo => "Copying",
+            _ => "Encoding",
+        };
+        var label = $"{action} {file}";
+        return status.Attempt == 1
+            ? label
+            : $"Retry {status.Attempt - 1} of {TargetSizePass.MaxRetries} · {label}";
     }
 
     private static string DescribeTime(ExportStatus status)

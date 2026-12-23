@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using ClipChopper.Domain.Selection;
 using ClipChopper.WinUIApp.Formatting;
@@ -68,16 +69,34 @@ public sealed partial class ExportStatusBar : UserControl
         CloseNotice.Visibility = width >= 540 ? Visibility.Visible : Visibility.Collapsed;
         var pending = PendingClose.Visibility == Visibility.Visible;
         ExportLabel.Visibility = pending && width < 400 ? Visibility.Collapsed : Visibility.Visible;
-        var available = pending ? width - 220 : width;
+        var available = pending ? width - (width >= 540 ? 240 : 112) : width;
         ExportTime.Visibility = available >= 760 ? Visibility.Visible : Visibility.Collapsed;
         ExportBar.Visibility = available >= 560 ? Visibility.Visible : Visibility.Collapsed;
+        var fixedWidth = 180.0;
+        if (ExportBar.Visibility == Visibility.Visible)
+        {
+            fixedWidth += ExportBar.Width + ExportPanel.Spacing;
+        }
+        if (ExportTime.Visibility == Visibility.Visible)
+        {
+            fixedWidth += ExportTime.MinWidth + ExportPanel.Spacing;
+        }
+        ExportLabel.MaxWidth = Math.Max(0, available - fixedWidth);
     }
 
-    internal void ShowProgress(string label, int? percent, string time)
+    internal void ShowProgress(string label, int? percent, string time, string? saved)
     {
+        if (saved != null && SavedTrim.Text != saved)
+        {
+            SelectionLabel.Visibility = Visibility.Collapsed;
+            SavedTrim.Text = saved;
+            ToolTipService.SetToolTip(SavedTrim, saved);
+            SavedTrim.Visibility = Visibility.Visible;
+        }
         if (ExportLabel.Text != label)
         {
             ExportLabel.Text = label;
+            ToolTipService.SetToolTip(ExportLabel, label);
         }
         ExportPercent.Text = percent == null ? string.Empty : $"{percent}%";
         if (ExportTime.Text != time)
@@ -92,6 +111,9 @@ public sealed partial class ExportStatusBar : UserControl
 
     internal void EndProgress()
     {
+        SavedTrim.Text = string.Empty;
+        SavedTrim.Visibility = Visibility.Collapsed;
+        SelectionLabel.Visibility = Visibility.Visible;
         ShowPendingClose(null);
         ExportBar.IsIndeterminate = false;
         ExportPanel.Visibility = Visibility.Collapsed;
