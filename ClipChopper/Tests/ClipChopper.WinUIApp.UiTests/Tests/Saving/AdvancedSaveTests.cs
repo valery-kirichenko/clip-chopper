@@ -173,6 +173,31 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
+    public void EditedBitrateAndMarksUpdateTheMainEstimate()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, TwoFileProfile);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+        var page = app.OpenAdvancedSave();
+        Retry.WhileFalse(() => page.WaitForText("MainFileEstimate").Contains('≈'),
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+
+        var initial = page.WaitForText("MainFileEstimate");
+        page.SelectVideoValue("Bitrate", "8000");
+        var longer = page.WaitForText("MainFileEstimate");
+        Assert.NotEqual(initial, longer);
+        app.Page.SeekTo(5000);
+        app.Page.MarkStart(5000);
+        var shorter = page.WaitForText("MainFileEstimate");
+        Assert.NotEqual(longer, shorter);
+        page.Capture("video-estimate");
+
+        page.SelectTab("Preview");
+        Assert.Equal($"Main file · {page.WaitForText("ShareSize")}", shorter);
+    }
+
+    [UiFact]
     public void SwitchingFromSourceBitrateToCopyNeedsNoMeasurement()
     {
         using var settings = new TestSettingsFolder();
@@ -213,6 +238,7 @@ public sealed class AdvancedSaveTests
             Assert.Contains("even", advanced.WaitForText("ResolutionError"));
             Assert.Contains("frame rate", advanced.WaitForText("FrameRateError"));
             Assert.Contains("bitrate", advanced.WaitForText("BitrateError"));
+            Assert.Contains("unknown", advanced.WaitForText("MainFileEstimate"));
             advanced.Capture("video-invalid");
             advanced.SelectTab("Audio");
             advanced.SelectTab("Video");
@@ -277,10 +303,13 @@ public sealed class AdvancedSaveTests
         Assert.False(advanced.CanPreview);
         Assert.False(advanced.HasControl("SaveOnce"));
         Assert.False(advanced.HasControl("SaveDefault"));
+        Assert.Contains("unknown", advanced.WaitForText("MainFileEstimate"));
         advanced.Capture("video-missing");
         app.Page.SelectFile(measured);
         Assert.Matches(@"-b:v [1-9]\d*$", advanced.WaitForText("VideoOptions"));
         Assert.True(advanced.CanPreview);
+        Retry.WhileFalse(() => advanced.WaitForText("MainFileEstimate").Contains('≈'),
+            UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
         app.Page.SelectFile(clip.FileName);
         Retry.WhileFalse(
             () => advanced.WaitForText("BitrateError").Contains("unknown"),

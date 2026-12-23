@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ClipChopper.Configuration;
+using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Encoding;
@@ -38,7 +39,7 @@ internal static class ExportDetails
             if (crop != null)
             {
                 var tracks = plan.Media.AudioStreams.Where(track => plan.TrimStreams.Contains(track.Index));
-                trimBytes = Estimate(length, EditorDefaults.CropBitrateKbps * 1000L, tracks, mix: null, warnings);
+                trimBytes = Include(Estimate(length, EditorDefaults.CropBitrateKbps * 1000L, tracks, mix: null));
             }
             else
             {
@@ -50,12 +51,12 @@ internal static class ExportDetails
         {
             var input = share.Input;
             var video = request.Video;
-            var bitrate = (video.Reencode ? video.BitrateKbps * 1000L : null) ?? input.VideoBitrate;
+            var estimate = EstimateMain(length, video, request.Audio, input.Container, plan.Media);
             if (!video.Reencode)
             {
                 warnings.Add("The copied video can start at the preceding keyframe.");
             }
-            if (!video.Reencode || bitrate is > 0)
+            if (!video.Reencode || estimate != null)
             {
                 var command = ShareFileEncoder.Build(
                     request.Source,
@@ -66,15 +67,13 @@ internal static class ExportDetails
                     crop
                 );
                 commands.Add(Command(command));
-                var tracks = plan.Media.AudioStreams.Where(track => request.Audio.Includes(track.Index));
-                if (bitrate is not > 0)
+                if (estimate == null)
                 {
                     warnings.Add("The source video bitrate is unknown. The file size is unavailable.");
                 }
                 else
                 {
-                    ContainerRules? mix = request.Audio.Mode == AudioMode.Mix ? new ContainerRules(input.Container) : null;
-                    shareBytes = Estimate(length, bitrate.Value, tracks, mix, warnings);
+                    shareBytes = Include(estimate);
                 }
             }
             else
@@ -89,6 +88,15 @@ internal static class ExportDetails
             string.Join(Environment.NewLine, commands),
             warnings.Count == 0 ? null : string.Join(" ", warnings)
         );
+
+        long Include(FileSizeEstimate estimate)
+        {
+            if (estimate.Warning != null)
+            {
+                warnings.Add(estimate.Warning);
+            }
+            return estimate.Bytes;
+        }
     }
 
     private static string Command(FFMpegArgumentProcessor processor)
@@ -99,19 +107,37 @@ internal static class ExportDetails
         return $"\"{GlobalFFOptions.GetFFMpegBinaryPath(options)}\" {processor.Arguments}{log} -stats";
     }
 
-    private static long Estimate(
+    public static FileSizeEstimate? EstimateMain(
+        TimeSpan duration,
+        VideoSettings video,
+        AudioSelection audio,
+        VideoExtension container,
+        IMediaAnalysis media
+    )
+    {
+        var bitrate = (video.Reencode ? video.BitrateKbps * 1000L : null) ?? media.PrimaryVideoStream?.BitRate;
+        if (bitrate is not > 0)
+        {
+            return null;
+        }
+        var tracks = media.AudioStreams.Where(track => audio.Includes(track.Index));
+        ContainerRules? mix = audio.Mode == AudioMode.Mix ? new ContainerRules(container) : null;
+        return Estimate(duration, bitrate.Value, tracks, mix);
+    }
+
+    private static FileSizeEstimate Estimate(
         TimeSpan duration,
         long videoBitrate,
         IEnumerable<AudioStream> tracks,
-        ContainerRules? mix,
-        List<string> warnings
+        ContainerRules? mix
     )
     {
+        string? warning = null;
         var audio = tracks.ToArray();
         var rate = (double)videoBitrate;
         if (audio.Length > 0 && mix?.Container == VideoExtension.WebM)
         {
-            warnings.Add($"The mix converts audio to {mix.Value.MixFormat}. The size estimate excludes the mix.");
+            warning = $"The mix converts audio to {mix.Value.MixFormat}. The size estimate excludes the mix.";
         }
         else if (audio.Length > 0 && mix is { } rules)
         {
@@ -123,18 +149,18 @@ internal static class ExportDetails
             }
             else
             {
-                warnings.Add($"The size estimate excludes the {rules.MixFormat} mix for this channel layout.");
+                warning = $"The size estimate excludes the {rules.MixFormat} mix for this channel layout.";
             }
         }
         else
         {
             if (audio.Any(track => track.BitRate is not > 0))
             {
-                warnings.Add("The size estimate excludes audio tracks with unknown bitrates.");
+                warning = "The size estimate excludes audio tracks with unknown bitrates.";
             }
             rate += audio.Where(track => track.BitRate > 0).Sum(track => (double)track.BitRate.GetValueOrDefault());
         }
 
-        return (long)Math.Round(rate * duration.TotalSeconds / 8);
+        return new FileSizeEstimate((long)Math.Round(rate * duration.TotalSeconds / 8), warning);
     }
 }

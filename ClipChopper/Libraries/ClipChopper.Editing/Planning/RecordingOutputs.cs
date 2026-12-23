@@ -14,14 +14,30 @@ public sealed class RecordingOutputs
 {
     private readonly IMediaAnalysis _media;
     private readonly VideoExtension _sourceType;
+    private readonly int[] _audioIndices;
 
     internal RecordingOutputs(IMediaAnalysis media, VideoExtension sourceType)
     {
         _media = media;
         _sourceType = sourceType;
+        _audioIndices = media.AudioStreams.Select(track => track.Index).ToArray();
     }
 
     public long? VideoBitrate => _media.PrimaryVideoStream?.BitRate;
+
+    public FileSizeEstimate? EstimateMainFile(AdvancedSaveSettings settings, EncodingRange range)
+    {
+        var video = settings.Video;
+        if (_media.PrimaryVideoStream == null || !settings.Audio.MatchesTracks(_audioIndices) ||
+            !video.Reencode || !video.IsValid() || range.Start < TimeSpan.Zero ||
+            range.Stop <= range.Start || range.Stop > range.Duration ||
+            ShareInput.FormatError(_media, video.Encoder, settings.Audio, settings.ShareExtension) != null)
+        {
+            return null;
+        }
+
+        return ExportDetails.EstimateMain(range.Stop - range.Start, video, settings.Audio, settings.ShareExtension, _media);
+    }
 
     public OutputSummary Describe(AdvancedSaveSettings settings, ClipStreams streams, bool crop)
     {

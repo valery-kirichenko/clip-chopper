@@ -357,8 +357,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private void InitializeClip()
     {
         _startup.Playback.UpdateVolumeStatus(Player, VolumeSlider);
-        _clip.StartRange(Player.Duration).PropertyChanged += Fragment_PropertyChanged;
-        _advancedSaveWindow?.SetStreams(ReadStreams());
+        var fragment = _clip.StartRange(Player.Duration);
+        fragment.PropertyChanged += Fragment_PropertyChanged;
+        _advancedSaveWindow?.SetStreams(ReadStreams(), EncodingRange.FromSelection(fragment));
         UpdateFragmentRange();
         _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
         RenderSelectionRectangle();
@@ -368,7 +369,10 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Fragment_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        _advancedSaveWindow?.InvalidatePreview();
+        if (_clip.Range is { } fragment)
+        {
+            _advancedSaveWindow?.SetRange(EncodingRange.FromSelection(fragment));
+        }
         UpdateFragmentRange();
     }
 
@@ -1034,9 +1038,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             _advancedSaveWindow = new AdvancedSaveWindow(_preferences, AudioTracks, _encoders, PreviewAsync);
             _advancedSaveWindow.SetSource(_clip.Source);
-            if (_clip.Range != null)
+            if (_clip.Range is { } fragment)
             {
-                _advancedSaveWindow.SetStreams(ReadStreams());
+                _advancedSaveWindow.SetStreams(ReadStreams(), EncodingRange.FromSelection(fragment));
             }
             _advancedSaveWindow.SaveRequested += async window => await SaveAsync(saveAs: false, window);
             _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);

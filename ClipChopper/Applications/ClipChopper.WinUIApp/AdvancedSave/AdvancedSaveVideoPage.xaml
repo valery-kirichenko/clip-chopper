@@ -47,8 +47,10 @@
                     </Button>
                     <TextBlock x:Name="BitrateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
                 </Grid>
-                <TextBlock x:Name="PresetHint" Grid.Row="2" Grid.ColumnSpan="3" TextWrapping="Wrap"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Spacing="4">
+                    <TextBlock x:Name="MainFileEstimate" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="PresetHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                </StackPanel>
             </Grid>
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

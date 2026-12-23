@@ -47,6 +47,51 @@ public sealed class ExportPlanningTests : IDisposable
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
     }
 
+    [Theory]
+    [InlineData(AudioMode.Selected)]
+    [InlineData(AudioMode.Mix)]
+    public async Task MissingAudioTrackCannotProduceALiveEstimate(AudioMode mode)
+    {
+        await RunSafety.WaitForEncodersAsync(_encoders);
+        var recording = await _source.ReadOutputsAsync();
+        var settings = _settings with { Audio = new AudioSelection(mode, [1, 99]) };
+        var export = new ClipExport(_source, settings, false, _encoders, _log);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, null));
+        Assert.Null(recording.EstimateMainFile(settings, _range));
+    }
+
+    [Fact]
+    public async Task MainEstimateCountsOnlyOutputTracksAndMatchesPreview()
+    {
+        await RunSafety.WaitForEncodersAsync(_encoders);
+        var recording = await _source.ReadOutputsAsync();
+        var silent = _settings with { Audio = new AudioSelection(AudioMode.Mix, []) };
+        var mixed = _settings with { Audio = AudioSelection.ForProfile(AudioMode.Mix) };
+        var copied = _settings with { Audio = AudioSelection.ForProfile(AudioMode.Copy) };
+
+        // Two seconds at 1000 kbit/s. A mix of the two mono inputs adds one 69 kbit/s AAC track.
+        Assert.Equal(250_000, recording.EstimateMainFile(silent, _range)?.Bytes);
+        var estimate = recording.EstimateMainFile(mixed, _range);
+        Assert.NotNull(estimate);
+        Assert.Equal(267_250, estimate.Bytes);
+        Assert.Null(estimate.Warning);
+        Assert.Equal(estimate, recording.EstimateMainFile(
+            mixed with { Audio = new AudioSelection(AudioMode.Mix, _tracks) }, _range));
+
+        var single = recording.EstimateMainFile(_settings, _range);
+        var both = recording.EstimateMainFile(copied, _range);
+        Assert.NotNull(single);
+        Assert.NotNull(both);
+        Assert.InRange(single.Bytes, 250_001, both.Bytes - 1);
+        var export = new ClipExport(_source, mixed, false, _encoders, _log);
+        var preview = await export.PreviewAsync(_range, _streams, null);
+        Assert.Equal(estimate.Bytes, preview.ShareBytes);
+        Assert.Contains("amix=inputs=2", preview.Commands);
+        Assert.NotNull(_source.File.DirectoryName);
+        Assert.Equal(_clip.ClipPath, Assert.Single(Directory.GetFiles(_source.File.DirectoryName)));
+    }
+
     [Fact]
     public async Task SingleMainFileUsesItsOwnNameAndTheSelectedContainer()
     {

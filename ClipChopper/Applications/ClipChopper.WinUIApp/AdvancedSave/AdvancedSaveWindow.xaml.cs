@@ -19,6 +19,7 @@ public sealed partial class AdvancedSaveWindow : Window
     private VideoFile? _source;
     private Task<RecordingOutputs>? _outputs;
     private ClipStreams? _streams;
+    private EncodingRange? _range;
     private string? _videoError;
 
     internal AdvancedSaveDraft Draft { get; }
@@ -129,6 +130,7 @@ public sealed partial class AdvancedSaveWindow : Window
         _source = source;
         _outputs = null;
         _streams = null;
+        _range = null;
         OutputPage.SetSource(Draft, source?.File);
         InvalidatePreview();
         UpdateVideo();
@@ -147,10 +149,26 @@ public sealed partial class AdvancedSaveWindow : Window
         UpdateVideo();
     }
 
-    internal void SetStreams(ClipStreams streams)
+    internal void SetStreams(ClipStreams streams, EncodingRange range)
     {
         _streams = streams;
+        _range = range;
         UpdateVideo();
+    }
+
+    internal void SetRange(EncodingRange range)
+    {
+        _range = range;
+        InvalidatePreview();
+        UpdateEstimate();
+    }
+
+    private void UpdateEstimate()
+    {
+        var estimate = _outputs is { IsCompletedSuccessfully: true } && _range is { } range
+            ? _outputs.Result.EstimateMainFile(Draft.Settings, range)
+            : null;
+        VideoPage.ShowEstimate(estimate);
     }
 
     private void UpdateVideo()
@@ -194,6 +212,7 @@ public sealed partial class AdvancedSaveWindow : Window
     private void ShowVideo(long? bitrate, string? error)
     {
         _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
+        UpdateEstimate();
         UpdateActions();
     }
 

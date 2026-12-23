@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
+using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -87,7 +88,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
         {
             TrimLabel.Text = preview.Crop == null ? "Trim" : "Cropped video";
             TrimName.Text = Path.GetFileName(trim);
-            TrimSize.Text = SizeLabel(preview.TrimBytes);
+            TrimSize.Text = EstimatedSizeLabel.Format(preview.TrimBytes);
             TrimOptions.Text = preview.Crop is { } crop
                 ? $"{crop.Width:0} × {crop.Height:0} · {EditorDefaults.CropEncoder.Name} · {EditorDefaults.CropBitrateKbps} kb/s"
                 : "Copy video and audio without re-encoding";
@@ -116,7 +117,7 @@ public sealed partial class AdvancedSavePreviewPage : Page
                 _ => $"{preview.Audio.StreamIndices.Count} selected audio tracks",
             };
             ShareName.Text = Path.GetFileName(share);
-            ShareSize.Text = SizeLabel(preview.ShareBytes);
+            ShareSize.Text = EstimatedSizeLabel.Format(preview.ShareBytes);
             ShareLabel.Text = video.Reencode ? "Compressed video" : "Main file";
             ShareOptions.Text = video.Reencode
                 ? $"{video.Encoder.Name} · {video.Preset} · {height} · {fps} · {bitrate}\n{source} · {audio}"
@@ -131,11 +132,4 @@ public sealed partial class AdvancedSavePreviewPage : Page
         CommandPanel.Visibility = ShowCommands.IsChecked == true && preview.Commands.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    private static string SizeLabel(long? bytes) => bytes switch
-    {
-        null => "Size unknown",
-        < 1_000_000 => $"≈ {bytes / 1000.0:0.#} kB",
-        _ => $"≈ {bytes / 1_000_000.0:0.#} MB",
-    };
 }
