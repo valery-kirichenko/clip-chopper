@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Product>ClipChopper</Product>
-    <ProjectRepository>valery-kirichenko/clip-chopper</ProjectRepository>
+    <ProjectRepository>StableForge/clip-chopper</ProjectRepository>
     <RepositoryUrl>https://github.com/$(ProjectRepository)</RepositoryUrl>
     <SettingsFileName>settings.json</SettingsFileName>
     <NoticesFileName>ThirdPartyNotices.txt</NoticesFileName>
