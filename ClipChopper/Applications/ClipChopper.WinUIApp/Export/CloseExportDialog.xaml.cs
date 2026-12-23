@@ -1,5 +1,6 @@
 using System.IO;
 using ClipChopper.Editing;
+using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -34,7 +35,9 @@ public sealed partial class CloseExportDialog : ContentDialog
     internal void ShowResult(ExportResult result)
     {
         Title = result.Cancelled ? "Export cancelled" : "Export complete";
-        CloseStatus.Text = result.Cancelled ? "Cleanup complete" : "Saved";
+        CloseStatus.Text = result.TargetSize is { ExceedsLimit: true } size
+            ? EstimatedSizeLabel.OverLimit(size)
+            : result.Cancelled ? "Cleanup complete" : "Saved";
         CloseTime.Text = string.Empty;
         CloseProgress.IsIndeterminate = false;
         CloseProgress.Value = result.Cancelled ? 0 : 100;

@@ -56,7 +56,7 @@ public sealed class CancelExportTests
         Retry.WhileFalse(() => app.Page.SaveButton.IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
 
         Assert.Null(app.Window.FindFirstDescendant(f => f.ByAutomationId("CancelExport")));
-        var notice = app.Window.FindFirstDescendant(f => f.ByAutomationId("CancelNotice"));
+        var notice = app.Window.FindFirstDescendant(f => f.ByAutomationId("ExportNotice"));
         Assert.NotNull(notice);
         Assert.Contains("cancelled", notice.Name, StringComparison.OrdinalIgnoreCase);
         if (separate)
@@ -77,7 +77,7 @@ public sealed class CancelExportTests
             () => File.Exists(share) && app.Page.SaveButton.IsEnabled,
             TimeSpan.FromSeconds(45), UiTiming.PollInterval, throwOnTimeout: true
         );
-        Assert.Null(app.Window.FindFirstDescendant(f => f.ByAutomationId("CancelNotice")));
+        Assert.Null(app.Window.FindFirstDescendant(f => f.ByAutomationId("ExportNotice")));
         Assert.Equal(share, SavedOutput.Read(settings.Path).Last().Output);
     }
 }

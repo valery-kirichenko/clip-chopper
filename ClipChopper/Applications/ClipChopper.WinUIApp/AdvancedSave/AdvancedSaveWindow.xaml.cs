@@ -99,6 +99,16 @@ public sealed partial class AdvancedSaveWindow : Window
     internal bool CheckPickedFormat(string path)
     {
         var settings = Draft.Settings;
+        if (settings.Mode == SaveMode.ShareOnly && settings.TargetMegabytes != null &&
+            VideoExtension.FromSuffix(Path.GetExtension(path)) is { } picked)
+        {
+            var target = PreviewTarget(settings with { ShareExtension = picked });
+            if (target.Error != null)
+            {
+                ShowStatus($"{picked.Label}: {target.Error}");
+                return false;
+            }
+        }
         if (settings.Mode != SaveMode.TrimAndShare || !OutputPage.HasInvalidMainName)
         {
             return true;
@@ -117,8 +127,14 @@ public sealed partial class AdvancedSaveWindow : Window
         return false;
     }
 
-    internal string? CheckVideo()
+    internal string? CheckVideo(bool saveAs)
     {
+        // For a single main file, Save as can replace the incompatible draft container.
+        if (saveAs && Draft.Settings is { Mode: SaveMode.ShareOnly, TargetMegabytes: > 0 } &&
+            OutputPage.Crop is not { HasPixels: false })
+        {
+            return null;
+        }
         if (_videoError != null)
         {
             Pages.SelectedItem = VideoTab;
@@ -162,15 +178,7 @@ public sealed partial class AdvancedSaveWindow : Window
     {
         _range = range;
         InvalidatePreview();
-        UpdateEstimate();
-    }
-
-    private void UpdateEstimate()
-    {
-        var estimate = _videoError == null && _outputs is { IsCompletedSuccessfully: true } && _range is { } range
-            ? _outputs.Result.EstimateMainFile(Draft.Settings, range)
-            : null;
-        VideoPage.ShowEstimate(estimate);
+        UpdateVideo();
     }
 
     private void UpdateVideo()
@@ -192,7 +200,16 @@ public sealed partial class AdvancedSaveWindow : Window
             }, TaskScheduler.Default);
         }
 
-        if (!Draft.Settings.Video.NeedsSourceBitrate())
+        var settings = Draft.Settings;
+        if (settings.TargetMegabytes != null)
+        {
+            var target = PreviewTarget(settings);
+            var video = settings.VideoForExport() with { BitrateKbps = target.VideoKbps };
+            _videoError = VideoPage.ShowProfile(video, settings.ShareExtension, OutputPage.Crop, null, target.Error);
+            VideoPage.ShowEstimate(_videoError == null ? target.Estimate : null);
+            UpdateActions();
+        }
+        else if (!settings.Video.NeedsSourceBitrate())
         {
             ShowVideo(null, null);
         }
@@ -211,6 +228,11 @@ public sealed partial class AdvancedSaveWindow : Window
         }
     }
 
+    private TargetSizePreview PreviewTarget(AdvancedSaveSettings settings) =>
+        _outputs is { IsCompletedSuccessfully: true } && _range is { } range
+            ? _outputs.Result.PreviewTargetSize(settings, range)
+            : new(null, null, _outputs is { IsCompleted: false } ? "Checking the recording…" : "Open a recording first.");
+
     private void ShowVideo(long? bitrate, string? error)
     {
         var settings = Draft.Settings;
@@ -218,7 +240,10 @@ public sealed partial class AdvancedSaveWindow : Window
             ? settings.OutputExtension ?? _source?.Extension
             : settings.ShareExtension;
         _videoError = VideoPage.ShowProfile(settings.Video, container, OutputPage.Crop, bitrate, error);
-        UpdateEstimate();
+        var estimate = _videoError == null && _outputs is { IsCompletedSuccessfully: true } && _range is { } range
+            ? _outputs.Result.EstimateMainFile(settings, range)
+            : null;
+        VideoPage.ShowEstimate(estimate);
         UpdateActions();
     }
 
@@ -238,8 +263,9 @@ public sealed partial class AdvancedSaveWindow : Window
             _ => "Save",
         };
         PreviewTab.IsEnabled = _videoError == null && !OutputPage.HasNameError;
-        SaveDefault.IsEnabled = _videoError == null && Draft.Settings.OutputFolder != null;
-        SaveOnce.IsEnabled = SaveDefault.IsEnabled && !OutputPage.HasNameError;
+        var canSave = _videoError == null && Draft.Settings.OutputFolder != null;
+        SaveDefault.IsEnabled = canSave && Draft.Settings.TargetMegabytes == null;
+        SaveOnce.IsEnabled = canSave && !OutputPage.HasNameError;
     }
 
     internal void InvalidatePreview()

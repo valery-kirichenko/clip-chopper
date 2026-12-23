@@ -26,16 +26,21 @@ public sealed partial class ExportStatusBar : UserControl
         SelectionLabel.Text = hasVideo ? string.Empty : "Open a video to start";
     }
 
-    internal void ClearNotice() => CancelNotice.Visibility = Visibility.Collapsed;
+    internal void ClearNotice() => ExportNotice.Visibility = Visibility.Collapsed;
 
     internal void ShowCancellation(string? otherSource, string? trim)
     {
         var message = otherSource == null ? "Export cancelled." : $"Export cancelled for {otherSource}.";
-        CancelNotice.Text = trim != null
+        ShowNotice(trim != null
             ? $"{message} Kept {Path.GetFileName(trim)}"
-            : $"{message} No new file.";
-        ToolTipService.SetToolTip(CancelNotice, CancelNotice.Text);
-        CancelNotice.Visibility = Visibility.Visible;
+            : $"{message} No new file.");
+    }
+
+    internal void ShowNotice(string message)
+    {
+        ExportNotice.Text = message;
+        ToolTipService.SetToolTip(ExportNotice, message);
+        ExportNotice.Visibility = Visibility.Visible;
     }
 
     internal void ShowCancel(Button cancel)
@@ -53,7 +58,7 @@ public sealed partial class ExportStatusBar : UserControl
 
     private void StatusBar_SizeChanged(object sender, SizeChangedEventArgs args)
     {
-        CancelNotice.MaxWidth = args.NewSize.Width * 0.65;
+        ExportNotice.MaxWidth = args.NewSize.Width * 0.65;
         FitProgress(args.NewSize.Width);
     }
 

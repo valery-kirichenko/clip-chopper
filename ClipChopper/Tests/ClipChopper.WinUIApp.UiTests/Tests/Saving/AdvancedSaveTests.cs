@@ -173,6 +173,96 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
+    public void TargetSizeChecksThePickedFormatBeforeClosingTheDraft()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, TwoFileProfile);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+        var page = app.OpenAdvancedSave();
+        page.SelectVideoValue("RateMode", "Target size");
+        page.SelectVideoValue("TargetMegabytes", "0.083");
+        page.SelectTab("Output");
+        page.ToggleSeparateFile();
+        page.SelectVideoValue("ShareType", "WebM");
+        Assert.False(page.CanPreview);
+
+        // The size fits MP4 but falls below the MKV minimum for a five-second mix.
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".mkv");
+        picker.SaveAs(Path.Combine(settings.Path, "small.mkv"));
+        Assert.Contains($"{0.083119m} MB", page.WaitForText("SaveStatus"));
+        Assert.Empty(Directory.GetFiles(settings.Path, "*.mkv"));
+        page.Capture("target-picked");
+        page.SelectTab("Video");
+        Assert.Equal("0.083", page.SelectedVideoValue("TargetMegabytes"));
+        page.SelectVideoValue("TargetMegabytes", "0.5");
+        Assert.Contains("WebM", page.WaitForText("TargetError"));
+        page.Capture("target-incompatible");
+        var path = Path.Combine(settings.Path, "picked.mp4");
+        picker = app.OpenPicker(PickerButton.SaveClip);
+        picker.ChooseFileType(".mp4");
+        picker.SaveAs(path);
+        Retry.WhileFalse(
+            () => File.Exists(path) && app.Page.SaveButton.IsEnabled,
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(settings.Path, "*.mp4")));
+    }
+
+    [UiFact]
+    public void TargetSizeTracksTheMarksAndRestoresTheManualProfile()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, TwoFileProfile);
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+        var page = app.OpenAdvancedSave();
+        page.SelectVideoValue("Resolution", "480");
+        page.SelectVideoValue("FrameRate", "24");
+        page.SelectVideoValue("RateMode", "Target size");
+        Assert.Empty(page.SelectedVideoValue("TargetMegabytes"));
+        Assert.False(page.CanPreview);
+        Assert.False(page.HasControl("SaveOnce"));
+        page.Capture("target-empty");
+
+        page.SelectVideoValue("TargetMegabytes", "0.001");
+        Assert.Contains($"{0.082271m} MB", page.WaitForText("TargetError"));
+        Assert.False(page.CanPreview);
+        page.Capture("target-minimum");
+
+        page.SelectVideoValue("TargetMegabytes", "0.5");
+        Assert.True(page.CanPreview);
+        Assert.True(page.HasControl("SaveOnce"));
+        Assert.False(page.HasControl("SaveDefault"));
+        Assert.Contains("-b:v 656k", page.VideoOptions);
+        page.Capture("target-valid");
+        app.Page.SeekTo(5000);
+        app.Page.MarkStart(5000);
+        Retry.WhileFalse(
+            () => page.VideoOptions.Contains("-b:v 1832k"),
+            UiTiming.Timeout,
+            UiTiming.PollInterval,
+            throwOnTimeout: true
+        );
+        page.SelectTab("Preview");
+        Assert.Contains("1832 kb/s", page.WaitForText("ShareOptions"));
+        page.Capture("target-preview");
+        page.SelectTab("Video");
+        page.SelectOption("Keep as is (faster)");
+        Assert.Equal("-c:v copy", page.VideoOptions);
+        page.SelectOption("Re-encode (slower)...");
+        Assert.Equal("0.5", page.SelectedVideoValue("TargetMegabytes"));
+        page.SelectVideoValue("RateMode", "Bitrate");
+        Assert.Equal("480", page.SelectedVideoValue("Resolution"));
+        Assert.Equal("24", page.SelectedVideoValue("FrameRate"));
+        Assert.Equal("2500", page.SelectedVideoValue("Bitrate"));
+        Assert.True(page.HasControl("SaveDefault"));
+    }
+
+    [UiFact]
     public void EditedBitrateAndMarksUpdateTheMainEstimate()
     {
         using var settings = new TestSettingsFolder();

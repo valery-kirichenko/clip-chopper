@@ -18,12 +18,20 @@
         <TextBlock Text="Video quality" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
         <StackPanel Style="{StaticResource SaveCard}">
             <RadioButton x:Name="CopyVideo" GroupName="Video" Content="Keep as is (faster)"/>
-            <RadioButton x:Name="Encode" GroupName="Video" Content="Re-encode (slower)..."/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <RadioButton x:Name="Encode" GroupName="Video" Content="Re-encode (slower)..."/>
+                <ComboBox x:Name="RateMode" Grid.Column="1" MinWidth="132" SelectedIndex="0"
+                          AutomationProperties.Name="Rate control"
+                          Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
+                    <x:String>Bitrate</x:String>
+                    <x:String>Target size</x:String>
+                </ComboBox>
+            </Grid>
             <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12"
                   Visibility="{Binding IsChecked, ElementName=Encode, Converter={StaticResource ShowWhenChecked}}">
                 <ComboBox x:Name="Encoder" Grid.ColumnSpan="2" Header="Encoder" HorizontalAlignment="Stretch"/>
                 <ComboBox x:Name="Preset" Grid.Column="2" Header="Preset" HorizontalAlignment="Stretch"/>
-                <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <Grid x:Name="HeightField" Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
                     <TextBlock x:Name="ResolutionLabel" Grid.ColumnSpan="2" Text="Height (px)" Margin="0,0,0,6"/>
                     <TextBox x:Name="Resolution" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"/>
                     <Button x:Name="ResolutionChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose height">
@@ -31,7 +39,7 @@
                     </Button>
                     <TextBlock x:Name="ResolutionError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
                 </Grid>
-                <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <Grid x:Name="FrameRateField" Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
                     <TextBlock x:Name="FrameRateLabel" Grid.ColumnSpan="2" Text="Frame rate (fps)" Margin="0,0,0,6"/>
                     <TextBox x:Name="FrameRate" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=FrameRateLabel}"/>
                     <Button x:Name="FrameRateChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose frame rate">
@@ -39,13 +47,22 @@
                     </Button>
                     <TextBlock x:Name="FrameRateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
                 </Grid>
-                <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <Grid x:Name="BitrateField" Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="4">
                     <TextBlock x:Name="BitrateLabel" Grid.ColumnSpan="2" Text="Bitrate (kbit/s)" Margin="0,0,0,6"/>
                     <TextBox x:Name="Bitrate" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=BitrateLabel}"/>
                     <Button x:Name="BitrateChoices" Grid.Row="1" Grid.Column="1" Height="32" AutomationProperties.Name="Choose bitrate">
                         <FontIcon Glyph="&#xE70D;" FontSize="12"/>
                     </Button>
                     <TextBlock x:Name="BitrateError" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource VideoError}"/>
+                </Grid>
+                <Grid x:Name="TargetFields" Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,*,*" ColumnSpacing="12"
+                      RowDefinitions="Auto,Auto" Visibility="Collapsed">
+                    <TextBox x:Name="TargetMegabytes" Header="Size (MB)" InputScope="Number"/>
+                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="TargetRate" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                        <TextBlock Text="Source height and frame rate" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TargetError" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource VideoError}"/>
                 </Grid>
                 <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Spacing="4">
                     <TextBlock x:Name="MainFileEstimate" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
