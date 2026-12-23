@@ -214,15 +214,126 @@ public sealed class UpdateCheckerTests
     }
 
     [Fact]
+    public async Task MarkingAnOlderNoticeKeepsTheOtherEditorsRetryDeadline()
+    {
+        using var folder = new TestSettingsFolder();
+        using var stub = new GitHubReleaseStub();
+        var first = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var second = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var notice = await first.CheckNowAsync(ReleaseChannel.Stable);
+        Assert.NotNull(notice.Release);
+        stub.Responses.Enqueue(RateLimit(_clock.GetUtcNow().AddHours(1)));
+        var limited = await second.CheckNowAsync(ReleaseChannel.PreRelease);
+        Assert.Equal(UpdateStatus.RateLimited, limited.Status);
+
+        first.MarkShown(notice.Release);
+
+        var restarted = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var result = await restarted.CheckNowAsync(ReleaseChannel.Stable);
+        Assert.Equal(UpdateStatus.RateLimited, result.Status);
+        Assert.Equal(limited.RetryAt, result.RetryAt);
+        Assert.Equal(2, stub.RequestCount);
+    }
+
+    [Fact]
+    public async Task LateReplyKeepsTheNewChannelAndItsDeliveredNotice()
+    {
+        using var folder = new TestSettingsFolder();
+        var pending = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stub = new GitHubReleaseStub((_, _) => pending.Task);
+        var first = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var second = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var preview = Daily with { Channel = ReleaseChannel.PreRelease };
+        var check = first.CheckNowAsync(ReleaseChannel.Stable);
+        const string release = """[{"tag_name":"v2.4.0-rc.1","draft":false,"prerelease":true}]""";
+        stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(release) });
+        var notice = await second.CheckIfDueAsync(preview);
+        Assert.NotNull(notice?.Release);
+        second.MarkShown(notice.Release);
+
+        pending.SetResult(GitHubReleaseStub.Stable("v2.3.0"));
+        Assert.Equal(UpdateStatus.Available, (await check).Status);
+
+        var restarted = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(release) });
+        Assert.Null(await restarted.CheckIfDueAsync(preview));
+        Assert.Equal(2, stub.RequestCount);
+        _clock.Advance(TimeSpan.FromDays(1));
+        Assert.Null(await restarted.CheckIfDueAsync(preview));
+        Assert.Equal(3, stub.RequestCount);
+    }
+
+    [Fact]
+    public async Task ReadOnlyCacheStillBlocksManualChecksUntilTheDeadline()
+    {
+        using var folder = new TestSettingsFolder();
+        using var stub = new GitHubReleaseStub();
+        var first = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        stub.Responses.Enqueue(RateLimit(_clock.GetUtcNow().AddHours(1)));
+        var limited = await first.CheckNowAsync(ReleaseChannel.Stable);
+        Assert.Equal(UpdateStatus.RateLimited, limited.Status);
+
+        using var reader = File.OpenRead(Path.Combine(folder.Path, "updates.json"));
+        var second = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        Assert.Equal(limited.RetryAt, (await second.CheckNowAsync(ReleaseChannel.Stable)).RetryAt);
+        Assert.Equal(1, stub.RequestCount);
+
+        _clock.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(UpdateStatus.Available, (await second.CheckNowAsync(ReleaseChannel.Stable)).Status);
+        Assert.Equal(2, stub.RequestCount);
+    }
+
+    [Fact]
+    public async Task LateDailyReplySkipsANoticeDeliveredByAnotherEditor()
+    {
+        using var folder = new TestSettingsFolder();
+        var pending = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stub = new GitHubReleaseStub((_, _) => pending.Task);
+        var first = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var second = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var check = first.CheckIfDueAsync(Daily);
+        stub.Responses.Enqueue(GitHubReleaseStub.Stable("v2.3.0"));
+        var notice = await second.CheckNowAsync(ReleaseChannel.Stable);
+        Assert.NotNull(notice.Release);
+        second.MarkShown(notice.Release);
+
+        pending.SetResult(GitHubReleaseStub.Stable("v2.3.0"));
+        Assert.Null(await check);
+    }
+
+    [Fact]
+    public async Task LateRateLimitCannotShortenTheExistingWait()
+    {
+        using var folder = new TestSettingsFolder();
+        var pending = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stub = new GitHubReleaseStub((_, _) => pending.Task);
+        var first = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var second = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        var check = first.CheckNowAsync(ReleaseChannel.Stable);
+        stub.Responses.Enqueue(RateLimit(_clock.GetUtcNow().AddHours(2)));
+        var longer = await second.CheckNowAsync(ReleaseChannel.Stable);
+        Assert.Equal(UpdateStatus.RateLimited, longer.Status);
+
+        pending.SetResult(RateLimit(_clock.GetUtcNow().AddHours(1)));
+        Assert.Equal(UpdateStatus.RateLimited, (await check).Status);
+
+        var restarted = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
+        Assert.Equal(longer.RetryAt, (await restarted.CheckNowAsync(ReleaseChannel.Stable)).RetryAt);
+        Assert.Equal(2, stub.RequestCount);
+    }
+
+    private static HttpResponseMessage RateLimit(DateTimeOffset retry) => new(HttpStatusCode.TooManyRequests)
+    {
+        Headers = { RetryAfter = new RetryConditionHeaderValue(retry) },
+    };
+
+    [Fact]
     public async Task ManualRequestRespectsTheRetryTimeAfterRestart()
     {
         using var folder = new TestSettingsFolder();
         using var stub = new GitHubReleaseStub();
         var retry = DateTimeOffset.FromUnixTimeSeconds(_clock.GetUtcNow().AddHours(1).ToUnixTimeSeconds());
-        stub.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.TooManyRequests)
-        {
-            Headers = { RetryAfter = new RetryConditionHeaderValue(retry) },
-        });
+        stub.Responses.Enqueue(RateLimit(retry));
         var updates = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");
         Assert.Equal(retry, (await updates.CheckNowAsync(ReleaseChannel.Stable)).RetryAt);
         var restarted = new UpdateChecker(stub.Releases, _clock, folder.Path, "2.2.0");

@@ -55,18 +55,10 @@ public sealed class UpdateChecker
 
             // Two editors may start together. Reserve the day before sending either request.
             using var file = File.Open(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            _state = ReadState(file);
-            var now = _clock.GetUtcNow();
-            if (_state.RetryAt > now || (_state.Channel == settings.Channel &&
-                _state.LastAttempt <= now && now - _state.LastAttempt < TimeSpan.FromDays(1)))
+            if (!StartAttempt(file, settings.Channel, daily: true))
             {
                 return null;
             }
-
-            StartAttempt(settings.Channel, now);
-            file.SetLength(0);
-            file.Position = 0;
-            JsonSerializer.Serialize(file, _state);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -78,14 +70,31 @@ public sealed class UpdateChecker
             release.Version != _state.NotifiedStable && release.Version != _state.NotifiedPreview ? result : null;
     }
 
-    private void StartAttempt(ReleaseChannel channel, DateTimeOffset now)
+    private bool StartAttempt(Stream? file, ReleaseChannel channel, bool daily)
     {
+        if (file != null)
+        {
+            var stored = ReadState(file);
+            _state = stored.RetryAt >= _state.RetryAt ? stored : stored with { RetryAt = _state.RetryAt };
+        }
+        var now = _clock.GetUtcNow();
+        if (_state.RetryAt > now || (daily && _state.Channel == channel &&
+            _state.LastAttempt <= now && now - _state.LastAttempt < TimeSpan.FromDays(1)))
+        {
+            return false;
+        }
+
         _state = _state with
         {
             Channel = channel,
             LastAttempt = now,
             Latest = _state.Channel == channel ? _state.Latest : null,
         };
+        if (file is { CanWrite: true })
+        {
+            WriteState(file, _state);
+        }
+        return true;
     }
 
     public Task<UpdateResult> CheckNowAsync(ReleaseChannel channel, CancellationToken token = default)
@@ -96,36 +105,44 @@ public sealed class UpdateChecker
             return Task.FromResult(new UpdateResult(UpdateStatus.UnknownVersion));
         }
 
+        bool started;
         try
         {
-            if (_path != null && File.Exists(_path))
-            {
-                using var file = File.OpenRead(_path);
-                _state = ReadState(file);
-            }
+            using var file = _path == null ? null : OpenManualCache(_path);
+            started = StartAttempt(file, channel, daily: false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // Manual requests can use the current session when the cache is unavailable.
+            started = StartAttempt(null, channel, daily: false);
         }
-        var now = _clock.GetUtcNow();
-        if (_state.RetryAt > now)
+        if (!started)
         {
             return Task.FromResult(new UpdateResult(UpdateStatus.RateLimited) { RetryAt = _state.RetryAt });
         }
-
-        StartAttempt(channel, now);
-        WriteState();
         return FetchAsync(token);
+    }
+
+    private static FileStream OpenManualCache(string path)
+    {
+        try
+        {
+            return File.Open(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A read-only cache can still contain a deadline from another editor.
+            return File.OpenRead(path);
+        }
     }
 
     public void MarkShown(ReleaseInfo release)
     {
         // GitHub can flag a release as a preview even when its tag has no suffix.
-        _state = _state.Channel == ReleaseChannel.PreRelease
+        var shown = _state.Channel == ReleaseChannel.PreRelease
             ? _state with { NotifiedPreview = release.Version }
             : _state with { NotifiedStable = release.Version };
-        WriteState();
+        Commit(shown);
     }
 
     private async Task<UpdateResult> FetchAsync(CancellationToken token)
@@ -140,9 +157,8 @@ public sealed class UpdateChecker
         }
         catch (ReleaseRateLimitException error)
         {
-            _state = _state with { RetryAt = error.RetryAt };
-            WriteState();
-            return new UpdateResult(UpdateStatus.RateLimited) { RetryAt = error.RetryAt };
+            Commit(_state with { RetryAt = error.RetryAt });
+            return new UpdateResult(UpdateStatus.RateLimited) { RetryAt = _state.RetryAt };
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
@@ -158,8 +174,7 @@ public sealed class UpdateChecker
         }
 
         var comparison = SemVersion.Parse(release.Version, SemVersionStyles.Strict).ComparePrecedenceTo(_installed);
-        _state = _state with { Latest = release };
-        WriteState();
+        Commit(_state with { Latest = release });
         if (comparison > 0)
         {
             return new UpdateResult(UpdateStatus.Available) { Release = release };
@@ -183,15 +198,37 @@ public sealed class UpdateChecker
         return new UpdateCheckState();
     }
 
-    private void WriteState()
+    private static void WriteState(Stream file, UpdateCheckState state)
     {
+        file.SetLength(0);
+        file.Position = 0;
+        JsonSerializer.Serialize(file, state);
+    }
+
+    private void Commit(UpdateCheckState next)
+    {
+        var previous = _state;
+        _state = next;
         if (_path == null)
         {
             return;
         }
         try
         {
-            File.WriteAllText(_path, JsonSerializer.Serialize(_state));
+            using var file = File.Open(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            var stored = ReadState(file);
+            var merged = stored.Merge(previous, next);
+            // Keep the request channel for MarkShown but use the shared notification history.
+            _state = next with
+            {
+                RetryAt = merged.RetryAt,
+                NotifiedStable = merged.NotifiedStable,
+                NotifiedPreview = merged.NotifiedPreview,
+            };
+            if (merged != stored)
+            {
+                WriteState(file, merged);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
