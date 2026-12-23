@@ -48,18 +48,23 @@ internal sealed class WindowAppearance(SettingsFile file, AppearanceSettings ini
     public static void MatchCaptionButtons(Window window, TitleBar header)
     {
         // Windows can use the desktop color for inactive captions even with an explicit app theme.
-        void UpdateButtons()
+        void UpdateButtons(object sender, object args)
         {
-            if (header.Foreground is SolidColorBrush brush)
+            if (window.AppWindow?.TitleBar is { } caption && header.Foreground is SolidColorBrush brush)
             {
-                var caption = window.AppWindow.TitleBar;
                 caption.ButtonForegroundColor = brush.Color;
                 caption.ButtonInactiveForegroundColor = brush.Color;
             }
         }
 
-        header.Loaded += (_, _) => UpdateButtons();
-        header.ActualThemeChanged += (_, _) => UpdateButtons();
+        header.Loaded += UpdateButtons;
+        header.ActualThemeChanged += UpdateButtons;
+        // The header can receive a final theme change after the native window closes.
+        window.Closed += (_, _) =>
+        {
+            header.Loaded -= UpdateButtons;
+            header.ActualThemeChanged -= UpdateButtons;
+        };
     }
 
     public static void Apply(Window window, AppearanceSettings settings, LaunchTheme? theme)
