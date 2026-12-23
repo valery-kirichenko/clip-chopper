@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Selection;
 using ClipChopper.Editing;
 using ClipChopper.Editing.Encoding;
 using ClipChopper.Editing.Planning;
@@ -128,6 +129,7 @@ public sealed partial class AdvancedSaveWindow : Window
     internal void SetSource(VideoFile? source)
     {
         _source = source;
+        OutputPage.Crop = null;
         _outputs = null;
         _streams = null;
         _range = null;
@@ -165,7 +167,7 @@ public sealed partial class AdvancedSaveWindow : Window
 
     private void UpdateEstimate()
     {
-        var estimate = _outputs is { IsCompletedSuccessfully: true } && _range is { } range
+        var estimate = _videoError == null && _outputs is { IsCompletedSuccessfully: true } && _range is { } range
             ? _outputs.Result.EstimateMainFile(Draft.Settings, range)
             : null;
         VideoPage.ShowEstimate(estimate);
@@ -211,14 +213,18 @@ public sealed partial class AdvancedSaveWindow : Window
 
     private void ShowVideo(long? bitrate, string? error)
     {
-        _videoError = VideoPage.ShowProfile(Draft, bitrate, error);
+        var settings = Draft.Settings;
+        var container = settings.Mode == SaveMode.Trim
+            ? settings.OutputExtension ?? _source?.Extension
+            : settings.ShareExtension;
+        _videoError = VideoPage.ShowProfile(settings.Video, container, OutputPage.Crop, bitrate, error);
         UpdateEstimate();
         UpdateActions();
     }
 
     private OutputSummary? DescribeOutputs(AdvancedSaveSettings settings) =>
         _outputs is { IsCompletedSuccessfully: true } && _streams != null
-            ? _outputs.Result.Describe(settings, _streams, OutputPage.IsCropping)
+            ? _outputs.Result.Describe(settings, _streams, OutputPage.Crop != null)
             : null;
 
     private void UpdateActions()
@@ -244,11 +250,16 @@ public sealed partial class AdvancedSaveWindow : Window
         }
     }
 
-    internal void ShowCrop(bool enabled)
+    internal void ShowCrop(CropRegion? crop)
     {
+        if (OutputPage.Crop == crop)
+        {
+            return;
+        }
+        SaveStatus.Visibility = Visibility.Collapsed;
         InvalidatePreview();
-        OutputPage.IsCropping = enabled;
+        OutputPage.Crop = crop;
         OutputPage.ShowShareMode(Draft.Settings);
-        UpdateActions();
+        UpdateVideo();
     }
 }

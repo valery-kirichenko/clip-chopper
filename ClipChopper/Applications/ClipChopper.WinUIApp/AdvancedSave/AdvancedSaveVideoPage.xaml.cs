@@ -6,6 +6,7 @@ using ClipChopper.Compression.Arguments;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Selection;
 using ClipChopper.Editing.Encoding;
 using ClipChopper.Editing.Planning;
 using ClipChopper.WinUIApp.Formatting;
@@ -132,9 +133,16 @@ public sealed partial class AdvancedSaveVideoPage : Page
         MainFileEstimate.Text = $"Main file · {size}{warning}";
     }
 
-    internal string? ShowProfile(AdvancedSaveDraft draft, long? sourceBitrate, string? sourceError)
+    internal string? ShowProfile(
+        VideoSettings video,
+        VideoExtension? container,
+        CropRegion? crop,
+        long? sourceBitrate,
+        string? sourceError
+    )
     {
-        var video = draft.Settings.Video;
+        CopyVideo.Content = crop == null ? "Keep as is (faster)" : $"Crop with {EditorDefaults.CropEncoder.DisplayName}";
+        Encode.Content = crop == null ? "Re-encode (slower)..." : "Crop with custom settings...";
         var height = video.HeightError();
         var rate = video.FrameRateError();
         var bitrate = video.BitrateError() ?? sourceError;
@@ -142,10 +150,22 @@ public sealed partial class AdvancedSaveVideoPage : Page
         ShowError(FrameRateError, rate);
         ShowError(BitrateError, bitrate);
         var error = height ?? rate ?? bitrate;
-        VideoOptions.Text = error == null
-            ? draft.Settings.EncoderError ?? VideoArguments.Build(video, sourceBitrate, null, draft.Settings.ShareExtension)
-            : video.Reencode ? string.Empty : "Select Re-encode to correct the video settings.";
-        return error;
+        if (crop is { HasPixels: false })
+        {
+            VideoOptions.Text = "Select a larger crop area.";
+            return VideoOptions.Text;
+        }
+        if (error != null)
+        {
+            VideoOptions.Text = video.Reencode ? string.Empty : "Correct the custom video settings before saving.";
+            return error;
+        }
+
+        var output = crop != null && !video.Reencode ? EditorDefaults.CreateCropVideo() : video;
+        VideoOptions.Text = output.Reencode && container is { } type
+            ? new ContainerRules(type).EncoderError(output.Encoder) ?? VideoArguments.Build(output, sourceBitrate, crop, type)
+            : VideoArguments.Build(output);
+        return null;
 
         static void ShowError(TextBlock block, string? message)
         {

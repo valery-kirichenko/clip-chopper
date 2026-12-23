@@ -210,8 +210,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 UpdateSeeking();
             }
         };
-        CropButton.Checked += (_, _) => _advancedSaveWindow?.ShowCrop(true);
-        CropButton.Unchecked += (_, _) => _advancedSaveWindow?.ShowCrop(false);
+        CropButton.Checked += (_, _) => _advancedSaveWindow?.ShowCrop(ReadCrop());
+        CropButton.Unchecked += (_, _) => _advancedSaveWindow?.ShowCrop(null);
         DefaultTitleBar.Title = AppConstants.ProductName;
         startup.Playback.ConfigureVolume(Player, VolumeSlider);
 
@@ -361,8 +361,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         fragment.PropertyChanged += Fragment_PropertyChanged;
         _advancedSaveWindow?.SetStreams(ReadStreams(), EncodingRange.FromSelection(fragment));
         UpdateFragmentRange();
-        _selectionRectangle = new CropSelection(new VideoPoint(0, 0), new VideoPoint(Player.Video.Width, Player.Video.Height));
-        RenderSelectionRectangle();
+        SetCropSelection(PlacePicture().FullFrame);
 
         UpdateSeeking();
     }
@@ -692,7 +691,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         var missingCropEncoder = !trimmed && export.RequiresCropEncoder && encoder == EditorDefaults.CropEncoder;
         return _encoders.Failure ?? $"The encoder {encoder.Name} is unavailable. " + (missingCropEncoder
             ? "Turn off Crop or re-check encoders in Advanced Save."
-            : "In Advanced Save, choose another encoder, select Keep as is or re-check encoders.");
+            : "In Advanced Save, choose another encoder or re-check encoders.");
     }
 
     private Task ShowEncoderErrorAsync(VideoEncoder encoder, bool trimmed, ClipExport export)
@@ -931,7 +930,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private CropRegion? ReadCrop() => CropButton.IsChecked == true && _selectionRectangle is { } area
-        ? new CropRegion(area.Width, area.Height, area.X, area.Y, Player.VideoDemuxer.VideoStream.ColorSpace == ColorSpace.BT2020)
+        ? new CropRegion(area.Width, area.Height, area.X, area.Y, Player.VideoDemuxer?.VideoStream?.ColorSpace == ColorSpace.BT2020)
         : null;
 
     private ClipStreams ReadStreams() => new(
@@ -1043,7 +1042,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 _advancedSaveWindow.SetStreams(ReadStreams(), EncodingRange.FromSelection(fragment));
             }
             _advancedSaveWindow.SaveRequested += async window => await SaveAsync(saveAs: false, window);
-            _advancedSaveWindow.ShowCrop(CropButton.IsChecked == true);
+            _advancedSaveWindow.ShowCrop(ReadCrop());
             _advancedSaveWindow.Closed += (_, _) =>
             {
                 _previewExport = null;
@@ -1211,7 +1210,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private void SetCropSelection(CropSelection selection)
     {
         _selectionRectangle = selection;
-        _advancedSaveWindow?.InvalidatePreview();
+        _advancedSaveWindow?.ShowCrop(ReadCrop());
         RenderSelectionRectangle();
     }
 
@@ -1229,13 +1228,20 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         SelectionRectangle.Height = area.Height;
     }
 
-    private PicturePlacement PlacePicture() => new(
-        FlyleafHost.ActualSize.X,
-        FlyleafHost.ActualSize.Y,
-        Player.Video.Width,
-        Player.Video.Height,
-        Player.Video.AspectRatio.Value
-    );
+    private PicturePlacement PlacePicture()
+    {
+        var stream = Player.VideoDemuxer?.VideoStream;
+        var width = stream is { Width: > 0 } ? (int)stream.Width : Player.Video.Width;
+        var height = stream is { Height: > 0 } ? (int)stream.Height : Player.Video.Height;
+        return new PicturePlacement(
+            FlyleafHost.ActualSize.X,
+            FlyleafHost.ActualSize.Y,
+            width,
+            height,
+            Player.Video.AspectRatio.Value,
+            stream?.Rotation ?? 0
+        );
+    }
 
     private void DefaultTitleBar_PaneToggleRequested(TitleBar sender, object args)
     {

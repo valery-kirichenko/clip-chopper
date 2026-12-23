@@ -19,7 +19,7 @@ public sealed class PicturePlacementTests
     public void WideAreaMapsThePictureBetweenSideBars()
     {
         // The picture is 400 by 300 with a 300 wide bar on each side. One area unit is two pixels.
-        var placement = new PicturePlacement(1000, 300, VideoWidth, VideoHeight, AspectRatio);
+        var placement = new PicturePlacement(1000, 300, VideoWidth, VideoHeight, AspectRatio, 0);
 
         AssertPoint(new VideoPoint(200, 200), placement.ToVideo(400, 100));
         AssertPoint(new VideoPoint(0, 200), placement.ToVideo(100, 100));
@@ -32,7 +32,7 @@ public sealed class PicturePlacementTests
     public void TallAreaMapsThePictureBetweenTopAndBottomBars()
     {
         // The picture is 400 by 300 with a 150 high bar above and below. One area unit is two pixels.
-        var placement = new PicturePlacement(400, 600, VideoWidth, VideoHeight, AspectRatio);
+        var placement = new PicturePlacement(400, 600, VideoWidth, VideoHeight, AspectRatio, 0);
 
         AssertPoint(new VideoPoint(200, 100), placement.ToVideo(100, 200));
         AssertPoint(new VideoPoint(200, 0), placement.ToVideo(100, 50));
@@ -44,15 +44,26 @@ public sealed class PicturePlacementTests
     [Fact]
     public void ResizedAreaKeepsTheSelectedPixels()
     {
-        var small = new PicturePlacement(1000, 300, VideoWidth, VideoHeight, AspectRatio);
-        var large = new PicturePlacement(2000, 600, VideoWidth, VideoHeight, AspectRatio);
-        var matching = new PicturePlacement(800, 600, VideoWidth, VideoHeight, AspectRatio);
+        var small = new PicturePlacement(1000, 300, VideoWidth, VideoHeight, AspectRatio, 0);
+        var large = new PicturePlacement(2000, 600, VideoWidth, VideoHeight, AspectRatio, 0);
+        var matching = new PicturePlacement(800, 600, VideoWidth, VideoHeight, AspectRatio, 0);
 
         AssertPoint(new VideoPoint(200, 200), large.ToVideo(800, 200));
         AssertPoint(new VideoPoint(200, 200), matching.ToVideo(200, 200));
         AssertArea(new PictureBounds(400, 100, 50, 25), small.ToArea(ReverseDrag));
         AssertArea(new PictureBounds(800, 200, 100, 50), large.ToArea(ReverseDrag));
         AssertArea(new PictureBounds(200, 200, 100, 50), matching.ToArea(ReverseDrag));
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(-90)]
+    public void PortraitVideoUsesTheRotatedPictureForTheFrameAndPointer(int rotation)
+    {
+        var placement = new PicturePlacement(800, 600, 640, 360, 16.0 / 9, rotation);
+
+        AssertArea(new PictureBounds(231.25, 0, 337.5, 600), placement.ToArea(placement.FullFrame));
+        AssertPoint(new VideoPoint(180, 320), placement.ToVideo(400, 300));
     }
 
     private static void AssertPoint(VideoPoint expected, VideoPoint actual)

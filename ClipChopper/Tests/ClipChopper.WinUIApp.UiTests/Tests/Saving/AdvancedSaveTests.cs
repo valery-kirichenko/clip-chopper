@@ -516,6 +516,9 @@ public sealed class AdvancedSaveTests
             var cropped = app.OpenAdvancedSave();
             cropped.TrySave();
             Assert.Contains("Turn off Crop", cropped.WaitForText("SaveStatus"));
+            app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
+            Assert.False(cropped.HasSaveMessage);
+            app.Page.CropButton.Patterns.Toggle.Pattern.Toggle();
             cropped.Cancel();
         }
 
