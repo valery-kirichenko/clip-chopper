@@ -1,6 +1,7 @@
 using ClipChopper.Compression.Arguments;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
+using ClipChopper.Domain.Selection;
 using Xunit;
 
 namespace ClipChopper.Compression.Tests.Arguments;
@@ -9,6 +10,13 @@ public sealed class VideoArgumentsTests
 {
     public VideoArgumentsTests()
     {
+    }
+
+    [Fact]
+    public void RejectsACropWithoutACompletePixelBlock()
+    {
+        var crop = new CropRegion(1, 1, 0, 0, false);
+        Assert.Throws<InvalidOperationException>(() => VideoArguments.Build(Profile(), 1_000_000, crop, VideoExtension.Mp4));
     }
 
     [Fact]

@@ -32,6 +32,99 @@ public sealed class CropSaveTests
         };
     }
 
+    [Theory]
+    [InlineData(2, 0, 2)]
+    [InlineData(2.5, 0, 2)]
+    [InlineData(3, 0, 2)]
+    [InlineData(5, 1, 4)]
+    [InlineData(1, 0, 0)]
+    [InlineData(1.5, 1.5, 0)]
+    [InlineData(4, 638, 0)]
+    public async Task CropPreviewAndSaveAgreeWithoutScaling(double side, double offset, int expected)
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        Assert.NotNull(source);
+        using var folder = new TestSettingsFolder();
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
+        await RunSafety.WaitForEncodersAsync(encoders);
+        var settings = _settings with
+        {
+            OutputFolder = SaveFolder.FromPath(folder.Path),
+            HistoryDirectory = folder.Path,
+            Video = _settings.Video with { Height = null },
+        };
+        using var log = new OperationLog(settingsDirectory: null);
+        var export = new ClipExport(source, settings, true, encoders, log);
+        var area = new CropRegion(side, side, offset, 0, false);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            if (expected == 0)
+            {
+                var error = await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, area));
+                Assert.Contains("crop", error.Message, StringComparison.OrdinalIgnoreCase);
+                var rejected = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, area, null, null));
+                Assert.Null(rejected.SharePath);
+                Assert.Contains("crop", rejected.Error, StringComparison.OrdinalIgnoreCase);
+                Assert.Empty(Directory.GetFiles(folder.Path));
+                return;
+            }
+
+            var preview = await export.PreviewAsync(_range, _streams, area);
+            Assert.NotNull(preview.Crop);
+            Assert.Equal(expected, preview.Crop.Width);
+            Assert.Equal(expected, preview.Crop.Height);
+            Assert.Contains($"crop={expected}:{expected}:{(offset == 0 ? 0 : 2)}:0:exact=1", preview.Commands);
+            Assert.DoesNotContain("scale=", preview.Commands);
+            Assert.Empty(Directory.GetFiles(folder.Path));
+
+            RunSafety.ThrowIfStopped();
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, area, null, null));
+            Assert.Null(saved.Error);
+            Assert.NotNull(saved.SharePath);
+            CheckPicture(saved.SharePath, expected, expected);
+            Assert.Equal(saved.SharePath, Assert.Single(SavedOutput.Read(folder.Path)).Output);
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
+    [Fact]
+    public async Task PortraitRecordingUsesTheRotatedFrameForBothAxes()
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: false);
+        using var folder = new TestSettingsFolder();
+        var source = VideoFile.FromFile(new FileInfo(clip.CreatePortraitCopy(folder.Path)));
+        Assert.NotNull(source);
+        using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [_settings.Video.Encoder.Name]);
+        await RunSafety.WaitForEncodersAsync(encoders);
+        using var log = new OperationLog(settingsDirectory: null);
+        var settings = _settings with { Video = _settings.Video with { Height = null } };
+        var export = new ClipExport(source, settings, true, encoders, log);
+        var previous = GlobalFFOptions.Current;
+        GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
+        try
+        {
+            // The stored 640 × 360 frame is 360 × 640 after rotation.
+            var outside = new CropRegion(40, 40, 400, 0, false);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => export.PreviewAsync(_range, _streams, outside));
+
+            var inside = new CropRegion(320, 200, 40, 440, false);
+            var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, inside, null, null));
+            Assert.Null(saved.Error);
+            Assert.NotNull(saved.SharePath);
+            CheckPicture(saved.SharePath, 320, 200);
+        }
+        finally
+        {
+            GlobalFFOptions.Configure(previous);
+        }
+    }
+
     [Fact]
     public async Task Mp4OnlyCropsTheRecordingBeforeScalingWithoutTheTrimEncoder()
     {
@@ -54,7 +147,7 @@ public sealed class CropSaveTests
             Assert.DoesNotContain("opencl", preview.Commands);
             Assert.DoesNotContain("-hwaccel", preview.Commands);
             Assert.DoesNotContain("nvenc", preview.Commands);
-            Assert.Contains("crop=320:240:16:24,scale=-2:360", preview.Commands);
+            Assert.Contains("crop=320:240:16:24:exact=1,scale=-2:360", preview.Commands);
             Assert.Empty(Directory.GetFiles(folder.Path));
 
             RunSafety.ThrowIfStopped();
@@ -94,7 +187,7 @@ public sealed class CropSaveTests
         {
             var preview = await export.PreviewAsync(_range, _streams, _area with { IsBt2020 = true });
             Assert.Contains("-filter_hw_device ocl", preview.Commands);
-            Assert.Contains("crop=320:240:16:24,format=p010,hwupload,tonemap_opencl=", preview.Commands);
+            Assert.Contains("crop=320:240:16:24:exact=1,format=p010,hwupload,tonemap_opencl=", preview.Commands);
             Assert.Contains("hwdownload,format=nv12,scale=-2:360", preview.Commands);
         }
         finally
@@ -164,11 +257,11 @@ public sealed class CropSaveTests
                     Assert.Equal(2, command.Split("crop=").Length);
                 });
                 Assert.Contains("-c:v h264_nvenc -preset p7 -b:v 20000k", commands[0]);
-                Assert.Contains("crop=320:240:16:24, format=p010, hwupload, tonemap_opencl=", commands[0]);
+                Assert.Contains("crop=320:240:16:24:exact=1, format=p010, hwupload, tonemap_opencl=", commands[0]);
                 Assert.Contains("hwdownload, format=nv12", commands[0]);
                 if (withShare)
                 {
-                    Assert.Contains("crop=320:240:16:24,format=p010,hwupload,tonemap_opencl=", commands[1]);
+                    Assert.Contains("crop=320:240:16:24:exact=1,format=p010,hwupload,tonemap_opencl=", commands[1]);
                     Assert.Contains("hwdownload,format=nv12,fps=24,scale=-2:360", commands[1]);
                 }
                 Assert.Empty(Directory.GetFiles(folder.Path));

@@ -17,6 +17,24 @@ public sealed class TestClipFixture : IDisposable
 
     internal static string FFmpegPath => Path.Combine(TestPaths.FFmpegDirectory, AppConstants.FFmpegExecutable);
 
+    internal string CreatePortraitCopy(string folder)
+    {
+        var path = Path.Combine(folder, "portrait.mp4");
+        var command = new ProcessStartInfo(FFmpegPath)
+        {
+            ArgumentList =
+            {
+                "-v", "error", "-display_rotation", "90", "-i", ClipPath, "-c", "copy", path,
+            },
+        };
+        var result = MediaTool.Run(command, "portrait test video", UiTiming.Timeout);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException(result.Error);
+        }
+        return path;
+    }
+
     internal static string CreateClockVideo(string folder, int hours)
     {
         var path = Path.Combine(folder, "clock.mp4");

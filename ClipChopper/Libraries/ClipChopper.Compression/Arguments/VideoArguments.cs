@@ -13,7 +13,8 @@ public static class VideoArguments
 
     public static IEnumerable<string> CropFilters(CropRegion area)
     {
-        yield return $"crop={(int)Math.Round(area.Width)}:{(int)Math.Round(area.Height)}:{(int)Math.Round(area.X)}:{(int)Math.Round(area.Y)}";
+        area.EnsureUsable();
+        yield return $"crop={area.Width}:{area.Height}:{area.X}:{area.Y}:exact=1";
         if (area.IsBt2020)
         {
             yield return "format=p010";
