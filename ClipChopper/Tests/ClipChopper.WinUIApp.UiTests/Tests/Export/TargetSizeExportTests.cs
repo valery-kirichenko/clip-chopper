@@ -53,6 +53,11 @@ public sealed class TargetSizeExportTests
 
         Assert.Null(result.Error);
         Assert.Equal([1, 2, 3], save.Attempts);
+        Assert.All(save.Passes, pass =>
+        {
+            Assert.Equal(Path.GetFileName(result.SharePath), pass.FileName);
+            Assert.Equal(Path.GetFileName(result.TrimPath), pass.SavedTrim);
+        });
         Assert.NotNull(result.TargetSize);
         Assert.True(result.TargetSize.ExceedsLimit);
         Assert.Equal(2000, result.TargetSize.LimitBytes);

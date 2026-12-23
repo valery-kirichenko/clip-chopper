@@ -10,6 +10,66 @@ public sealed class ExportEstimateTests
     }
 
     [Fact]
+    public void RetryDropsThePreviousEstimateAndIgnoresDelayedProgress()
+    {
+        var estimate = new ExportEstimate(ExportStage.Encoding);
+        var first = new ExportProgress(ExportStage.Encoding, 0);
+        estimate.Report(first, TimeSpan.Zero);
+        estimate.Report(first with { Percent = 50 }, TimeSpan.FromSeconds(5));
+        Assert.Equal(TimeSpan.FromSeconds(5), estimate.Read(TimeSpan.FromSeconds(5)).Remaining);
+
+        var retry = first with { Attempt = 2, Percent = null };
+        estimate.Report(retry, TimeSpan.FromSeconds(6));
+        var started = estimate.Read(TimeSpan.FromSeconds(6));
+        Assert.Equal(2, started.Attempt);
+        Assert.Null(started.Percent);
+        Assert.Null(started.Remaining);
+
+        estimate.Report(retry with { Percent = 10 }, TimeSpan.FromSeconds(7));
+        estimate.Report(first with { Percent = 100 }, TimeSpan.FromSeconds(8));
+        estimate.Report(retry with { Percent = 40 }, TimeSpan.FromSeconds(10));
+        var running = estimate.Read(TimeSpan.FromSeconds(10));
+        Assert.Equal(40, running.Percent);
+        Assert.Equal(TimeSpan.FromSeconds(6), running.Remaining);
+
+        estimate.Report(retry with { Percent = 100 }, TimeSpan.FromSeconds(11));
+        estimate.Report(first with { Attempt = 3, Percent = 5 }, TimeSpan.FromSeconds(12));
+        estimate.Report(retry with { Percent = 99 }, TimeSpan.FromSeconds(13));
+        var last = estimate.Read(TimeSpan.FromSeconds(14));
+        Assert.Equal(3, last.Attempt);
+        Assert.Equal(5, last.Percent);
+        Assert.False(last.IsFinishing);
+        Assert.False(last.IsOverdue);
+        Assert.Null(last.Remaining);
+    }
+
+    [Fact]
+    public void StoppingWhileTheWorkerRunsDiscardsQueuedProgress()
+    {
+        var estimate = new ExportEstimate(ExportStage.Encoding);
+        var retry = new ExportProgress(ExportStage.Encoding, 10)
+        {
+            Attempt = 2,
+            FileName = "share.webm",
+            SavedTrim = "cut.mkv",
+        };
+        estimate.Report(retry, TimeSpan.Zero);
+        estimate.Report(retry with { Percent = 40 }, TimeSpan.FromSeconds(3));
+        Assert.NotNull(estimate.Read(TimeSpan.FromSeconds(3)).Remaining);
+
+        estimate.Stop();
+        Assert.False(estimate.Report(retry with { Percent = 100 }, TimeSpan.FromSeconds(4)));
+        estimate.Stop();
+        Assert.False(estimate.Report(retry with { Attempt = 3 }, TimeSpan.FromSeconds(5)));
+        var stopped = estimate.Read(TimeSpan.FromSeconds(30));
+        Assert.Null(stopped.Percent);
+        Assert.Null(stopped.Remaining);
+        Assert.False(stopped.IsOverdue);
+        Assert.Equal("share.webm", stopped.FileName);
+        Assert.Equal("cut.mkv", stopped.SavedTrim);
+    }
+
+    [Fact]
     public void AShortTrimCanFinishWithoutAnEstimateOrAFalseCompletion()
     {
         var estimate = new ExportEstimate(ExportStage.Trimming);

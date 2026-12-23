@@ -2,7 +2,16 @@ using System;
 
 namespace ClipChopper.Editing;
 
-public readonly record struct ExportStatus(ExportStage Stage, int? Percent, TimeSpan? Remaining, bool IsOverdue, bool IsFinishing);
+public readonly record struct ExportStatus(
+    ExportStage Stage,
+    int Attempt,
+    string? FileName,
+    string? SavedTrim,
+    int? Percent,
+    TimeSpan? Remaining,
+    bool IsOverdue,
+    bool IsFinishing
+);
 
 /// <summary>
 /// All times are elapsed since the start of the save.
@@ -10,39 +19,47 @@ public readonly record struct ExportStatus(ExportStage Stage, int? Percent, Time
 public sealed class ExportEstimate(ExportStage stage)
 {
     private static readonly TimeSpan EstimateInterval = TimeSpan.FromSeconds(1);
-    private ExportStage _stage = stage;
-    private double? _percent;
+    private ExportProgress _current = new(stage, null);
     private double _firstPercent;
     private TimeSpan _firstSample;
     private TimeSpan? _expectedEnd;
+    private bool _stopped;
 
-    public void Report(ExportProgress progress, TimeSpan elapsed)
+    public void Stop()
     {
-        if (progress.Stage != _stage)
-        {
-            // A late trim notification cannot restart the first stage.
-            if (_stage == ExportStage.Encoding)
-            {
-                return;
-            }
+        _stopped = true;
+        _current = _current with { Percent = null };
+        _expectedEnd = null;
+    }
 
-            _stage = progress.Stage;
-            _percent = null;
+    public bool Report(ExportProgress progress, TimeSpan elapsed)
+    {
+        if (_stopped ||
+            (progress.Stage == ExportStage.Trimming && _current.Stage == ExportStage.Encoding) ||
+            (progress.Stage == _current.Stage && progress.Attempt < _current.Attempt))
+        {
+            return false;
+        }
+
+        var starting = progress.Stage != _current.Stage || progress.Attempt != _current.Attempt || _current.Percent == null;
+        if (starting)
+        {
+            _current = progress with { Percent = null };
             _expectedEnd = null;
         }
 
-        if (progress.Percent is not double percent || !double.IsFinite(percent) || percent < 0 || percent <= _percent)
+        if (progress.Percent is not double percent || !double.IsFinite(percent) || percent < 0 || percent <= _current.Percent)
         {
-            return;
+            return starting;
         }
 
-        if (_percent == null)
+        if (_current.Percent == null)
         {
             _firstPercent = percent;
             _firstSample = elapsed;
         }
 
-        _percent = percent;
+        _current = progress;
         // Do not extrapolate a burst shorter than the countdown resolution.
         var interval = elapsed - _firstSample;
         if (interval >= EstimateInterval && percent < 100)
@@ -54,23 +71,23 @@ public sealed class ExportEstimate(ExportStage stage)
                 _expectedEnd = elapsed + TimeSpan.FromSeconds(seconds);
             }
         }
+        return true;
     }
 
     public ExportStatus Read(TimeSpan elapsed)
     {
         // FFmpeg can report 100 before the file move and history write.
-        if (_percent >= 100)
-        {
-            return new ExportStatus(_stage, null, null, IsOverdue: false, IsFinishing: true);
-        }
-
-        var remaining = _expectedEnd - elapsed;
+        var finishing = _current.Percent >= 100;
+        var remaining = finishing ? null : _expectedEnd - elapsed;
         return new ExportStatus(
-            _stage,
-            (int?)_percent,
+            _current.Stage,
+            _current.Attempt,
+            _current.FileName,
+            _current.SavedTrim,
+            finishing ? null : (int?)_current.Percent,
             remaining > TimeSpan.Zero ? remaining : null,
             remaining <= -EstimateInterval,
-            IsFinishing: false
+            finishing
         );
     }
 }

@@ -322,7 +322,9 @@ public sealed class SaveIntegrationTests
                 export.SaveAsync(range, streams, null, null, progress)
             );
             Assert.Null(saved.Error);
-            Assert.Contains(new ExportProgress(ExportStage.Encoding, null), progress);
+            Assert.Contains(progress, item => item.Stage == ExportStage.Trimming && item.FileName == Path.GetFileName(saved.TrimPath));
+            Assert.Contains(progress, item => item.Stage == ExportStage.Encoding && item.Percent == null &&
+                item.FileName == Path.GetFileName(saved.SharePath) && item.SavedTrim == Path.GetFileName(saved.TrimPath));
             Assert.Equal(preview.TrimPath, saved.TrimPath);
             Assert.Equal(preview.SharePath, saved.SharePath);
             Assert.True(File.Exists(saved.SharePath));

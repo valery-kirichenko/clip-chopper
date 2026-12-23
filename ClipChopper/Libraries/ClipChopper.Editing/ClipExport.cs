@@ -22,6 +22,8 @@ public enum ExportStage { Trimming, Encoding }
 public readonly record struct ExportProgress(ExportStage Stage, double? Percent)
 {
     public int Attempt { get; init; } = 1;
+    public string? FileName { get; init; }
+    public string? SavedTrim { get; init; }
 }
 
 public sealed class ClipExport
@@ -162,13 +164,12 @@ public sealed class ClipExport
             var plan = await PlanAsync(request, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var main = plan.Share;
-            var encoder = main == null ? null : new ShareEncoder(request, main, progress);
             if (request.Trim is { } trimFile)
             {
                 using var output = new PendingOutput(trimFile, request.FolderToCreate, verifyIdentity: main?.Target != null);
                 await ClipTrimmer.TrimAsync(
                     request.Source,
-                    output.TemporaryPath,
+                    output,
                     request.Range.Start,
                     request.Range.Stop,
                     plan.TrimStreams,
@@ -182,7 +183,7 @@ public sealed class ClipExport
                 _log.Succeeded(stage, save);
             }
 
-            if (encoder == null)
+            if (main == null)
             {
                 return new ExportResult(trim, null, historyWarning);
             }
@@ -201,6 +202,7 @@ public sealed class ClipExport
                 return new ExportResult(trim, null, historyWarning) { UnavailableEncoder = video.Encoder };
             }
 
+            var encoder = new ShareEncoder(request, main, Path.GetFileName(trim), progress);
             var copy = await encoder.PublishAsync(cancellationToken);
             RecordHistory(request, copy.Path, share: true);
             _log.Succeeded(stage, save);

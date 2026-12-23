@@ -1,3 +1,4 @@
+using ClipChopper.Editing;
 using ClipChopper.Editing.Publication;
 using ClipChopper.WinUIApp.UiTests.Infrastructure;
 using Xunit;
@@ -90,11 +91,25 @@ public sealed class PendingOutputTests
     }
 
     [Fact]
+    public async Task StartingTheTrimDoesNotOverwriteAReplacement()
+    {
+        using var folder = new TestSettingsFolder();
+        var writer = new ReplacePendingCopy(folder.Path, ExportStage.Trimming);
+
+        var result = await ExportPublication.TrimAsync(folder.Path, null, writer);
+
+        Assert.Null(result.TrimPath);
+        Assert.NotNull(result.Error);
+        Assert.NotNull(writer.Replacement);
+        Assert.Equal(CompetingSave.Contents, File.ReadAllText(writer.Replacement));
+    }
+
+    [Fact]
     public async Task FailedEncodingKeepsAnotherWritersFileAtTheTemporaryPath()
     {
         using var folder = new TestSettingsFolder();
         var trim = Path.Combine(folder.Path, "clip.mkv");
-        var writer = new ReplacePendingCopy(folder.Path);
+        var writer = new ReplacePendingCopy(folder.Path, ExportStage.Encoding);
 
         var result = await ExportPublication.SaveWithUnknownBitrateAsync(new PickedFile(trim), writer);
 
