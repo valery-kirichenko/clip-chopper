@@ -86,8 +86,8 @@ public sealed class TargetSizeWindowTests
         var main = Path.Combine(output.Path, "share.mp4");
         var actual = new FileInfo(main).Length / 1_000_000m;
         Assert.True(actual > limit);
-        Assert.Equal($"Saved {actual:0.######} MB · Limit {limit:0.######} MB", notice.Name);
-        Assert.Equal(closedStatus, notice.Name);
+        Assert.Equal($"Saved {actual:0.######} MB · Limit {limit:0.######} MB", closedStatus);
+        Assert.Equal($"{closedStatus} · share.mp4 · Kept cut.mp4", notice.Name);
         Assert.Equal(2, Directory.GetFiles(output.Path).Length);
         using var encoded = ClipProbe.Probe(main);
         Assert.Equal(1, encoded.RootElement.GetProperty("streams").GetArrayLength());

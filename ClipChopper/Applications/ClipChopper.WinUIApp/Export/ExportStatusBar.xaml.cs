@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using ClipChopper.Domain.Selection;
+using ClipChopper.Editing;
 using ClipChopper.WinUIApp.Formatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,15 +30,30 @@ public sealed partial class ExportStatusBar : UserControl
 
     internal void ClearNotice() => ExportNotice.Visibility = Visibility.Collapsed;
 
-    internal void ShowCancellation(string? otherSource, string? trim)
+    internal void ShowResult(ExportResult result, string? otherSource)
     {
-        var message = otherSource == null ? "Export cancelled." : $"Export cancelled for {otherSource}.";
-        ShowNotice(trim != null
-            ? $"{message} Kept {Path.GetFileName(trim)}"
-            : $"{message} No new file.");
+        var trim = Path.GetFileName(result.TrimPath);
+        if (result.Cancelled)
+        {
+            var message = otherSource == null ? "Export cancelled." : $"Export cancelled for {otherSource}.";
+            ShowNotice(trim != null ? $"{message} Kept {trim}" : $"{message} No new file.");
+        }
+        else if (result.TargetSize is { ExceedsLimit: true } size)
+        {
+            var message = $"{EstimatedSizeLabel.OverLimit(size)} · {Path.GetFileName(result.SharePath)}";
+            if (trim != null)
+            {
+                message += $" · Kept {trim}";
+            }
+            ShowNotice(otherSource == null ? message : $"{message} · {otherSource}");
+        }
+        else if (trim != null && (result.Error != null || result.UnavailableEncoder != null))
+        {
+            ShowNotice($"Kept {trim}");
+        }
     }
 
-    internal void ShowNotice(string message)
+    private void ShowNotice(string message)
     {
         ExportNotice.Text = message;
         ToolTipService.SetToolTip(ExportNotice, message);
