@@ -10,6 +10,15 @@ public sealed record TargetSizeBudget(long LimitBytes, long MinimumBytes, int? V
     private const int BytesPerMegabyte = 1_000_000;
     private const int BitsPerKilobit = 1_000;
 
+    public int RequireVideoKbps()
+    {
+        if (VideoKbps is not > 0 || LimitBytes <= 0)
+        {
+            throw new ArgumentException($"Choose a size of at least {MinimumBytes} bytes.");
+        }
+        return VideoKbps.Value;
+    }
+
     /// <summary>
     /// Supply one rate per output track, including a single rate for a mix.
     /// A null video rate means the limit cannot hold the audio and 1 kbit/s of video.

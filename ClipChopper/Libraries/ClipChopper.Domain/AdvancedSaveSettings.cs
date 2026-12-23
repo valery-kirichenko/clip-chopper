@@ -18,6 +18,13 @@ public sealed record AdvancedSaveSettings
     public OutputName? TrimName { get; init; }
     public OutputName? ShareName { get; init; }
 
+    /// <summary>One export only, in decimal MB. The extra trim has no limit.</summary>
+    public decimal? TargetMegabytes { get; init; }
+
+    public VideoSettings VideoForExport() => TargetMegabytes == null
+        ? Video with { }
+        : Video with { Height = null, FrameRate = null, BitrateKbps = null };
+
     public OutputName ResolveTrimName(FileInfo source) =>
         TrimName ?? OutputName.Render(Naming.TrimTemplate, source.Name, source.CreationTime);
 

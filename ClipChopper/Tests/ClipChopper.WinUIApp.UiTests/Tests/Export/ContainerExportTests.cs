@@ -264,6 +264,39 @@ public sealed class ContainerExportTests : IDisposable
         Assert.Contains($"exit code {exitCode}.", result.Error);
     }
 
+    [Theory]
+    [InlineData(".mp4", 852)]
+    [InlineData(".mov", 852)]
+    [InlineData(".mkv", 842)]
+    [InlineData(".webm", 842)]
+    public async Task SizeLimitUsesTheContainerMarginAndOneMix(string suffix, int expectedRate)
+    {
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        var type = VideoExtension.FromSuffix(suffix)!.Value;
+        var encoder = type == VideoExtension.WebM ? VideoEncoder.Vp9 : VideoEncoder.X264;
+        using var check = new EncoderCheck(TestPaths.FFmpegDirectory, [encoder.Name]);
+        var settings = _settings with
+        {
+            ShareExtension = type,
+            Video = _settings.Video.WithEncoder(encoder, _settings.Presets),
+            Audio = AudioSelection.ForProfile(AudioMode.Mix),
+            TargetMegabytes = 0.1875m,
+        };
+        var export = Export(clip.ClipPath, settings, check);
+
+        var preview = await export.PreviewAsync(_range, _streams, null);
+        var saved = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, null));
+
+        Assert.Equal(expectedRate, preview.Video.BitrateKbps);
+        Assert.Contains($"-b:v {expectedRate}k", preview.Commands);
+        Assert.Contains("-b:a 128000", preview.Commands);
+        Assert.Null(saved.Error);
+        Assert.Equal(preview.SharePath, saved.SharePath);
+        Assert.NotNull(saved.SharePath);
+        Assert.NotNull(saved.TargetSize);
+        Assert.Equal(new FileInfo(saved.SharePath).Length, saved.TargetSize.ActualBytes);
+    }
+
     [Fact]
     public async Task MissingSoftwareEncoderNeverFallsBackToAnotherCodec()
     {

@@ -45,7 +45,7 @@ internal sealed class ShareFileEncoder(
     {
         token.ThrowIfCancellationRequested();
         var file = share.File;
-        if (pass != null)
+        if (pass is { Number: > 1 })
         {
             var name = Path.GetRandomFileName() + file.Extension.Suffix;
             file = file with { TemporaryPath = Path.Combine(Path.GetDirectoryName(file.FullPath)!, name) };

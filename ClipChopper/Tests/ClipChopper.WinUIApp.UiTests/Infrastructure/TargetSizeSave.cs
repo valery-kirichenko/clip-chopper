@@ -101,6 +101,7 @@ internal sealed class TargetSizeSave : IDisposable, IProgress<ExportProgress>
             Audio = audio,
             Share = new ShareSettings(separateFile),
             ShareExtension = VideoExtension.Mp4,
+            TargetMegabytes = megabytes,
             OutputFolder = SaveFolder.FromPath(Folder),
             HistoryDirectory = RecordHistory ? History : null,
         };
@@ -115,7 +116,7 @@ internal sealed class TargetSizeSave : IDisposable, IProgress<ExportProgress>
         try
         {
             var picked = separateFile ? new PickedFile(TrimPath) : null;
-            var save = export.SaveToSizeAsync(range, streams, crop, picked, megabytes, this, cancellationToken);
+            var save = export.SaveAsync(range, streams, crop, picked, this, cancellationToken);
             return await RunSafety.WaitForSaveAsync(save);
         }
         finally
