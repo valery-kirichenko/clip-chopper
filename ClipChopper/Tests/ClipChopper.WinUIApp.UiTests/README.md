@@ -4,6 +4,8 @@ The [tests](Tests/) cover the editor and its supporting code. UI tests drive the
 
 ## Run the suite
 
+The profile migration test runs `pwsh`. Put PowerShell 7.4 or later on `PATH`.
+
 Use the [build prerequisites](../../../Docs/Clip%20Chopper%20-%20Build%20and%20Test.md#build-from-source) and an unlocked Windows session. From the repository root, run one suite at a time in a normal PowerShell window. The tests share app settings.
 
 ```powershell
