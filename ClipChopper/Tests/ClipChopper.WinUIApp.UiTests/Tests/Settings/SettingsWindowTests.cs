@@ -124,12 +124,16 @@ public sealed class SettingsWindowTests
         Assert.True(WindowStyleReader.HasNoActivateStyle(page.Handle));
         var original = Screen.FromRectangle(app.Window.BoundingRectangle);
         AssertCentered(page, original.WorkingArea, app.WindowDpi);
+        RunSafety.Record("Resizing Settings to 420 by 460.");
         page.Resize(420, 460);
         var manual = page.Bounds;
+        RunSafety.Record($"Settings resized to {manual.Width} by {manual.Height} pixels. Minimizing.");
         DesktopWindows.Minimize(page.Handle);
         WaitFor(() => WindowStyleReader.IsMinimized(page.Handle));
+        RunSafety.Record("Settings minimized. Reopening from the editor.");
         Assert.Equal(page.Handle, app.OpenSettings().Handle);
         WaitFor(() => !WindowStyleReader.IsMinimized(page.Handle) && page.Bounds == manual);
+        RunSafety.Record("Settings restored at the previous bounds.");
 
         foreach (var screen in Screen.AllScreens.Where(screen => !screen.Equals(original)))
         {
