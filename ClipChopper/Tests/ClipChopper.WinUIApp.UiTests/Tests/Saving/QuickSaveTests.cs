@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ClipChopper.Configuration;
 using ClipChopper.Domain.Output;
@@ -15,6 +16,72 @@ public sealed class QuickSaveTests
 {
     public QuickSaveTests()
     {
+    }
+
+    [UiFact]
+    public void ConvertedProfileSavesBothFilesAndResetRestoresOneTrimAfterRestart()
+    {
+        // Arrange.
+        using var settings = new TestSettingsFolder();
+        using var output = new TestSettingsFolder();
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        const int height = 480;
+        var oldProfile = Path.Combine(settings.Path, "2.2.json");
+        File.WriteAllText(oldProfile, JsonSerializer.Serialize(new
+        {
+            UserSettings = new { OutputFolder = output.Path, OutputExtension = ".mkv" },
+            NamingSettings = new { TrimTemplate = "Cut", ShareTemplate = "Send" },
+            ShareSettings = new { SeparateFile = true, UseTrimmedFile = true },
+            VideoSettings = new { Reencode = true, Encoder = "libx264", Preset = "ultrafast", Height = height },
+            AudioSettings = new { Mode = "Copy" },
+        }));
+        var script = Path.GetFullPath(@"..\..\Scripts\Convert-UserSettings.ps1", TestPaths.TestProjectDir);
+        var convert = new ProcessStartInfo("pwsh")
+        {
+            ArgumentList =
+            {
+                "-NoProfile", "-NonInteractive", "-File", script,
+                "-Path", oldProfile, "-Destination", settings.FilePath,
+            },
+        };
+
+        // Act & Assert.
+        var conversion = MediaTool.Run(convert, "convert the 2.2 profile", UiTiming.Timeout);
+        Assert.True(conversion.ExitCode == 0, conversion.Error);
+        using (var app = clip.OpenInAppWithSettings(settings.Path))
+        {
+            app.Page.MarkRange(StartMs, EndMs);
+            var main = Path.Combine(output.Path, "Send.mp4");
+            SaveAndWait(app, main);
+            using var trim = Probe(Path.Combine(output.Path, "Cut.mkv"));
+            var original = trim.RootElement.GetProperty("streams").EnumerateArray();
+            Assert.Equal(["video", "audio", "audio"], original.Select(stream => stream.GetProperty("codec_type").GetString()));
+            using var encoded = Probe(main);
+            var streams = encoded.RootElement.GetProperty("streams").EnumerateArray();
+            var video = Assert.Single(streams, stream => stream.GetProperty("codec_type").GetString() == "video");
+            Assert.Equal(height, video.GetProperty("height").GetInt32());
+            AssertMarkedDuration(video, MainWindowPage.FrameToleranceMs);
+            Assert.Equal(2, streams.Count(stream => stream.GetProperty("codec_type").GetString() == "audio"));
+
+            var page = app.OpenSettings();
+            page.Invoke("ResetPreferences");
+            page.Invoke("ConfirmReset");
+            Retry.WhileFalse(
+                () => page.Find("ResetStatus").Name == "Settings restored.",
+                UiTiming.Timeout,
+                UiTiming.PollInterval,
+                throwOnTimeout: true
+            );
+            Assert.True(app.CloseMainWindow());
+        }
+
+        using var restarted = clip.OpenInAppWithSettings(settings.Path);
+        var source = Path.GetDirectoryName(clip.ClipPath)!;
+        var single = Path.Combine(source, $"Trimmed {clip.FileName}");
+        SaveAndWait(restarted, single);
+        Assert.Equal(single, Assert.Single(Directory.GetFiles(source).Except([clip.ClipPath])));
+        Assert.Equal(2, Directory.GetFiles(output.Path).Length);
+        Assert.False(File.Exists(SavedOutput.HistoryPath(settings.Path)));
     }
 
     [UiTheory]

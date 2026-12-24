@@ -173,6 +173,35 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
+    public void ChangingTheStartMarkWhilePickingRejectsTheOldSaveRequest()
+    {
+        using var settings = new TestSettingsFolder();
+        using var app = _clip.OpenInAppWithSettings(settings.Path);
+        app.Page.MarkRange(TestClipFixture.StartMs, TestClipFixture.EndMs);
+        const int newStart = 4000;
+        app.Page.SeekTo(newStart);
+        var page = app.OpenAdvancedSave();
+        var picker = app.OpenPicker(PickerButton.SaveClip);
+        try
+        {
+            app.Page.MarkStart(newStart);
+        }
+        catch
+        {
+            picker.Cancel();
+            throw;
+        }
+        var path = Path.Combine(settings.Path, "stale.mp4");
+        picker.SaveAs(path);
+        Retry.WhileFalse(() => app.Page.SaveButton.IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        Assert.False(File.Exists(path));
+        Assert.Equal(page.Handle, app.OpenAdvancedSave().Handle);
+        page.SelectTab("Preview");
+        var start = TimeSpan.FromMilliseconds(Assert.IsType<MarkedRange>(app.Page.ReadRange()).StartMs);
+        Assert.StartsWith($"{start:g} – ", page.WaitForText("PreviewRange"));
+    }
+
+    [UiFact]
     public void TargetSizeChecksThePickedFormatBeforeClosingTheDraft()
     {
         using var settings = new TestSettingsFolder();
