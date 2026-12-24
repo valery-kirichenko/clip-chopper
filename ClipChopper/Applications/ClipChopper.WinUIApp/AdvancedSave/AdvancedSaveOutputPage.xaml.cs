@@ -218,7 +218,7 @@ public sealed partial class AdvancedSaveOutputPage : Page
         _shareName.SetActive(!IsDuplicate);
         var notice = IsDuplicate
             ? "Only the trim will be saved. Both files have the same tracks and format."
-            : summary?.FormatError;
+            : summary?.FormatHint;
         OutputNotice.Text = notice ?? string.Empty;
         OutputNotice.Visibility = notice == null ? Visibility.Collapsed : Visibility.Visible;
         NameNote.Visibility = HasNameError || notice != null ? Visibility.Collapsed : Visibility.Visible;

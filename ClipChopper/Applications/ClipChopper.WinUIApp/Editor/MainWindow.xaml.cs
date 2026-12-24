@@ -843,11 +843,16 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 }
 
                 selection = await PickSaveFileAsync(video, export);
-                if (selection == null || !CanUpdateSaveControls || window?.CheckPickedFormat(selection.Path) == false)
+                if (selection == null || !CanUpdateSaveControls)
                 {
                     App.Operations.Cancelled(Operation.Save);
                     return;
                 }
+            }
+            if (window != null && !await window.CheckOutputsAsync(selection?.Path))
+            {
+                App.Operations.Cancelled(Operation.Save);
+                return;
             }
             if (!await CanSaveAsync() || !CanUpdateSaveControls)
             {
