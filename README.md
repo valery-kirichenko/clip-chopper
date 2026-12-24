@@ -16,6 +16,7 @@ Clip Chopper trims videos on Windows. A standard trim copies the original video 
 [![GitHub wiki](https://img.shields.io/badge/wiki-guides-0969da)](https://github.com/StableForge/clip-chopper/wiki)
 
 - [Setup, upgrades and saving](Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md)
+- [Set a file size limit in 2.3][target-size]
 - [Build, tests and installer](Docs/Clip%20Chopper%20-%20Build%20and%20Test.md)
 - [Known limitations and FAQ](https://github.com/StableForge/clip-chopper/wiki/Known-limitations-and-FAQ)
 
@@ -27,6 +28,7 @@ The MIT license covers the original source code.
 See [third-party licenses][third-party] for other components.
 
 [third-party]: Docs/Clip%20Chopper%20-%20Build%20and%20Test.md#licenses
+[target-size]: Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#target-size
 
 [release]: https://img.shields.io/github/v/release/StableForge/clip-chopper
 [unit tests on master]: https://github.com/StableForge/clip-chopper/actions/workflows/unit-tests.yml/badge.svg?branch=master
