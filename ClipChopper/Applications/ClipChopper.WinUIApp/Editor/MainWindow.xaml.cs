@@ -10,7 +10,6 @@ using ClipChopper.Configuration;
 using ClipChopper.Logging;
 using ClipChopper.WinUIApp.AdvancedSave;
 using ClipChopper.WinUIApp.Export;
-using ClipChopper.WinUIApp.Formatting;
 using ClipChopper.WinUIApp.Settings;
 using ClipChopper.WinUIApp.Startup;
 using ClipChopper.WinUIApp.Updates;
@@ -802,7 +801,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 var check = export.UnavailableEncoderAsync();
                 if (!check.IsCompleted)
                 {
-                    ExportStatus.ShowProgress("Checking encoders…", null, string.Empty);
+                    ExportStatus.ShowProgress("Checking encoders…", null, string.Empty, null);
                 }
                 var missing = await check;
                 if (CanUpdateSaveControls)
@@ -881,15 +880,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             {
                 _preferences.RecentFolders.Remember(folder);
             }
-            if (result.Cancelled)
-            {
-                ExportStatus.ShowCancellation(_clip.Source == video ? null : video.Name, result.TrimPath);
-            }
-            if (result.TargetSize is { ExceedsLimit: true } size)
-            {
-                var message = EstimatedSizeLabel.OverLimit(size);
-                ExportStatus.ShowNotice(_clip.Source == video ? message : $"{message} · {video.Name}");
-            }
+            ExportStatus.ShowResult(result, _clip.Source == video ? null : video.Name);
             if (result.UnavailableEncoder is { } encoder)
             {
                 await ShowEncoderErrorAsync(encoder, result.TrimPath != null, export);

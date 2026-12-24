@@ -15,6 +15,7 @@ namespace ClipChopper.Editing.Encoding;
 internal sealed class ShareFileEncoder(
     ExportRequest request,
     PlannedShare share,
+    string? savedTrim,
     IProgress<ExportProgress>? progress
 ) : ITargetSizePassEncoder<ProtectedOutput>
 {
@@ -55,7 +56,12 @@ internal sealed class ShareFileEncoder(
         var candidate = new PendingOutput(file, folder, verifyIdentity: pass != null);
         try
         {
-            var start = new ExportProgress(ExportStage.Encoding, null) { Attempt = pass?.Number ?? 1 };
+            var start = new ExportProgress(ExportStage.Encoding, null)
+            {
+                Attempt = pass?.Number ?? 1,
+                FileName = candidate.FileName,
+                SavedTrim = savedTrim,
+            };
             progress?.Report(start);
             token.ThrowIfCancellationRequested();
             var profile = request.Video;

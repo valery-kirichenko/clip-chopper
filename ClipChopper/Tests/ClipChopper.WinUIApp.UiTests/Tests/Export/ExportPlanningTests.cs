@@ -119,7 +119,7 @@ public sealed class ExportPlanningTests : IDisposable
             TargetMegabytes = 1m,
         };
         var export = new ClipExport(_source, settings, false, _encoders, _log);
-        var writer = new ReplacePendingCopy(folder.Path);
+        var writer = new ReplacePendingCopy(folder.Path, ExportStage.Encoding);
         var preview = await export.PreviewAsync(_range, _streams, null);
 
         var save = await RunSafety.WaitForSaveAsync(export.SaveAsync(_range, _streams, null, null, writer));

@@ -4,7 +4,6 @@ namespace ClipChopper.Compression.TargetSize;
 
 internal sealed class TargetSizeAttempts<TFile> : IDisposable where TFile : class, IEncodedFile
 {
-    private const int MaxAttempts = 3;
     private readonly long _limitBytes;
     private TargetSizeEncoding<TFile>? _best;
 
@@ -57,7 +56,7 @@ internal sealed class TargetSizeAttempts<TFile> : IDisposable where TFile : clas
 
     private TargetSizePass? NextPass(TargetSizePass pass, long bytes)
     {
-        if (bytes <= _limitBytes || pass.Number == MaxAttempts || pass.VideoKbps == 1)
+        if (bytes <= _limitBytes || pass.Number - 1 >= TargetSizePass.MaxRetries || pass.VideoKbps == 1)
         {
             return null;
         }

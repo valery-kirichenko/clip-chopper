@@ -12,9 +12,9 @@ internal sealed class ShareEncoder
     private readonly ShareFileEncoder _fileEncoder;
     private readonly TargetSizeEncoder<ProtectedOutput>? _sizeEncoder;
 
-    public ShareEncoder(ExportRequest request, PlannedShare share, IProgress<ExportProgress>? progress)
+    public ShareEncoder(ExportRequest request, PlannedShare share, string? savedTrim, IProgress<ExportProgress>? progress)
     {
-        _fileEncoder = new ShareFileEncoder(request, share, progress);
+        _fileEncoder = new ShareFileEncoder(request, share, savedTrim, progress);
         if (share.Target is { } target)
         {
             _sizeEncoder = new TargetSizeEncoder<ProtectedOutput>(target.Budget, _fileEncoder);

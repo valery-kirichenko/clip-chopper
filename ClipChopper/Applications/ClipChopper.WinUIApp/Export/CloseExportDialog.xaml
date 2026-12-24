@@ -8,7 +8,7 @@
     SecondaryButtonText="Cancel and close" SecondaryButtonClick="CancelClick">
     <StackPanel Spacing="10" MinWidth="400">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock x:Name="CloseStatus" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="CloseStatus" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="CloseTime" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </Grid>
         <ProgressBar x:Name="CloseProgress" AutomationProperties.LabeledBy="{Binding ElementName=CloseStatus}"/>

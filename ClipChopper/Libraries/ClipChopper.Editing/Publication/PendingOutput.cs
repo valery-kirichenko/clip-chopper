@@ -38,6 +38,7 @@ internal sealed class PendingOutput : IDisposable
     }
 
     public string TemporaryPath => _file.TemporaryPath;
+    public string FileName => Path.GetFileName(_file.FullPath);
 
     public long ProtectContents()
     {

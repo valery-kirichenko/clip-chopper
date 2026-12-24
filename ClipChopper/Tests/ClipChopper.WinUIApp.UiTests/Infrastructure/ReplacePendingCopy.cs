@@ -2,13 +2,13 @@ using ClipChopper.Editing;
 
 namespace ClipChopper.WinUIApp.UiTests.Infrastructure;
 
-internal sealed class ReplacePendingCopy(string folder) : IProgress<ExportProgress>
+internal sealed class ReplacePendingCopy(string folder, ExportStage stage) : IProgress<ExportProgress>
 {
     public string? Replacement { get; private set; }
 
     public void Report(ExportProgress value)
     {
-        if (Replacement != null || value.Stage != ExportStage.Encoding)
+        if (Replacement != null || value.Stage != stage)
         {
             return;
         }

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using ClipChopper.Compression.Arguments;
 using ClipChopper.Configuration;
 using ClipChopper.Domain.Selection;
+using ClipChopper.Editing.Publication;
 using FFMpegCore;
 using FFMpegCore.Enums;
 
@@ -15,7 +16,7 @@ internal static class ClipTrimmer
 {
     public static async Task TrimAsync(
         string source,
-        string destination,
+        PendingOutput destination,
         TimeSpan start,
         TimeSpan stop,
         IEnumerable<int> streams,
@@ -24,15 +25,19 @@ internal static class ClipTrimmer
         CancellationToken cancellationToken
     )
     {
-        var arguments = Build(source, destination, start, stop, streams, crop);
+        var arguments = Build(source, destination.TemporaryPath, start, stop, streams, crop);
         if (progress != null)
         {
+            var trim = new ExportProgress(ExportStage.Trimming, null) { FileName = destination.FileName };
+            progress.Report(trim);
+            cancellationToken.ThrowIfCancellationRequested();
             arguments = arguments.NotifyOnPercentageProgress(
-                value => progress.Report(new ExportProgress(ExportStage.Trimming, value)),
+                value => progress.Report(trim with { Percent = value }),
                 stop - start
             );
         }
         Debug.WriteLine(arguments.Arguments);
+        destination.VerifyIdentity();
         await arguments.ProcessAsynchronously(throwOnError: true, cancellationToken: cancellationToken);
     }
 

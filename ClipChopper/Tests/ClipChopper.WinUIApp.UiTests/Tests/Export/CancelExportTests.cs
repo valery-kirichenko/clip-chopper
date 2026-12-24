@@ -38,15 +38,22 @@ public sealed class CancelExportTests
         var share = Path.Combine(output.Path, "share.mp4");
         app.Page.SaveButton.Patterns.Invoke.Pattern.Invoke();
 
-        // Wait for the MP4 stage so that any trim has already reached its final path.
+        // Cancel during encoding, after the first measured sample and publication of any trim.
         var cancel = Retry.WhileNull(
             () => (!separate || File.Exists(trim)) &&
-                app.Window.FindFirstDescendant(f => f.ByAutomationId("ExportLabel"))?.Properties.Name.ValueOrDefault?.Contains("Encoding") == true
+                app.Window.FindFirstDescendant(f => f.ByAutomationId("ExportLabel"))?.Name == "Encoding share.mp4" &&
+                app.Window.FindFirstDescendant(f => f.ByAutomationId("ExportPercent"))?.Name.Contains('%') == true
                 ? app.Window.FindFirstDescendant(f => f.ByAutomationId("CancelExport"))
                 : null,
             UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true, ignoreException: true
         ).Result;
         Assert.NotNull(cancel);
+        if (separate)
+        {
+            var ready = app.Window.FindFirstDescendant(f => f.ByAutomationId("SavedTrim"));
+            Assert.Equal("Saved cut.mp4", ready?.Name);
+        }
+        app.Capture(separate ? "progress-pair" : "progress-single").Dispose();
         if (separate)
         {
             app.Page.SelectFile(next);

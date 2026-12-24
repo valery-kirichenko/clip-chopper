@@ -23,7 +23,8 @@ internal sealed class TargetSizeSave : IDisposable, IProgress<ExportProgress>
     private string FinishedAttempt => Directory.GetFiles(Folder).Single(path => path != TrimPath && new FileInfo(path).Length > 0);
     internal string History => _history.Path;
     private string Source => _clip.ClipPath;
-    internal List<int> Attempts { get; } = [];
+    internal List<ExportProgress> Passes { get; } = [];
+    internal IEnumerable<int> Attempts => Passes.Select(pass => pass.Attempt);
     internal bool RecordHistory { get; init; }
     internal int? RemoveSourceAt { get; init; }
     internal CancellationTokenSource? CancelOnRetry { get; init; }
@@ -40,7 +41,7 @@ internal sealed class TargetSizeSave : IDisposable, IProgress<ExportProgress>
             return;
         }
 
-        Attempts.Add(value.Attempt);
+        Passes.Add(value);
         if (value.Attempt == RemoveSourceAt)
         {
             File.Delete(Source);
