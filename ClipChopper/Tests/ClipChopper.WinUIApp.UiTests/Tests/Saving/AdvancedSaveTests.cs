@@ -475,6 +475,28 @@ public sealed class AdvancedSaveTests
     }
 
     [UiFact]
+    public void InvalidNameDuringEncoderCheckKeepsTheDraft()
+    {
+        using var settings = new TestSettingsFolder();
+        File.WriteAllText(settings.FilePath, TwoFileProfile);
+        using var clip = new TestClipFixture(twoAudioTracks: true);
+        using var app = clip.OpenInAppWithSettings(settings.Path);
+        var page = app.OpenAdvancedSave();
+        page.WaitForEncoderCheck();
+        page.RecheckEncoders();
+        page.SelectTab("Output");
+        page.TrySave();
+        Assert.Equal("Checking encoders…", app.Window.FindFirstDescendant(f => f.ByAutomationId("ExportLabel"))?.Name);
+        page.SelectVideoValue("ShareStem", "CON");
+        Assert.False(page.CanPreview);
+        Retry.WhileFalse(() => app.Page.SaveButton.IsEnabled, UiTiming.Timeout, UiTiming.PollInterval, throwOnTimeout: true);
+        var files = Directory.GetFiles(Path.GetDirectoryName(clip.ClipPath)!);
+        Assert.Equal(clip.ClipPath, Assert.Single(files));
+        Assert.Equal("CON", page.SelectedVideoValue("ShareStem"));
+        page.Capture("late-invalid-name");
+    }
+
+    [UiFact]
     public void FailedDefaultKeepsTheOldProfileAndLeavesTheDraftOpenForRetry()
     {
         using var settings = new TestSettingsFolder();
