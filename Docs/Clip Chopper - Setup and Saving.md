@@ -1,234 +1,339 @@
 # Clip Chopper - Setup and Saving
 
-- [Installation](#installation)
-- [FFmpeg](#ffmpeg)
+In Clip Chopper 2.3, **Save** writes one trim beside the recording by default.
+For a second file or a size limit, use [Advanced Save](#advanced-save).
+
+- [Installation](#installation) and [FFmpeg](#ffmpeg)
 - [Upgrades](#upgrades)
-- [Saving](#saving)
+- [Saving](#saving) and [Advanced Save](#advanced-save)
+- [Target size](#target-size)
+- [Audio tracks](#audio-tracks) and [Crop](#crop)
+- [File names and preview](#file-names-and-preview)
+- [Progress and cancellation](#progress-and-cancellation)
+- [Settings](#settings), [updates](#updates) and [save history](#save-history)
 - [Save errors and crash reports](#save-errors-and-crash-reports)
 
 ## Installation
 
-Open [GitHub Releases][releases]. Choose the numbered WinUI installer for Windows x64.
-Run the installer and follow the prompts for dependencies. See [installation and requirements](https://github.com/StableForge/clip-chopper/wiki/Installation-and-requirements).
+Run the Windows x64 WinUI installer from [GitHub Releases][releases].
+Follow the prompts for dependencies.
+See [installation and requirements][install].
 
-Start the editor without administrator rights so you can drag files from Explorer.
-If you have trouble opening a file, see [known limitations and FAQ](https://github.com/StableForge/clip-chopper/wiki/Known-limitations-and-FAQ).
+Start the editor without administrator rights so you can drag files from
+Explorer. If you have trouble opening a file, see [known limitations][faq].
 
 ## FFmpeg
 
-From version 2.1, the installer leaves FFmpeg out. If Clip Chopper cannot find a compatible build, it opens **Set up FFmpeg**.
+The installer leaves FFmpeg out. If Clip Chopper cannot find a compatible
+build, it opens **Set up FFmpeg**.
 
-| Goal | What to do |
-| --- | --- |
-| Use a local copy | Select **Choose folder** and open the `bin` folder of a shared build you trust. |
-| Let the app install FFmpeg | Select **Download and install**. By default, the app downloads Gyan's latest stable Windows x64 shared build from GitHub. |
-| Install from a ZIP | Select **Download manually** to open the releases page. From the `full_build-shared` ZIP, copy the contents of `bin` to the path on screen. Select **Retry**. |
+- **Choose folder** opens a local copy. Select the `bin` folder of a shared
+  build you trust.
+- **Download and install** gets Gyan's latest stable Windows x64 shared
+  build from GitHub by default.
+- **Download manually** opens the releases page. From the `full_build-shared`
+  ZIP, copy the contents of `bin` to the path on screen. Select **Retry**.
 
-The app checks the download size, SHA-256 and DLLs before installation. It leaves existing files alone and does not update FFmpeg in the background.
-If the latest build is incompatible, try the tested version on screen. See [how to select an FFmpeg release](../ClipChopper/Libraries/ClipChopper.Configuration/README.md#change-a-setting).
+The app checks the download size, SHA-256 and DLLs before installation.
+It leaves existing files alone and does not update FFmpeg in the background.
+If the latest build is incompatible, try the tested version on screen.
+See [how to select an FFmpeg release][ffmpeg-release].
 
 ## Upgrades
 
-Before removing an earlier installation, setup asks for permission. You can cancel at that point.
-If removal fails, open the list of installed apps in Windows. If Clip Chopper still appears there, uninstall it. Run setup again.
-See [licenses and silent setup](Clip%20Chopper%20-%20Build%20and%20Test.md#licenses) for unattended installations.
+Setup asks before removing an earlier version. You can cancel here.
+If removal fails, uninstall Clip Chopper in Windows and run setup again.
+See [licenses and silent setup][licenses] for unattended installations.
 
-### User preferences in 2.3
+### Keep your preferences from 2.2
 
-Version 2.3 groups preferences under `UserSettings` in the same `settings.json` file.
-The editor ignores old keys directly under `UserSettings`. To keep your choices, close the app and run the [converter](../ClipChopper/Scripts/Convert-UserSettings.ps1) from the repository root with PowerShell 7.4 or later.
+Version 2.3 reads preferences from groups inside `UserSettings` in
+`%LOCALAPPDATA%\ClipChopper\settings.json`. It ignores old keys directly
+under `UserSettings`. To keep your choices, close the app and run the
+[converter][converter] from the repository root with PowerShell 7.4 or later.
 
 ```powershell
 $folder = Join-Path $env:LOCALAPPDATA 'ClipChopper'
-pwsh -NoProfile -File .\ClipChopper\Scripts\Convert-UserSettings.ps1 -Path "$folder\settings.json" -Destination "$folder\converted.json"
+pwsh -NoProfile -File .\ClipChopper\Scripts\Convert-UserSettings.ps1 `
+    -Path "$folder\settings.json" -Destination "$folder\converted.json"
 ```
 
-The script writes a new file. Review it, rename the original to keep a backup and rename the new file to `settings.json`.
-If any key contains a colon or two values conflict, the script stops. Move only the old user preferences into [Files, Editor or Saving](../ClipChopper/Libraries/ClipChopper.Configuration/README.md) by hand.
+The script writes a new file. Review `converted.json`. Rename the original
+file to keep a backup, then rename the new file to `settings.json`.
+If a key contains a colon or two values conflict, the script stops.
+Move the old preferences into [Files, Editor or Saving][keys] by hand.
 Leave other sections in place.
 
-If you changed only **Output** in 2.2, run the converter to keep your MP4 choice.
-The converter preserves an explicit video profile and removes the **Finished trim** source choice.
-Without an explicit **Re-encode** setting, the app saves one trim.
-
-### Appearance
-
-Open **More > Settings > Appearance**. **System** follows Windows. **Light** or **Dark** changes the app immediately.
-Use **Mica Alt** for a stronger desktop tint on supported systems. With transparency off, Windows can show a solid background.
-**Reset to defaults** in General restores System and turns Mica Alt off.
-
-### Check for updates
-
-Open **More > Settings > About** and select **Check for updates**. **View release** opens the GitHub page of a newer version.
-**Stable** is the default. Choose **Pre-release** to include previews. This channel also offers newer stable versions.
-You choose whether to download and install it.
-
-Turn on **Check GitHub daily** for automatic checks while the app is open. Preview builds check automatically only on **Pre-release**.
-Select the version in the editor title bar to open **About**. **Dismiss** hides the notice and clears the result.
-Automatic checks show each new version once. A manual check can show it again.
-The check sends GitHub the app name and exposes your IP address. It sends no recording details.
-The app keeps the last check and release information in `updates.json` beside `settings.json`.
-Turn the option off or reset preferences to stop automatic checks. You can still check manually.
+The converter keeps an explicit video profile. If you saved only **Output**
+choices in 2.2, it also preserves your request for a compressed MP4.
+It removes the **Finished trim** source choice. Both files use the original
+recording and your marks.
 
 ### Import settings from 1.5 or 2.0
 
-From version 2.1, Clip Chopper stores [your preferences](https://github.com/StableForge/clip-chopper/wiki/Settings) in `%LOCALAPPDATA%\ClipChopper\settings.json`.
-To import your previous folder and sort order, close the app. From the repository root, run the [import script](../ClipChopper/Scripts/Copy-RegistrySettings.ps1) once with PowerShell 7.4 or later.
+To import your previous folder and sort order, close the app. From the
+repository root, run the [import script][import] with PowerShell 7.4 or later.
 
 ```powershell
 pwsh -NoProfile -File .\ClipChopper\Scripts\Copy-RegistrySettings.ps1
 ```
 
-The script copies only missing values into `UserSettings.Files`. It leaves existing values and the registry unchanged.
+The script adds only missing values to `UserSettings.Files`. It leaves existing
+values and the registry unchanged.
 
 ## Saving
 
-[Mark the start and end](https://github.com/StableForge/clip-chopper/wiki/Using-the-app) of one clip.
+Choose **Open Folder** and select a recording. Press `I` and `O` to set the
+start and end at the current position. For exact times, select the clock
+beside the mark buttons.
 
-### Choose what to keep in version 2.3
+| Field | Example | Result |
+| --- | --- | --- |
+| Start | `1:05.5` | 1 minute and 5.5 seconds into the recording |
+| End or +seconds | `+1:10` | 70 seconds after Start, here `2:15.5` |
+| End or +seconds | `1:02:30` | 1 hour, 2 minutes and 30 seconds from the start |
 
-On a clean installation or after **Reset to defaults**, **Save** and `Ctrl+S` write one trim beside the source.
-Without Crop, the app copies the video and all audio tracks in the source container. It needs no video encoder.
-Crop changes the picture and requires an encoder. It does not add a file.
+Review the end time as you type. Select **Apply** to set both marks.
+An invalid range leaves both marks unchanged.
 
-The editor uses your Quick Save profile for **Save** and `Ctrl+S`.
-Open **More > Settings > Saving** to see the profile. Select **Advanced Save** to edit a copy.
+Select **Save** or press `Ctrl+S` in the editor to use Quick Save.
+The editor uses the saved profile even with Advanced Save open.
+Open the menu beside Save to choose **Save as** or **Advanced Save**.
 
-- Use **Preview** to inspect this export. Select **Save** in Advanced Save to export once.
-- Select **Save as default** to keep the profile for future clips without starting an export.
-  Clip marks, crop coordinates and individual track numbers stay out of the profile.
-- Select **Cancel** or close the window to discard changes since the last **Save as default**.
-- With Advanced Save open, **Save as** in the editor uses that window's choices. The picked name and path apply to one export.
+| Action | Result |
+| --- | --- |
+| Save as | Pick a path once. With Advanced Save open, it uses that draft. |
+| Save in Advanced Save | Export once with the choices in that window. |
+| Save as default | In Advanced Save, update Quick Save without exporting. |
 
-### Set clip times from version 2.2
+Closing Advanced Save or selecting **Cancel** discards unsaved changes.
+Your marks, crop area, edited file names, individual track numbers and size
+limit stay out of the saved profile.
 
-Press `I` to mark the start at the current position. Press `O` to mark the end.
-For exact times, select the clock next to the Start and End buttons.
-Enter minutes and seconds (`1:05` or `01:05.5`) or hours, minutes and seconds (`1:02:30`).
-For End, you can also enter a duration from Start. For example, `+45` adds 45 seconds and `+1:10` adds 70 seconds.
-From version 2.3, the dialog shows the resulting end time as you type. For recordings of an hour or more, the editor shows hours throughout.
-Select **Apply** to set both marks. An invalid range leaves both marks unchanged.
+## Advanced Save
 
-### Save with one action from version 2.2
+A trim normally copies the original streams. The main file uses your video
+and audio choices. To save both files, open **Advanced Save**.
 
-Select **Save** or press `Ctrl+S` to write the clip to the saved folder without a dialog. By default, the clip goes beside the source.
-For example, `game.mp4` produces `Trimmed game.mp4`. If that name exists, the next trim is `Trimmed game (1).mp4`.
+1. On **Video**, select **Re-encode** and choose an encoder and preset.
+   **Bitrate** lets you type a height, frame rate and bitrate or pick values
+   from the lists. **Source** uses the recording's value.
+2. On **Audio**, choose the [tracks](#audio-tracks) for the main file.
+3. On **Output**, select **Also save a trim** and choose each file type.
+   The extra trim keeps every source audio track.
+4. Review both files in **Preview**. Select **Save 2 files**.
 
-The status bar below the controls shows the selected range. During a save it shows the current step.
-If you also save a compressed MP4, the percentage starts over for that file.
-Once FFmpeg reports enough progress, the editor estimates the time left in that step.
-If the estimate expires, the editor reports the delay instead of counting down to zero.
+Clear **Also save a trim** to keep only the main file. With video and audio
+set to **Keep as is**, you get one trim. If both files have the same streams
+and format, **Save trim** avoids a duplicate.
 
-Select **Cancel** beside the progress bar to stop the current export and keep the editor open.
-Wait for **Cancelling** to clear before you save again. If the trim is ready, the status bar names the file that the editor kept.
+### File types
 
-- In **Advanced Save → Output**, choose the source folder, Videos, Desktop or a recent folder. Use **Browse** for another folder.
-  Recent folders last until you close the editor or reset preferences.
-- Choose **Source folder / Clips** or **Videos / Clips** to use a subfolder. **Preview** shows the path. Only **Save** creates the subfolder.
-  If a recent folder is missing, choose another folder.
-- Select **Save as default** to reuse your choice with Quick Save. **Source folder** follows each recording.
-- To choose a name, folder or file type for one clip, open the menu next to Save and select **Save as**.
-  In earlier versions, **Save** opens this dialog.
+| Container | Video encoders for the main file | Mixed audio |
+| --- | --- | --- |
+| MP4 or MKV | H.264, H.265 / HEVC, VP9 or AV1 | AAC |
+| MOV | H.264 or H.265 / HEVC | AAC |
+| WebM | VP9 or AV1 | Opus |
 
-If you close the editor during export, the export continues while you decide.
-Select **Finish and close**, **Cancel and close** or **Stay**. Escape keeps the editor open.
-After **Finish and close**, select **Stay open** in the status bar to keep editing while the export continues.
-If you close a minimized editor during export, the editor returns to show the question.
-If the export finishes first, the dialog shows the saved files and disables cancellation.
-An error or a save history warning keeps the editor open.
+Copied tracks must fit the container too. For example, WebM cannot copy
+H.264 video or AAC audio. Choose another container, or use VP9 and mix the
+audio to Opus. If the file type is incompatible, Advanced Save stays open
+so you can correct it. See [container rules][formats] for individual codecs.
 
-### File names and preview from version 2.2
+The Video tab lists unavailable encoders. Choose a compatible alternative
+or select **Re-check encoders** after a driver change.
 
-Open **More > Settings > Saving** to edit the file name templates. Leave off the extension. Save adds it for the selected file type.
-Review the examples and select **Save names**. The new names also apply to an open Advanced Save window.
+## Target size
+
+1. On **Video**, select **Re-encode** or **Crop with custom settings**.
+2. Change **Bitrate** to **Target size**. Enter a positive size in MB.
+   One MB is 1,000,000 bytes. You can use a decimal point or comma.
+3. Review the video bitrate beside the size field. If the audio leaves too
+   little room, enter at least the minimum shown or remove the audio.
+   If a track's bitrate is unknown, mix the tracks or exclude that track.
+4. Open **Preview** to see the estimate for each file. Save the clip.
+
+Only the main file has a limit. Clip Chopper keeps the frame rate and the
+dimensions after any crop. It reserves space for the audio and container.
+For a silent 150-second MP4 with a 20 MB limit, the initial video bitrate
+is 1045 kbit/s.
+
+If the file exceeds the limit, the app can retry twice at lower bitrates.
+If no attempt fits, it keeps the smallest valid file and shows its actual
+size and the limit. The trim stays separate.
+
+**Save as default** is unavailable in this mode. Switch back to **Bitrate**
+to restore your manual values.
+
+## Audio tracks
+
+To remove a microphone track without encoding the video again, turn off
+Crop and choose **Keep as is** on **Video**. On **Audio**, choose
+**Keep only selected tracks** and clear the microphone track.
+
+| Audio choice | Main file |
+| --- | --- |
+| Keep as is | Copies every audio track. |
+| Mix selected tracks into one | Creates one AAC or Opus track. |
+| Keep only selected tracks | Copies the selected tracks separately. |
+
+A new window or recording starts with all tracks selected. **Keep as is**
+hides the list. Switching back restores the selection for this recording.
+Clear all tracks for silence.
+
+**Save as default** stores the mode without track numbers. In mix mode,
+Quick Save mixes all tracks. In selected tracks mode, it saves a silent
+main file.
+Listen before sharing. An extra trim still includes the microphone.
+
+## Crop
+
+Choose **Crop** in the editor and drag over the area to keep. Crop applies
+once to each requested file before scaling. Crop alone creates no extra file.
+The edges move inward to whole 2 × 2 pixel blocks. Review the dimensions in
+**Output** or **Preview**.
+
+A cropped trim uses H.264 (NVIDIA) and needs OpenCL. For a main file alone,
+choose **Crop with custom settings** and a compatible encoder. On **Output**,
+clear **Also save a trim**. Cropping BT.2020 video also needs OpenCL for
+color conversion. Turn off Crop to restore the original video choice.
+
+## File names and preview
+
+On **Output**, edit each name without its extension. Use the reset button
+beside a name to return to the template. Choosing another recording resets
+these edits.
+
+Choose the source folder, Videos, Desktop, a recent folder or **Browse**.
+**Source folder / Clips** and **Videos / Clips** create a subfolder on save.
+Recent folders last until you close the editor or reset preferences.
+If a folder is missing, choose another one.
+
+- On **Preview**, inspect the marks, duration, destination and final names.
+  Each card lists the container, video settings, source audio tracks and
+  estimated size. An estimate can exclude audio with an unknown bitrate.
+- Copied video can start at the preceding keyframe. For a main file that
+  starts at the marked frame, use **Re-encode**.
+- After changing the marks, select **Refresh**. Expand **FFmpeg options**
+  to see the commands and temporary paths. Preview writes no video or history.
+- With two files, **Save as** sets the trim path. The app saves the main
+  file in the same folder with its own name. For a single file, the picker
+  sets its name, folder and type.
+
+### Name templates
+
+Open **More > Settings > Saving**. Edit the templates without extensions.
+Review the examples and select **Save names**. A name you edited in Advanced
+Save keeps your edit until you reset it or change the recording.
 
 | Template | Example result |
 | --- | --- |
 | `Trimmed <FILENAME>` | `Trimmed game.mkv` |
 | `Converted_<START:HHmm_dd_MM_yyyy>` | `Converted_2116_17_12_2026.mp4` |
 
-`<FILENAME>` keeps the source name up to its last extension.
-`<START:format>` uses the recording time in a ShadowPlay or OBS name. For example, `Replay 2026-12-17 21-16-18.mkv` gives `2116` for `<START:HHmm>`.
-If the name has no timestamp, the app uses the file creation time and shows a note in Preview.
-Use a date format without colons or slashes. For duplicate names, choose `name (1)` or `name_1`.
+`<FILENAME>` omits the last extension. `<START:format>` uses the recording time
+in a ShadowPlay or OBS name. For example, `Replay 2026-12-17 21-16-18.mkv`
+gives `2116` for `<START:HHmm>`. If the name has no timestamp, the app uses the
+file creation time and shows a note in Preview. Avoid colons and slashes in
+the date format.
 
-Open **Advanced Save → Preview** to see the names, settings and estimated sizes without writing any output.
-Select **Show FFmpeg commands** to inspect the temporary paths. A trim can start at an earlier keyframe, so sizes are estimates.
-If the source bitrate is unknown, choose a fixed bitrate to see the MP4 command and size.
-After a change to the marks, select **Refresh**. Save checks names again in case another file took one.
-**Save as** overrides the first path. A separate MP4 still uses its template in the chosen folder.
+If Save finds a name in use, it adds a number. Under **If taken**, choose
+`name (1)` or `name_1`. For example, `Trimmed game.mp4` becomes
+`Trimmed game (1).mp4` with the default suffix.
 
-### Save history
+## Progress and cancellation
 
-From version 2.3, history is off by default, even after an upgrade. Clip Chopper leaves the history files from version 2.2 in their output folders.
-To turn history on, open **More > Settings > Saving** and turn on **Save export history**.
-Save and Save as append one JSON line per finished video to `ClipChopper.saves.jsonl` beside `settings.json`.
-**Reset to defaults** turns history off and keeps your videos and existing history.
-Preview writes nothing. If you cancel compression or it fails, a finished trim keeps its entry.
+The status bar names the active file and any finished trim. A size retry
+shows **Retry 1 of 2** or **Retry 2 of 2**. The editor estimates the time
+left once it has enough samples. Each stage and retry gets a new estimate.
+If the estimate expires, the editor reports a delay.
 
-- `Output` is the full path of the finished file. `Kind` is `trim` or `share`.
-- `Source` is the full path of the original recording.
-- `Start` and `End` are the selected times in the original recording. A copied clip can start at an earlier keyframe.
-- `SavedAtUtc` is the time of the save. `ClipChopper` is the format version.
+Select **Cancel** beside the progress bar to stop the export. Wait for
+**Cancelling** to clear. If the trim is ready, the app keeps it and shows
+its name. A failure during the main export also leaves a finished trim intact.
 
-If the app cannot update the history, it keeps the video and shows a warning. Check the file permissions and format.
-To start a new history, move the old file to another name. The app does not add missed entries later.
+If you close the editor during export, work continues while you choose
+**Finish and close**, **Cancel and close** or **Stay**. Escape keeps the
+editor open. After **Finish and close**, use **Stay open** in the status bar
+to change your mind. If the export finishes first, the dialog lists the files
+and disables cancellation. An error or history warning keeps the editor open.
 
-### Share copies from version 2.2
+## Settings
 
-Version 2.1 saves only the trim. See the [2.2 milestone](https://github.com/StableForge/clip-chopper/milestone/9) for the scope of this feature.
-Check [GitHub Releases][releases] for available installers.
+Open **More > Settings**.
 
-Open **Advanced Save → Video** and select **Re-encode** to make a compressed MP4.
-On **Output**, use **Write the compressed file separately** to keep the trim too.
-
-| Choice | Files for a source named `game.mkv` with Save |
+| Page | What you can change |
 | --- | --- |
-| Re-encode with **Write the compressed file separately** on | `Trimmed game.mkv` and the MP4 from the compressed file template |
-| Re-encode with the checkbox off | Only the MP4 from the compressed file template |
-| Keep both video and audio as is | `Trimmed game.mkv` |
+| General | Set the files pane width for the next launch or reset preferences. |
+| Playback | Set startup volume and choose **Auto** or **Always** for seeking. |
+| Appearance | Choose **System**, **Light** or **Dark**. Toggle **Mica Alt**. |
+| Saving | Review Quick Save, edit name templates and turn on save history. |
+| About | See the installed version and choose how to look for updates. |
 
-The MP4 starts at the marked frame in the original recording. A copied trim can start at an earlier keyframe.
-If you save only the MP4, **Save as** accepts an MP4 name only.
-With a name collision, Save adds a number instead of replacing a file.
+**Auto** seeks precisely on short clips. On longer recordings, hold Shift
+for precise seeking. **Mica Alt** adds a stronger desktop tint where Windows
+allows transparency.
 
-Each file uses the same crop once. The MP4 uses the selected area before scaling.
-For BT.2020 video, the app uses OpenCL to convert the colors after the crop and before scaling.
+To start over, select **General > Reset to defaults > Reset all**.
+This closes Advanced Save and restores one trim beside the source, the
+default names and the System theme. It turns off Mica Alt, daily update
+requests and save history. It keeps your videos, marks and existing history.
 
-At startup, Clip Chopper asks FFmpeg to encode one frame with each listed video encoder that the app offers.
-Check the results under **Advanced Save → Video**. After a driver change, select **Re-check encoders**.
-If the required encoder is unavailable, Save names it and stops. Choose another encoder or select **Keep as is**.
-A cropped trim requires `h264_nvenc` and OpenCL. For a cropped MP4 without a trim, only the MP4 encoder is required.
-BT.2020 conversion still needs OpenCL. To copy video without an encoder, turn off Crop and select **Keep as is**.
+## Updates
 
-### Audio choices from version 2.3
+Go to **More > Settings > About** and select **Check for updates**.
+**Stable** is the default channel. Choose **Pre-release** to include previews
+along with stable releases. **View release** opens GitHub. You decide
+whether to download and install the release.
 
-To remove a microphone track without encoding the video again, leave **Video** on **Keep as is**.
-On **Audio**, select **Keep only selected tracks** and clear the microphone track.
-On **Output**, leave **Also save a trim with all audio** off unless you need a second file with every source track.
-Check the tracks and the file count in **Preview**. Copied video can start at an earlier keyframe. Crop still requires a video encoder.
+**Check GitHub daily** enables automatic checks while the app runs.
+Preview builds use automatic checks only on **Pre-release**. Select the
+version in the editor title bar to open **About**. **Dismiss** clears the
+result and hides the notice. Automatic checks show a new version once.
+A manual check can show it again.
 
-In **Audio**, each new recording or Advanced Save window starts with all tracks checked.
-**Mix selected tracks into one** converts the checked tracks to AAC or, for WebM, Opus. **Keep only selected tracks** keeps them separate.
-Clear all tracks for silence. **Keep as is** hides the list and copies all audio. Switch back to restore your selection.
-**Save as default** keeps the mode without track numbers. Quick Save mixes all tracks in mix mode and saves a silent main file in selected tracks mode.
-Listen to the copy before sharing it.
+GitHub receives the app name and your IP address. The request sends no
+recording details. The app stores update information in `updates.json` beside
+`settings.json`. With compatible FFmpeg installed, editing and saving also
+work offline.
+
+## Save history
+
+History is off by default. To enable it, turn on **Save export history**
+under **More > Settings > Saving**. Each finished file adds one JSON line
+to `%LOCALAPPDATA%\ClipChopper\ClipChopper.saves.jsonl` beside `settings.json`.
+The app leaves the 2.2 history files in their output folders.
+
+Each entry records the full source and output paths, the marks and the UTC
+save time. `Kind` is `trim` or `share`. If you cancel the second file, the trim
+keeps its entry. If the app cannot append a record, it keeps the video and
+shows a warning. Make sure the file is writable and the last line is complete.
+To start a new history, rename the old file. The app does not add missed
+entries later.
 
 ## Save errors and crash reports
 
-From version 2.2, select **View Log** in the error dialog for details. For an FFmpeg failure, the log includes the exit code.
-If the share copy fails, the finished trim stays in place. Check the format and encoder before you try again.
+For an export failure, open **View Log** in the error dialog. An FFmpeg
+failure includes its exit code. This text can include paths and commands.
 
-After you close the dialog, open `%LOCALAPPDATA%\ClipChopper\logs` in File Explorer.
-Sort `operations*.log` by date and open the newest file. The editor starts a new file at about 1 MiB and removes older files.
-Look for the UTC time of the error. Lines with the same `save` value describe one save.
-If you see `Trim succeeded` and then `ShareCopy failed`, the trim is safe. The second line gives the reason and any error codes.
+The local operation log works independently of save history. Open
+`%LOCALAPPDATA%\ClipChopper\logs` and sort `operations*.log` by date.
+Look for the UTC time and the same `save` value. For example, `Trim succeeded`
+followed by `ShareCopy failed` means that the trim is safe.
+The app starts a new log at about 1 MiB and removes older logs.
+It omits file names, paths, commands and error text. A log failure does not
+block export.
 
-Share only the lines that explain the problem. Review the times, app version and actions first.
-The operation log omits file names, paths, commands and error text. Details in **View Log** can include them.
-If the editor cannot write the log, you can still edit and save.
-
-For an unhandled exception, Clip Chopper tries to append a report to `%LOCALAPPDATA%\ClipChopper\crash.log`.
-The report can contain local paths. Review it before sharing it.
+For an unhandled exception, the app tries to append a report to
+`%LOCALAPPDATA%\ClipChopper\crash.log`. Review diagnostic files for private
+details before sharing an excerpt.
 
 [releases]: https://github.com/StableForge/clip-chopper/releases
+[install]: https://github.com/StableForge/clip-chopper/wiki/Installation-and-requirements
+[faq]: https://github.com/StableForge/clip-chopper/wiki/Known-limitations-and-FAQ
+[ffmpeg-release]: ../ClipChopper/Libraries/ClipChopper.Configuration/README.md#change-a-setting
+[licenses]: Clip%20Chopper%20-%20Build%20and%20Test.md#licenses
+[converter]: ../ClipChopper/Scripts/Convert-UserSettings.ps1
+[keys]: ../ClipChopper/Libraries/ClipChopper.Configuration/README.md
+[import]: ../ClipChopper/Scripts/Copy-RegistrySettings.ps1
+[formats]: ../ClipChopper/Libraries/ClipChopper.Domain/Media/ContainerRules.cs

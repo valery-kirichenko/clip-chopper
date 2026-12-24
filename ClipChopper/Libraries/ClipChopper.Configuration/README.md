@@ -4,13 +4,13 @@
 
 | Section | Keys and behavior |
 | --- | --- |
-| [NamingSettings](../ClipChopper.Domain/Output/NamingSettings.cs) | `TrimTemplate` and `ShareTemplate` omit the extension. `Suffix` accepts `Parentheses` or `Underscore`. See [file names and preview](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#file-names-and-preview-from-version-22). |
+| [NamingSettings](../ClipChopper.Domain/Output/NamingSettings.cs) | `TrimTemplate` and `ShareTemplate` omit the extension. `Suffix` accepts `Parentheses` or `Underscore`. See [file names and preview](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#file-names-and-preview). |
 | [FFmpegSettings](FFmpegSettings.cs) | `ExistingFolder` stores the absolute path you choose. `UserFolder` and `MachineFolder` are relative to Local App Data and Program Files. `DownloadUrl` opens the manual download page. |
 | [UserSettings.Files](FilesSettings.cs) | `PreviousPath` is an absolute folder. `SortAttribute` and `SortKind` select the order. |
 | [UserSettings.Editor](EditorSettings.cs) | `FilesPaneWidth` and `StartupVolume` apply on the next launch. `PreciseSeeking` selects Auto or Always for playback. |
 | [UserSettings.Appearance](AppearanceSettings.cs) | `Theme` defaults to `System` and also accepts `Light` or `Dark`. `UseMicaAlt` changes the backdrop independently and defaults to false. |
 | [UserSettings.Updates](UpdateSettings.cs) | `Channel` defaults to `Stable`. Set it to `PreRelease` to include previews. `CheckDaily` defaults to off. |
-| [UserSettings.Saving](SavingSettings.cs) | `OutputExtension` and `OutputFolder` set the default type and folder. A null value uses the source type or folder. `SaveHistoryEnabled` turns on [save history](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#save-history). |
+| [UserSettings.Saving](SavingSettings.cs) | `OutputExtension` and `OutputFolder` default to the source type and folder. `ShareExtension` sets the main file type. `SaveHistoryEnabled` turns on [save history](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#save-history). |
 | [WindowSettings](WindowSettings.cs) | The editor saves its normal position and size in pixels, the display DPI and the maximized state on close. It fits the window to the current work area and never starts minimized. |
 | [VideoSettings](../ClipChopper.Domain/VideoSettings.cs) | Missing keys inherit the embedded profile. By default, `Reencode` is false and Save writes one trim. A null height, frame rate or bitrate uses the source value. An invalid profile falls back to the embedded profile and keeps valid family presets. |
 | [VideoPresets](../ClipChopper.Domain/VideoPresets.cs) | `Cpu` and `Nvenc` supply the preset for each encoder family. Advanced Save uses them for a missing preset or a switch between families. |
@@ -20,9 +20,17 @@
 Advanced Save starts with all tracks checked. Switching modes keeps the selection for the current recording.
 **Save as default** keeps the mode without track numbers. Quick Save uses all tracks for `Mix` and no tracks for `Selected`.
 With the track list visible, clear all tracks for a silent share copy.
-The trim keeps all tracks. HEVC share copies use the `hvc1` tag.
+The extra trim keeps all audio tracks.
+For HEVC encoding in MP4 and MOV, the app uses the `hvc1` tag.
 
-The Video page shows the [FFmpeg arguments](../ClipChopper.Compression/Arguments/VideoArguments.cs) for the share copy. The Output page sets the [files to save](../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#share-copies-from-version-22).
+The Video page shows the [FFmpeg arguments][options] for the main file.
+Use Output to choose the [files to save][advanced].
+The [target size][target] applies to one export. The app stores no size
+limit in the profile.
+
+[options]: ../ClipChopper.Compression/Arguments/VideoArguments.cs
+[advanced]: ../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#advanced-save
+[target]: ../../../Docs/Clip%20Chopper%20-%20Setup%20and%20Saving.md#target-size
 
 ## Validation and writes
 
