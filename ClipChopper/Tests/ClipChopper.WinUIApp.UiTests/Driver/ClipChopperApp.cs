@@ -230,9 +230,15 @@ public sealed class ClipChopperApp : IDisposable
 
     internal SettingsPage OpenSettings()
     {
+        RunSafety.Record($"Editor PID {ProcessId}: looking for More.");
         Page.MoreButton.Patterns.Invoke.Pattern.Invoke();
-        WaitForMoreItem("SettingsButton").Patterns.Invoke.Pattern.Invoke();
-        return new SettingsPage(FindSecondaryWindow("Settings"));
+        RunSafety.Record($"Editor PID {ProcessId}: More invoked. Looking for Settings.");
+        var settings = WaitForMoreItem("SettingsButton");
+        RunSafety.Record($"Editor PID {ProcessId}: invoking Settings.");
+        settings.Patterns.Invoke.Pattern.Invoke();
+        var page = new SettingsPage(FindSecondaryWindow("Settings"));
+        RunSafety.Record($"Editor PID {ProcessId}: Settings visible.");
+        return page;
     }
 
     internal SettingsPage OpenUpdateNotice()
