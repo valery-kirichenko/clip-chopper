@@ -796,6 +796,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             var range = EncodingRange.FromSelection(fragment);
             var crop = ReadCrop();
 
+            bool IsCurrent() =>
+                CanUpdateSaveControls && _clip.Source == video && _clip.Range == fragment &&
+                (window == null || window == _advancedSaveWindow) && settings == CurrentSettings() &&
+                cropping == (CropButton.IsChecked == true) &&
+                range == EncodingRange.FromSelection(fragment) && crop == ReadCrop();
+
             async Task<bool> CanSaveAsync()
             {
                 var check = export.UnavailableEncoderAsync();
@@ -808,10 +814,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 {
                     ExportStatus.EndProgress();
                 }
-                if (!CanUpdateSaveControls || _clip.Source != video || _clip.Range != fragment ||
-                    (window != null && window != _advancedSaveWindow) || settings != CurrentSettings() ||
-                    cropping != (CropButton.IsChecked == true) ||
-                    range != EncodingRange.FromSelection(fragment) || crop != ReadCrop())
+                if (!IsCurrent())
                 {
                     App.Operations.Cancelled(Operation.Save);
                     return false;
@@ -848,13 +851,14 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                     return;
                 }
             }
-            if (window != null && !await window.CheckOutputsAsync(selection?.Path))
-            {
-                App.Operations.Cancelled(Operation.Save);
-                return;
-            }
             if (!await CanSaveAsync() || !CanUpdateSaveControls)
             {
+                return;
+            }
+            // Invalid name edits keep the previous valid value in the draft.
+            if (window != null && (!await window.CheckOutputsAsync(selection?.Path) || !IsCurrent()))
+            {
+                App.Operations.Cancelled(Operation.Save);
                 return;
             }
 
