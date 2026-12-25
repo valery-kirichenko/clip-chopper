@@ -2,7 +2,7 @@ using ClipChopper.Editing;
 
 namespace ClipChopper.WinUIApp.UiTests.Tests.Export;
 
-internal sealed class CancelOnProgress(ExportStage stage, CancellationTokenSource stop) : IProgress<ExportProgress>
+internal sealed class CancelOnProgress(ExportStage stage, bool atEnd, CancellationTokenSource stop) : IProgress<ExportProgress>
 {
     public bool ReachedEnd { get; private set; }
 
@@ -14,8 +14,7 @@ internal sealed class CancelOnProgress(ExportStage stage, CancellationTokenSourc
         }
 
         ReachedEnd |= percent >= 100;
-        // A short stream copy can finish before the first progress update.
-        if (stage == ExportStage.Encoding || ReachedEnd)
+        if (!atEnd || ReachedEnd)
         {
             stop.Cancel();
         }

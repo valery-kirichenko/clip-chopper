@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using ClipChopper.Configuration;
 using ClipChopper.Domain;
 using ClipChopper.Domain.Media;
@@ -14,20 +16,25 @@ namespace ClipChopper.WinUIApp.UiTests.Tests.Export;
 
 public sealed class ExportCancellationTests
 {
+    private const int ClipSeconds = 10;
+    private const int Copies = 6;
+
     public ExportCancellationTests()
     {
     }
 
     [Theory]
-    [InlineData(ExportStage.Trimming, true)]
-    [InlineData(ExportStage.Encoding, false)]
-    [InlineData(ExportStage.Encoding, true)]
-    public async Task CancelKeepsOnlyPublishedFilesAndTheirHistory(ExportStage stage, bool separateFile)
+    [InlineData(ExportStage.Trimming, true, true)]
+    [InlineData(ExportStage.Encoding, false, true)]
+    [InlineData(ExportStage.Encoding, false, false)]
+    [InlineData(ExportStage.Encoding, true, false)]
+    public async Task CancelKeepsOnlyPublishedFilesAndTheirHistory(ExportStage stage, bool separateFile, bool atEnd)
     {
         using var clip = new TestClipFixture(twoAudioTracks: false);
-        var source = VideoFile.FromFile(new FileInfo(clip.ClipPath));
+        var path = atEnd ? clip.ClipPath : RepeatForEncoding(clip.ClipPath);
+        var source = VideoFile.FromFile(new FileInfo(path));
         Assert.NotNull(source);
-        var original = File.ReadAllBytes(clip.ClipPath);
+        var original = File.ReadAllBytes(path);
         using var folder = new TestSettingsFolder();
         var destination = Path.Combine(folder.Path, "chosen.mp4");
         const string previousFile = "Earlier video";
@@ -37,7 +44,12 @@ public sealed class ExportCancellationTests
         var settings = new AdvancedSavePreferences(file.LoadAsUser(), file).Settings with
         {
             HistoryDirectory = user.Path,
-            Video = new VideoSettings(true, VideoEncoder.X264) { Preset = "slow", Height = 1080, BitrateKbps = 2500 },
+            Video = new VideoSettings(true, VideoEncoder.X264)
+            {
+                Preset = atEnd ? "ultrafast" : "slow",
+                Height = atEnd ? 144 : 1080,
+                BitrateKbps = 2500,
+            },
             Share = new ShareSettings(separateFile),
         };
         using var encoders = new EncoderCheck(TestPaths.FFmpegDirectory, [settings.Video.Encoder.Name]);
@@ -45,13 +57,13 @@ public sealed class ExportCancellationTests
         using var log = new OperationLog(folder.Path);
         var export = new ClipExport(source, settings, false, encoders, log);
         using var stop = new CancellationTokenSource();
-        var progress = new CancelOnProgress(stage, stop);
+        var progress = new CancelOnProgress(stage, atEnd, stop);
         var previous = GlobalFFOptions.Current;
         GlobalFFOptions.Configure(new FFOptions { BinaryFolder = TestPaths.FFmpegDirectory });
         ExportResult result;
         try
         {
-            var duration = TimeSpan.FromSeconds(10);
+            var duration = TimeSpan.FromSeconds(atEnd ? ClipSeconds : ClipSeconds * Copies);
             var save = export.SaveAsync(
                 new EncodingRange(TimeSpan.Zero, duration, duration),
                 new ClipStreams([0], [1], [], []),
@@ -79,12 +91,7 @@ public sealed class ExportCancellationTests
         }
         Assert.Null(result.Error);
         Assert.Null(result.SharePath);
-        if (stage == ExportStage.Encoding)
-        {
-            // A token checked only at publication lets FFmpeg report a successful finish.
-            Assert.False(progress.ReachedEnd);
-        }
-        Assert.Equal(original, File.ReadAllBytes(clip.ClipPath));
+        Assert.Equal(original, File.ReadAllBytes(path));
         if (stage == ExportStage.Encoding && separateFile)
         {
             Assert.Equal(destination, result.TrimPath);
@@ -102,5 +109,23 @@ public sealed class ExportCancellationTests
             Assert.Equal(destination, Assert.Single(Directory.GetFiles(folder.Path)));
             Assert.Equal(previousFile, File.ReadAllText(destination));
         }
+        Assert.Equal(atEnd, progress.ReachedEnd);
+    }
+
+    private static string RepeatForEncoding(string source)
+    {
+        // A short encode can reach 100% before FFmpeg handles the cancellation request.
+        var path = Path.ChangeExtension(source, "long.mp4");
+        var command = new ProcessStartInfo(TestClipFixture.FFmpegPath)
+        {
+            ArgumentList =
+            {
+                "-v", "error", "-stream_loop", (Copies - 1).ToString(CultureInfo.InvariantCulture),
+                "-i", source, "-c", "copy", path,
+            },
+        };
+        var result = MediaTool.Run(command, "repeat the cancellation clip", UiTiming.Timeout);
+        Assert.True(result.ExitCode == 0, result.Error);
+        return path;
     }
 }
