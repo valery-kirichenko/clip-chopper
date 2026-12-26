@@ -33,6 +33,8 @@ public sealed partial class SettingsWindow : Window
         WindowAppearance.MatchCaptionButtons(this, WindowTitleBar);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(WindowTitleBar);
+        // A minimized window can report a negative caption inset. WinUI uses it as a grid width on first layout.
+        WindowTitleBar.ApplyTemplate();
 
         foreach (var width in EditorSettings.PaneWidths)
         {

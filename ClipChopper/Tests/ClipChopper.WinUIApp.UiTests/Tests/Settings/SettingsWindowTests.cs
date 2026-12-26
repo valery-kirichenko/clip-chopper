@@ -114,8 +114,10 @@ public sealed class SettingsWindowTests
         Assert.True(page.Find("CheckUpdates").IsEnabled);
     }
 
-    [UiFact]
-    public void ReusesSettingsOnTheEditorDisplayAndClosesItWithTheEditor()
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReusesSettingsOnTheEditorDisplayAndClosesItWithTheEditor(bool resize)
     {
         using var folder = new TestSettingsFolder();
         using var app = _clip.OpenInAppWithSettings(folder.Path, openClip: false);
@@ -124,15 +126,19 @@ public sealed class SettingsWindowTests
         Assert.True(WindowStyleReader.HasNoActivateStyle(page.Handle));
         var original = Screen.FromRectangle(app.Window.BoundingRectangle);
         AssertCentered(page, original.WorkingArea, app.WindowDpi);
-        RunSafety.Record("Resizing Settings to 420 by 460.");
-        page.Resize(420, 460);
+        if (resize)
+        {
+            RunSafety.Record("Resizing Settings to 420 by 460.");
+            page.Resize(420, 460);
+        }
         var manual = page.Bounds;
-        RunSafety.Record($"Settings resized to {manual.Width} by {manual.Height} pixels. Minimizing.");
+        RunSafety.Record($"Minimizing Settings at {manual.Width} by {manual.Height} pixels.");
         DesktopWindows.Minimize(page.Handle);
         WaitFor(() => WindowStyleReader.IsMinimized(page.Handle));
         RunSafety.Record("Settings minimized. Reopening from the editor.");
         Assert.Equal(page.Handle, app.OpenSettings().Handle);
         WaitFor(() => !WindowStyleReader.IsMinimized(page.Handle) && page.Bounds == manual);
+        WaitFor(() => page.IsVisible("ResetPreferences"));
         RunSafety.Record("Settings restored at the previous bounds.");
 
         foreach (var screen in Screen.AllScreens.Where(screen => !screen.Equals(original)))
